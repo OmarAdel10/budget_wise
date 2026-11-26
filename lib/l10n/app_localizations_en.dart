@@ -467,6 +467,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountTypeWallet => 'Mobile Wallet';
 
   @override
+  String get addAccountTypeBank => 'Bank';
+
+  @override
+  String get addAccountTypeGold => 'Gold';
+
+  @override
   String get addAccountInitialBalanceLabel => 'Initial Balance';
 
   @override

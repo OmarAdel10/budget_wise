@@ -465,6 +465,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountTypeWallet => 'محفظة هاتف';
 
   @override
+  String get addAccountTypeBank => 'بنك';
+
+  @override
+  String get addAccountTypeGold => 'ذهب';
+
+  @override
   String get addAccountInitialBalanceLabel => 'الرصيد الابتدائي';
 
   @override

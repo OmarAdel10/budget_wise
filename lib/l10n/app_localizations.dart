@@ -998,6 +998,18 @@ abstract class AppLocalizations {
   /// **'Mobile Wallet'**
   String get addAccountTypeWallet;
 
+  /// No description provided for @addAccountTypeBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank'**
+  String get addAccountTypeBank;
+
+  /// No description provided for @addAccountTypeGold.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get addAccountTypeGold;
+
   /// No description provided for @addAccountInitialBalanceLabel.
   ///
   /// In en, this message translates to:

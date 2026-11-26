@@ -148,6 +148,7 @@ class AccountModel {
       userId: map['userId'] as String,
       accountType: AccountType.values.firstWhere(
         (e) => e.name == map['accountType'],
+        orElse: () => AccountType.cash,
       ),
       title: map['title'] as String,
       accountIcon: IconData(

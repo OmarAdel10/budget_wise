@@ -150,6 +150,14 @@
   "addAccountTypeCash": "نقدي",
   "addAccountTypeCard": "بطاقة",
   "addAccountTypeWallet": "محفظة هاتف",
+  "addAccountTypeBank": "بنك",
+  "@addAccountTypeBank": {
+    "description": "نوع الحساب البنكي"
+  },
+  "addAccountTypeGold": "ذهب",
+  "@addAccountTypeGold": {
+    "description": "نوع الحساب الذهبي"
+  },
   "addAccountInitialBalanceLabel": "الرصيد الابتدائي",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "إضافة حساب",

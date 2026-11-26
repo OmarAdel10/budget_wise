@@ -156,6 +156,14 @@
   "addAccountTypeCash": "Cash",
   "addAccountTypeCard": "Card",
   "addAccountTypeWallet": "Mobile Wallet",
+  "addAccountTypeBank": "Bank",
+  "@addAccountTypeBank": {
+    "description": "Bank account type"
+  },
+  "addAccountTypeGold": "Gold",
+  "@addAccountTypeGold": {
+    "description": "Gold account type"
+  },
   "addAccountInitialBalanceLabel": "Initial Balance",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "Add Account",
