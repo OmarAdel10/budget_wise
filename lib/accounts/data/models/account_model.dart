@@ -218,15 +218,12 @@ class AccountModel {
       ),
       title: map['title'] is String ? map['title'] : '',
       accountIcon: IconData(
-        // ignore: non_const_argument_for_const_parameter
         map['accountIconCodePoint'] is int
             ? map['accountIconCodePoint'] as int
             : 0,
-        // ignore: non_const_argument_for_const_parameter
         fontFamily: map['accountIconFontFamily'] is String
             ? map['accountIconFontFamily'] as String
             : null,
-        // ignore: non_const_argument_for_const_parameter
         fontPackage: map['accountIconFontPackage'] is String
             ? map['accountIconFontPackage'] as String
             : null,
