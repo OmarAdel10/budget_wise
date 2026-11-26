@@ -259,11 +259,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
 
   Widget _buildExpiryWarningBanner(AccountModel account) {
     final expiryDate = account.cardExpiryDate;
-    if (expiryDate == null || expiryDate.isEmpty)
+    if (expiryDate == null || expiryDate.isEmpty) {
       return const SizedBox.shrink();
+    }
 
     final parts = expiryDate.split('/');
-    if (parts.length != 2) return const SizedBox.shrink();
+    if (parts.length != 2) {
+      return const SizedBox.shrink();
+    }
 
     final month = int.tryParse(parts[0]) ?? 0;
     final year = int.tryParse(parts[1]) ?? 0;

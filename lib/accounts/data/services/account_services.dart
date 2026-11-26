@@ -54,10 +54,15 @@ class AccountFormAggregator {
     required double balance,
   }) {
     final errors = <String>[];
-    if (accountName.isEmpty) errors.add('Account name is required');
-    if (currency == null || currency.isEmpty)
+    if (accountName.isEmpty) {
+      errors.add('Account name is required');
+    }
+    if (currency == null || currency.isEmpty) {
       errors.add('Currency is required');
-    if (balance <= 0) errors.add('Balance must be greater than 0');
+    }
+    if (balance <= 0) {
+      errors.add('Balance must be greater than 0');
+    }
     return errors;
   }
 }
