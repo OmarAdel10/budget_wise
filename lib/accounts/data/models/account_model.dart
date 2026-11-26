@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:budget_wise/accounts/data/models/card_brand.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 
 enum AccountType { cash, card, saving, wallet, bank, gold }
 
@@ -207,8 +208,10 @@ class AccountModel {
 
   factory AccountModel.fromMap(Map<String, dynamic> map) {
     return AccountModel(
-      id: map['id'] is String ? map['id'] : '',
-      userId: map['userId'] is String ? map['userId'] : '',
+      id: map['id'] is String && map['id'].isNotEmpty ? map['id'] : Uuid().v4(),
+      userId: map['userId'] is String && map['userId'].isNotEmpty
+          ? map['userId']
+          : Uuid().v4(),
       accountType: AccountType.values.firstWhere(
         (e) => e.name == map['accountType'],
         orElse: () => AccountType.cash,
@@ -314,7 +317,12 @@ class AccountModel {
   String toJson() => json.encode(toMap());
 
   factory AccountModel.fromJson(String source) {
-    final decoded = json.decode(source);
+    dynamic decoded;
+    try {
+      decoded = json.decode(source);
+    } on FormatException {
+      return AccountModel.empty();
+    }
     if (decoded is Map<String, dynamic>) {
       return AccountModel.fromMap(decoded);
     }

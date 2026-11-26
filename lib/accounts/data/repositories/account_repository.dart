@@ -16,6 +16,10 @@ class AccountRepository {
       );
 
   Future<void> addAccount(AccountModel model) async {
+    final user = authRepo.currentUser;
+    if (user == null || model.userId != user.uid) {
+      throw ArgumentError('Account userId does not match authenticated user');
+    }
     final CollectionReference<AccountModel> collection = getAccountCollection();
     final DocumentReference<AccountModel> doc = collection.doc(model.id);
     await doc.set(model);
@@ -25,9 +29,14 @@ class AccountRepository {
     String accountId,
     DateTime newDate,
   ) async {
+    final user = authRepo.currentUser;
+    if (user == null) {
+      throw ArgumentError('No authenticated user');
+    }
     final CollectionReference<AccountModel> collection = getAccountCollection();
-    final QuerySnapshot<AccountModel> querySnapshot = await collection
+    final querySnapshot = await collection
         .where('id', isEqualTo: accountId)
+        .where('userId', isEqualTo: user.uid)
         .get();
     for (final doc in querySnapshot.docs) {
       await doc.reference.update({'updatedAt': newDate.toIso8601String()});
@@ -39,9 +48,14 @@ class AccountRepository {
     double newBalance,
     DateTime updatedAt,
   ) async {
+    final user = authRepo.currentUser;
+    if (user == null) {
+      throw ArgumentError('No authenticated user');
+    }
     final CollectionReference<AccountModel> collection = getAccountCollection();
-    final QuerySnapshot<AccountModel> querySnapshot = await collection
+    final querySnapshot = await collection
         .where('id', isEqualTo: accountId)
+        .where('userId', isEqualTo: user.uid)
         .get();
     for (final doc in querySnapshot.docs) {
       await doc.reference.update({
@@ -65,7 +79,15 @@ class AccountRepository {
   }
 
   Future<void> deleteAccount(String accountId) async {
+    final user = authRepo.currentUser;
+    if (user == null) {
+      throw ArgumentError('No authenticated user');
+    }
     final CollectionReference<AccountModel> collection = getAccountCollection();
+    final docSnapshot = await collection.doc(accountId).get();
+    if (!docSnapshot.exists || docSnapshot.data()!.userId != user.uid) {
+      throw ArgumentError('Account not found or not owned by current user');
+    }
     await collection.doc(accountId).delete();
   }
 }
