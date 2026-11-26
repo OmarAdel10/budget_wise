@@ -144,13 +144,13 @@ class AccountModel {
 
   factory AccountModel.fromMap(Map<String, dynamic> map) {
     return AccountModel(
-      id: map['id'] as String,
-      userId: map['userId'] as String,
+      id: map['id'] is String ? map['id'] : '',
+      userId: map['userId'] is String ? map['userId'] : '',
       accountType: AccountType.values.firstWhere(
         (e) => e.name == map['accountType'],
         orElse: () => AccountType.cash,
       ),
-      title: map['title'] as String,
+      title: map['title'] is String ? map['title'] : '',
       accountIcon: IconData(
         map['accountIconCodePoint'] is int
             ? map['accountIconCodePoint'] as int
@@ -162,9 +162,11 @@ class AccountModel {
             ? map['accountIconFontPackage'] as String
             : null,
       ),
-      initialBalance: (map['initialBalance'] as num?)?.toDouble() ?? 0.0,
-      balance: (map['balance'] as num?)?.toDouble() ?? 0.0,
-      currency: map['currency'] as String? ?? '',
+      initialBalance: map['initialBalance'] is num
+          ? map['initialBalance'].toDouble()
+          : 0.0,
+      balance: map['balance'] is num ? map['balance'].toDouble() : 0.0,
+      currency: map['currency'] is String ? map['currency'] : '',
       cardBankName: map['cardBankName'] is String ? map['cardBankName'] : null,
       cardHolderName: map['cardHolderName'] is String
           ? map['cardHolderName']
@@ -185,11 +187,14 @@ class AccountModel {
           : null,
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.parse(map['createdAt'] as String),
+          : map['createdAt'] is String
+          ? DateTime.tryParse(map['createdAt']) ?? DateTime.now()
+          : DateTime.now(),
       updatedAt: map['updatedAt'] is Timestamp
           ? (map['updatedAt'] as Timestamp).toDate()
-          : DateTime.tryParse((map['updatedAt'] as String?) ?? '') ??
-                DateTime.now(),
+          : map['updatedAt'] is String
+          ? DateTime.tryParse(map['updatedAt']) ?? DateTime.now()
+          : DateTime.now(),
       isSynced: map['isSynced'] is bool ? map['isSynced'] : false,
       isDefault: map['isDefault'] as bool? ?? false,
       lowBalanceAlertEnabled: map['lowBalanceAlertEnabled'] is bool
@@ -209,8 +214,13 @@ class AccountModel {
 
   String toJson() => json.encode(toMap());
 
-  factory AccountModel.fromJson(String source) =>
-      AccountModel.fromMap(json.decode(source) as Map<String, dynamic>);
+  factory AccountModel.fromJson(String source) {
+    final decoded = json.decode(source);
+    if (decoded is Map<String, dynamic>) {
+      return AccountModel.fromMap(decoded);
+    }
+    return AccountModel.empty();
+  }
 
   factory AccountModel.empty() => AccountModel(
     id: '',

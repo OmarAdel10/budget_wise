@@ -161,6 +161,78 @@ void main() {
         expect(model.isSynced, false);
       });
 
+      group('guarded required fields', () {
+        test('wrong-type id defaults to empty string instead of throwing', () {
+          final model = AccountModel.fromMap(validMap()..['id'] = 123);
+          expect(model.id, '');
+        });
+
+        test(
+          'wrong-type userId defaults to empty string instead of throwing',
+          () {
+            final model = AccountModel.fromMap(validMap()..['userId'] = 123);
+            expect(model.userId, '');
+          },
+        );
+
+        test(
+          'wrong-type title defaults to empty string instead of throwing',
+          () {
+            final model = AccountModel.fromMap(validMap()..['title'] = 123);
+            expect(model.title, '');
+          },
+        );
+
+        test(
+          'wrong-type currency defaults to empty string instead of throwing',
+          () {
+            final model = AccountModel.fromMap(validMap()..['currency'] = 123);
+            expect(model.currency, '');
+          },
+        );
+
+        test(
+          'wrong-type initialBalance defaults to 0.0 instead of throwing',
+          () {
+            final model = AccountModel.fromMap(
+              validMap()..['initialBalance'] = 'not-a-number',
+            );
+            expect(model.initialBalance, 0.0);
+          },
+        );
+
+        test('wrong-type balance defaults to 0.0 instead of throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['balance'] = 'not-a-number',
+          );
+          expect(model.balance, 0.0);
+        });
+
+        test('int-createdAt falls back to now instead of throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['createdAt'] = 1704067200,
+          );
+          expect(model.createdAt, isNotNull);
+        });
+
+        test('bool-createdAt falls back to now instead of throwing', () {
+          final model = AccountModel.fromMap(validMap()..['createdAt'] = true);
+          expect(model.createdAt, isNotNull);
+        });
+
+        test('int-updatedAt falls back to now instead of throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['updatedAt'] = 1704067200,
+          );
+          expect(model.updatedAt, isNotNull);
+        });
+
+        test('bool-updatedAt falls back to now instead of throwing', () {
+          final model = AccountModel.fromMap(validMap()..['updatedAt'] = false);
+          expect(model.updatedAt, isNotNull);
+        });
+      });
+
       group('accountIcon', () {
         test('missing accountIconCodePoint defaults to 0 without throwing', () {
           final model = AccountModel.fromMap(
@@ -524,6 +596,32 @@ void main() {
       expect(roundTripped.cardBrand, CardBrand.mezza);
       expect(roundTripped.smsSenderIds, <String>['a', 'b']);
       expect(roundTripped.lowBalanceAlertAmount, 10.0);
+    });
+  });
+
+  group('fromJson defensive', () {
+    test('non-Map JSON array does not throw and returns empty model', () {
+      final model = AccountModel.fromJson('[1, 2, 3]');
+      expect(model.id, '');
+      expect(model.userId, '');
+      expect(model.title, '');
+      expect(model.currency, '');
+    });
+
+    test('non-Map JSON string does not throw and returns empty model', () {
+      final model = AccountModel.fromJson('"hello"');
+      expect(model.id, '');
+      expect(model.userId, '');
+      expect(model.title, '');
+      expect(model.currency, '');
+    });
+
+    test('non-Map JSON number does not throw and returns empty model', () {
+      final model = AccountModel.fromJson('42');
+      expect(model.id, '');
+      expect(model.userId, '');
+      expect(model.title, '');
+      expect(model.currency, '');
     });
   });
 }
