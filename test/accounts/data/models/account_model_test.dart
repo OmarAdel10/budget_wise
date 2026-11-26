@@ -50,6 +50,18 @@ void main() {
         'smsSenderIds': <String>[],
         'smsIdentifier': null,
         'lowBalanceAlertAmount': 0.0,
+        'bankAccountNumber': '',
+        'creditLimit': 0.0,
+        'paymentDueDay': 0,
+        'cardSubType': 'credit',
+        'goldKarat': '21K',
+        'goldWeight': 0.0,
+        'goldPricePerGram': 0.0,
+        'goldPurchasePricePerGram': null,
+        'isAtmWithdrawalTarget': false,
+        'excludeFromTotals': false,
+        'hideFromNetWorth': false,
+        'updatePriceAutomatically': false,
       };
     }
 
@@ -345,6 +357,104 @@ void main() {
           expect(model.lowBalanceAlertAmount, 0.0);
         });
       });
+
+      group('new account fields', () {
+        test('default values for new fields', () {
+          final model = AccountModel.fromMap(validMap());
+          expect(model.bankAccountNumber, '');
+          expect(model.creditLimit, 0.0);
+          expect(model.paymentDueDay, 0);
+          expect(model.cardSubType, 'credit');
+          expect(model.goldKarat, '21K');
+          expect(model.goldWeight, 0.0);
+          expect(model.goldPricePerGram, 0.0);
+          expect(model.goldPurchasePricePerGram, isNull);
+          expect(model.isAtmWithdrawalTarget, false);
+          expect(model.excludeFromTotals, false);
+          expect(model.hideFromNetWorth, false);
+          expect(model.updatePriceAutomatically, false);
+        });
+
+        test('wrong-type bankAccountNumber becomes empty string', () {
+          final model = AccountModel.fromMap(
+            validMap()..['bankAccountNumber'] = 123,
+          );
+          expect(model.bankAccountNumber, '');
+        });
+
+        test('wrong-type creditLimit defaults to 0.0', () {
+          final model = AccountModel.fromMap(
+            validMap()..['creditLimit'] = 'not-a-number',
+          );
+          expect(model.creditLimit, 0.0);
+        });
+
+        test('wrong-type paymentDueDay defaults to 0', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 'not-a-number',
+          );
+          expect(model.paymentDueDay, 0);
+        });
+
+        test('wrong-type cardSubType becomes empty string', () {
+          final model = AccountModel.fromMap(validMap()..['cardSubType'] = 123);
+          expect(model.cardSubType, '');
+        });
+
+        test('wrong-type goldKarat becomes empty string', () {
+          final model = AccountModel.fromMap(validMap()..['goldKarat'] = 123);
+          expect(model.goldKarat, '');
+        });
+
+        test('wrong-type goldWeight defaults to 0.0', () {
+          final model = AccountModel.fromMap(
+            validMap()..['goldWeight'] = 'not-a-number',
+          );
+          expect(model.goldWeight, 0.0);
+        });
+
+        test('wrong-type goldPricePerGram defaults to 0.0', () {
+          final model = AccountModel.fromMap(
+            validMap()..['goldPricePerGram'] = 'not-a-number',
+          );
+          expect(model.goldPricePerGram, 0.0);
+        });
+
+        test('wrong-type goldPurchasePricePerGram becomes null', () {
+          final model = AccountModel.fromMap(
+            validMap()..['goldPurchasePricePerGram'] = 'not-a-number',
+          );
+          expect(model.goldPurchasePricePerGram, isNull);
+        });
+
+        test('non-bool isAtmWithdrawalTarget defaults to false', () {
+          final model = AccountModel.fromMap(
+            validMap()..['isAtmWithdrawalTarget'] = 'yes',
+          );
+          expect(model.isAtmWithdrawalTarget, false);
+        });
+
+        test('non-bool excludeFromTotals defaults to false', () {
+          final model = AccountModel.fromMap(
+            validMap()..['excludeFromTotals'] = 1,
+          );
+          expect(model.excludeFromTotals, false);
+        });
+
+        test('non-bool hideFromNetWorth defaults to false', () {
+          final model = AccountModel.fromMap(
+            validMap()..['hideFromNetWorth'] = null,
+          );
+          expect(model.hideFromNetWorth, false);
+        });
+
+        test('non-bool updatePriceAutomatically defaults to false', () {
+          final model = AccountModel.fromMap(
+            validMap()..['updatePriceAutomatically'] = 'on',
+          );
+          expect(model.updatePriceAutomatically, false);
+        });
+      });
     });
   });
 
@@ -567,6 +677,57 @@ void main() {
       expect(
         roundTripped.lowBalanceAlertAmount,
         original.lowBalanceAlertAmount,
+      );
+    });
+
+    test('new fields round-trip preserves all values', () {
+      final original = AccountModel(
+        id: 'id1',
+        userId: 'user1',
+        accountType: AccountType.bank,
+        title: 'My Bank Account',
+        accountIcon: const IconData(0xe123, fontFamily: 'MaterialIcons'),
+        initialBalance: 1000.0,
+        balance: 750.5,
+        currency: 'EGP',
+        bankAccountNumber: '1234567890',
+        creditLimit: 50000.0,
+        paymentDueDay: 25,
+        cardSubType: 'credit',
+        goldKarat: '21K',
+        goldWeight: 155.6,
+        goldPricePerGram: 80.0,
+        goldPurchasePricePerGram: 70.0,
+        isAtmWithdrawalTarget: true,
+        excludeFromTotals: false,
+        hideFromNetWorth: false,
+        updatePriceAutomatically: true,
+        createdAt: DateTime(2024, 1, 1, 12, 30, 0),
+        updatedAt: DateTime(2024, 1, 2, 9, 15, 0),
+      );
+
+      final roundTripped = AccountModel.fromJson(original.toJson());
+
+      expect(roundTripped.bankAccountNumber, original.bankAccountNumber);
+      expect(roundTripped.creditLimit, original.creditLimit);
+      expect(roundTripped.paymentDueDay, original.paymentDueDay);
+      expect(roundTripped.cardSubType, original.cardSubType);
+      expect(roundTripped.goldKarat, original.goldKarat);
+      expect(roundTripped.goldWeight, original.goldWeight);
+      expect(roundTripped.goldPricePerGram, original.goldPricePerGram);
+      expect(
+        roundTripped.goldPurchasePricePerGram,
+        original.goldPurchasePricePerGram,
+      );
+      expect(
+        roundTripped.isAtmWithdrawalTarget,
+        original.isAtmWithdrawalTarget,
+      );
+      expect(roundTripped.excludeFromTotals, original.excludeFromTotals);
+      expect(roundTripped.hideFromNetWorth, original.hideFromNetWorth);
+      expect(
+        roundTripped.updatePriceAutomatically,
+        original.updatePriceAutomatically,
       );
     });
 

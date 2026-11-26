@@ -31,6 +31,18 @@ class AccountModel {
   final List<String>? smsSenderIds;
   final String? smsIdentifier;
   final double lowBalanceAlertAmount;
+  final String bankAccountNumber;
+  final double creditLimit;
+  final int paymentDueDay;
+  final String cardSubType;
+  final String goldKarat;
+  final double goldWeight;
+  final double goldPricePerGram;
+  final double? goldPurchasePricePerGram;
+  final bool isAtmWithdrawalTarget;
+  final bool excludeFromTotals;
+  final bool hideFromNetWorth;
+  final bool updatePriceAutomatically;
 
   AccountModel({
     this.id = '',
@@ -56,6 +68,18 @@ class AccountModel {
     this.smsSenderIds,
     this.smsIdentifier,
     this.lowBalanceAlertAmount = 0.0,
+    this.bankAccountNumber = '',
+    this.creditLimit = 0.0,
+    this.paymentDueDay = 0,
+    this.cardSubType = '',
+    this.goldKarat = '',
+    this.goldWeight = 0.0,
+    this.goldPricePerGram = 0.0,
+    this.goldPurchasePricePerGram,
+    this.isAtmWithdrawalTarget = false,
+    this.excludeFromTotals = false,
+    this.hideFromNetWorth = false,
+    this.updatePriceAutomatically = false,
   });
 
   AccountModel copyWith({
@@ -82,6 +106,18 @@ class AccountModel {
     List<String>? smsSenderIds,
     String? smsIdentifier,
     double? lowBalanceAlertAmount,
+    String? bankAccountNumber,
+    double? creditLimit,
+    int? paymentDueDay,
+    String? cardSubType,
+    String? goldKarat,
+    double? goldWeight,
+    double? goldPricePerGram,
+    double? goldPurchasePricePerGram,
+    bool? isAtmWithdrawalTarget,
+    bool? excludeFromTotals,
+    bool? hideFromNetWorth,
+    bool? updatePriceAutomatically,
   }) {
     return AccountModel(
       id: id ?? this.id,
@@ -109,6 +145,21 @@ class AccountModel {
       smsIdentifier: smsIdentifier ?? this.smsIdentifier,
       lowBalanceAlertAmount:
           lowBalanceAlertAmount ?? this.lowBalanceAlertAmount,
+      bankAccountNumber: bankAccountNumber ?? this.bankAccountNumber,
+      creditLimit: creditLimit ?? this.creditLimit,
+      paymentDueDay: paymentDueDay ?? this.paymentDueDay,
+      cardSubType: cardSubType ?? this.cardSubType,
+      goldKarat: goldKarat ?? this.goldKarat,
+      goldWeight: goldWeight ?? this.goldWeight,
+      goldPricePerGram: goldPricePerGram ?? this.goldPricePerGram,
+      goldPurchasePricePerGram:
+          goldPurchasePricePerGram ?? this.goldPurchasePricePerGram,
+      isAtmWithdrawalTarget:
+          isAtmWithdrawalTarget ?? this.isAtmWithdrawalTarget,
+      excludeFromTotals: excludeFromTotals ?? this.excludeFromTotals,
+      hideFromNetWorth: hideFromNetWorth ?? this.hideFromNetWorth,
+      updatePriceAutomatically:
+          updatePriceAutomatically ?? this.updatePriceAutomatically,
     );
   }
 
@@ -139,6 +190,18 @@ class AccountModel {
       'smsSenderIds': smsSenderIds,
       'smsIdentifier': smsIdentifier,
       'lowBalanceAlertAmount': lowBalanceAlertAmount,
+      'bankAccountNumber': bankAccountNumber,
+      'creditLimit': creditLimit,
+      'paymentDueDay': paymentDueDay,
+      'cardSubType': cardSubType,
+      'goldKarat': goldKarat,
+      'goldWeight': goldWeight,
+      'goldPricePerGram': goldPricePerGram,
+      'goldPurchasePricePerGram': goldPurchasePricePerGram,
+      'isAtmWithdrawalTarget': isAtmWithdrawalTarget,
+      'excludeFromTotals': excludeFromTotals,
+      'hideFromNetWorth': hideFromNetWorth,
+      'updatePriceAutomatically': updatePriceAutomatically,
     };
   }
 
@@ -209,6 +272,34 @@ class AccountModel {
       lowBalanceAlertAmount: map['lowBalanceAlertAmount'] is num
           ? (map['lowBalanceAlertAmount'] as num).toDouble()
           : 0.0,
+      bankAccountNumber: map['bankAccountNumber'] is String
+          ? map['bankAccountNumber']
+          : '',
+      creditLimit: map['creditLimit'] is num
+          ? map['creditLimit'].toDouble()
+          : 0.0,
+      paymentDueDay: map['paymentDueDay'] is int ? map['paymentDueDay'] : 0,
+      cardSubType: map['cardSubType'] is String ? map['cardSubType'] : '',
+      goldKarat: map['goldKarat'] is String ? map['goldKarat'] : '',
+      goldWeight: map['goldWeight'] is num ? map['goldWeight'].toDouble() : 0.0,
+      goldPricePerGram: map['goldPricePerGram'] is num
+          ? map['goldPricePerGram'].toDouble()
+          : 0.0,
+      goldPurchasePricePerGram: map['goldPurchasePricePerGram'] is num
+          ? map['goldPurchasePricePerGram'].toDouble()
+          : null,
+      isAtmWithdrawalTarget: map['isAtmWithdrawalTarget'] is bool
+          ? map['isAtmWithdrawalTarget']
+          : false,
+      excludeFromTotals: map['excludeFromTotals'] is bool
+          ? map['excludeFromTotals']
+          : false,
+      hideFromNetWorth: map['hideFromNetWorth'] is bool
+          ? map['hideFromNetWorth']
+          : false,
+      updatePriceAutomatically: map['updatePriceAutomatically'] is bool
+          ? map['updatePriceAutomatically']
+          : false,
     );
   }
 
