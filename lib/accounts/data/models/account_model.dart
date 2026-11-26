@@ -215,12 +215,15 @@ class AccountModel {
       ),
       title: map['title'] is String ? map['title'] : '',
       accountIcon: IconData(
+        // ignore: non_const_argument_for_const_parameter
         map['accountIconCodePoint'] is int
             ? map['accountIconCodePoint'] as int
             : 0,
+        // ignore: non_const_argument_for_const_parameter
         fontFamily: map['accountIconFontFamily'] is String
             ? map['accountIconFontFamily'] as String
             : null,
+        // ignore: non_const_argument_for_const_parameter
         fontPackage: map['accountIconFontPackage'] is String
             ? map['accountIconFontPackage'] as String
             : null,
@@ -238,11 +241,10 @@ class AccountModel {
       cardExpiryDate: map['cardExpiryDate'] is String
           ? map['cardExpiryDate']
           : null,
-      cardBrand: map['cardBrand'] != null
-          ? CardBrand.values.firstWhere(
-              (e) => e.name == map['cardBrand'],
-              orElse: () => CardBrand.mastercard,
-            )
+      cardBrand: map['cardBrand'] is String
+          ? CardBrand.values
+                .where((e) => e.name == map['cardBrand'])
+                .firstOrNull
           : null,
       phoneNumber: map['phoneNumber'] is String ? map['phoneNumber'] : null,
       walletProvider: map['walletProvider'] is String
@@ -278,8 +280,12 @@ class AccountModel {
       creditLimit: map['creditLimit'] is num
           ? map['creditLimit'].toDouble()
           : 0.0,
-      paymentDueDay: map['paymentDueDay'] is num
-          ? (map['paymentDueDay'] as num).round()
+      paymentDueDay:
+          map['paymentDueDay'] is num && (map['paymentDueDay'] as num).isFinite
+          ? (() {
+              final day = (map['paymentDueDay'] as num).round();
+              return day == 0 ? 0 : day.clamp(1, 31);
+            })()
           : 0,
       cardSubType: map['cardSubType'] is String ? map['cardSubType'] : '',
       goldKarat: map['goldKarat'] is String ? map['goldKarat'] : '',

@@ -291,15 +291,24 @@ void main() {
       });
 
       group('cardBrand', () {
-        test(
-          'unknown cardBrand falls back to mastercard instead of throwing',
-          () {
-            final model = AccountModel.fromMap(
-              validMap()..['cardBrand'] = 'nonexistent-brand',
-            );
-            expect(model.cardBrand, CardBrand.mastercard);
-          },
-        );
+        test('unknown cardBrand yields null instead of throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['cardBrand'] = 'nonexistent-brand',
+          );
+          expect(model.cardBrand, isNull);
+        });
+
+        test('missing cardBrand key yields null', () {
+          final map = Map<String, dynamic>.from(validMap())
+            ..remove('cardBrand');
+          final model = AccountModel.fromMap(map);
+          expect(model.cardBrand, isNull);
+        });
+
+        test('explicit null cardBrand yields null', () {
+          final model = AccountModel.fromMap(validMap()..['cardBrand'] = null);
+          expect(model.cardBrand, isNull);
+        });
       });
 
       group('wrong-type nullable strings', () {
@@ -408,6 +417,48 @@ void main() {
           expect(model.paymentDueDay, 0);
         });
 
+        test('non-finite paymentDueDay (NaN) defaults to 0', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = double.nan,
+          );
+          expect(model.paymentDueDay, 0);
+        });
+
+        test('non-finite paymentDueDay (infinity) defaults to 0', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = double.infinity,
+          );
+          expect(model.paymentDueDay, 0);
+        });
+
+        test('paymentDueDay int value passes through', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 25,
+          );
+          expect(model.paymentDueDay, 25);
+        });
+
+        test('paymentDueDay double rounds down (.4 → .0)', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 25.4,
+          );
+          expect(model.paymentDueDay, 25);
+        });
+
+        test('paymentDueDay double rounds up (.7 → 26)', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 25.7,
+          );
+          expect(model.paymentDueDay, 26);
+        });
+
+        test('missing paymentDueDay key defaults to 0', () {
+          final map = Map<String, dynamic>.from(validMap())
+            ..remove('paymentDueDay');
+          final model = AccountModel.fromMap(map);
+          expect(model.paymentDueDay, 0);
+        });
+
         test('wrong-type cardSubType becomes empty string', () {
           final model = AccountModel.fromMap(validMap()..['cardSubType'] = 123);
           expect(model.cardSubType, '');
@@ -437,6 +488,32 @@ void main() {
             validMap()..['goldPurchasePricePerGram'] = 'not-a-number',
           );
           expect(model.goldPurchasePricePerGram, isNull);
+        });
+
+        test('int creditLimit coerces to double', () {
+          final model = AccountModel.fromMap(
+            validMap()..['creditLimit'] = 50000,
+          );
+          expect(model.creditLimit, 50000.0);
+        });
+
+        test('int goldWeight coerces to double', () {
+          final model = AccountModel.fromMap(validMap()..['goldWeight'] = 155);
+          expect(model.goldWeight, 155.0);
+        });
+
+        test('int goldPricePerGram coerces to double', () {
+          final model = AccountModel.fromMap(
+            validMap()..['goldPricePerGram'] = 80,
+          );
+          expect(model.goldPricePerGram, 80.0);
+        });
+
+        test('int goldPurchasePricePerGram coerces to double', () {
+          final model = AccountModel.fromMap(
+            validMap()..['goldPurchasePricePerGram'] = 70,
+          );
+          expect(model.goldPurchasePricePerGram, 70.0);
         });
 
         test('non-bool isAtmWithdrawalTarget defaults to false', () {
