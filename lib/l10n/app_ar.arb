@@ -170,6 +170,10 @@
   "@addAccountCardTypePrepaid": {
     "description": "نوع بطاقة مدفوعة مقدماً (ميزة)"
   },
+  "addAccountKaratLabel": "القيراط",
+  "@addAccountKaratLabel": {
+    "description": "درجة نقاء الذهب"
+  },
   "addAccountInitialBalanceLabel": "الرصيد الابتدائي",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "إضافة حساب",

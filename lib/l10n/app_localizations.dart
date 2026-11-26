@@ -1028,6 +1028,12 @@ abstract class AppLocalizations {
   /// **'Prepaid (Meeza)'**
   String get addAccountCardTypePrepaid;
 
+  /// Gold karat purity label
+  ///
+  /// In en, this message translates to:
+  /// **'Karat'**
+  String get addAccountKaratLabel;
+
   /// No description provided for @addAccountInitialBalanceLabel.
   ///
   /// In en, this message translates to:
