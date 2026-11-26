@@ -100,3 +100,15 @@ class AccountEventSetDefault extends AccountEvent {
   @override
   List<Object> get props => [accountId];
 }
+
+class AccountEventUpdateExpiry extends AccountEvent {
+  final String accountId;
+  final String newExpiry;
+  const AccountEventUpdateExpiry({
+    required this.accountId,
+    required this.newExpiry,
+  });
+
+  @override
+  List<Object> get props => [accountId, newExpiry];
+}

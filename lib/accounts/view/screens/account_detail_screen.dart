@@ -1,5 +1,6 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view/screens/edit_account_screen.dart';
+import 'package:budget_wise/accounts/view/screens/update_expiry_bottom_sheet.dart';
 import 'package:budget_wise/accounts/view/widgets/account_balance_details_header.dart';
 import 'package:budget_wise/accounts/view/widgets/account_card_details_section.dart';
 import 'package:budget_wise/accounts/view/widgets/account_wallet_details_section.dart';
@@ -142,6 +143,29 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                           child: LowBalanceBanner(),
                         ),
                       ),
+                    //* Expiry Warning Banner
+                    if (account.cardExpiryDate != null &&
+                        account.cardExpiryDate!.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.md,
+                          ),
+                          child: _buildExpiryWarningBanner(account),
+                        ),
+                      ),
+                    //* Update Expiry Button
+                    if (account.cardExpiryDate != null &&
+                        account.cardExpiryDate!.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                          ),
+                          child: _buildUpdateExpiryButton(account, context),
+                        ),
+                      ),
                     //* Hero Balance Section
                     BlocBuilder<TransactionBloc, TransactionState>(
                       buildWhen: (prev, curr) =>
@@ -230,6 +254,108 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildExpiryWarningBanner(AccountModel account) {
+    final expiryDate = account.cardExpiryDate;
+    if (expiryDate == null || expiryDate.isEmpty)
+      return const SizedBox.shrink();
+
+    final parts = expiryDate.split('/');
+    if (parts.length != 2) return const SizedBox.shrink();
+
+    final month = int.tryParse(parts[0]) ?? 0;
+    final year = int.tryParse(parts[1]) ?? 0;
+    final now = DateTime.now();
+    final expiryDateTime = DateTime(2000 + year, month);
+    final daysUntilExpiry = expiryDateTime.difference(now).inDays;
+
+    final isExpiringSoon = daysUntilExpiry <= 30 && daysUntilExpiry > 0;
+    final isExpired = daysUntilExpiry <= 0;
+
+    if (!isExpiringSoon && !isExpired) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.categoryYellow.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: AppColors.categoryYellow, width: 1),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            PhosphorIconsRegular.warningCircle,
+            color: AppColors.categoryYellow,
+            size: 20,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              isExpired
+                  ? 'This card has expired'
+                  : 'This card expires in $daysUntilExpiry days',
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.categoryYellow,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpdateExpiryButton(AccountModel account, BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () {
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: AppColors.primaryBackground,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(AppSpacing.radiusXl),
+              ),
+            ),
+            builder: (context) => UpdateExpiryBottomSheet(
+              currentExpiry: account.cardExpiryDate ?? '',
+              onExpiryUpdated: (newExpiry) {
+                context.read<AccountBloc>().add(
+                  AccountEventUpdateExpiry(
+                    accountId: account.id,
+                    newExpiry: newExpiry,
+                  ),
+                );
+                Navigator.pop(context);
+              },
+            ),
+          );
+        },
+        icon: const Icon(
+          PhosphorIconsRegular.calendarDots,
+          size: 18,
+          color: AppColors.primaryAccent,
+        ),
+        label: Text(
+          'Update Expiry',
+          style: AppTextStyles.bodyLarge.copyWith(
+            color: AppColors.primaryAccent,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(color: AppColors.primaryAccent),
+          foregroundColor: AppColors.primaryAccent,
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          ),
+        ),
+      ),
     );
   }
 }
