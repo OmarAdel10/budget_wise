@@ -528,7 +528,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountButtonSaveWallet => 'حفظ المحفظة';
 
   @override
-  String get addAccountCardSecureNote => 'معلومات بطاقتك مشفرة ومأمونة';
+  String get addAccountCardSecureNote =>
+      'تفاصيل بطاقتك تُخزَّن على جهازك وتُرفع إلى حسابك السحابي';
 
   @override
   String get addAccountAccountNameRequired => 'اسم الحساب مطلوب';
@@ -618,7 +619,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get disclaimer =>
-      'إخلاء مسؤولية: لا يمكن استخدام هذه البطاقة بأي وسيلة لعدم توفر رمز التحقق (CVV)، لذا فإن معلومات بطاقتك آمنة تماماً!';
+      'إخلاء مسؤولية: لا يتم جمع رمز التحقق (CVV)، تُستخدم تفاصيل البطاقة فقط لإعداد الحساب محليًا ومزامنتها مع حسابك السحابي.';
 
   @override
   String accountDetailUpdatedAgo(Object time) {

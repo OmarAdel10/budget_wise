@@ -531,7 +531,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addAccountCardSecureNote =>
-      'Your card information is encrypted and secure';
+      'Card details are stored on your device and synced to your cloud account';
 
   @override
   String get addAccountAccountNameRequired => 'Account name is required';
@@ -626,7 +626,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disclaimer =>
-      'Disclaimer: This card can not be used with any means cause the cvv is not provided so your card info is fully safe!';
+      'Disclaimer: CVV is not collected, so your card details are handled only for local account setup and cloud sync.';
 
   @override
   String accountDetailUpdatedAgo(Object time) {

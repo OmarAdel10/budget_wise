@@ -998,13 +998,13 @@ abstract class AppLocalizations {
   /// **'Mobile Wallet'**
   String get addAccountTypeWallet;
 
-  /// No description provided for @addAccountTypeBank.
+  /// Bank account type
   ///
   /// In en, this message translates to:
   /// **'Bank'**
   String get addAccountTypeBank;
 
-  /// No description provided for @addAccountTypeGold.
+  /// Gold account type
   ///
   /// In en, this message translates to:
   /// **'Gold'**
@@ -1127,7 +1127,7 @@ abstract class AppLocalizations {
   /// No description provided for @addAccountCardSecureNote.
   ///
   /// In en, this message translates to:
-  /// **'Your card information is encrypted and secure'**
+  /// **'Card details are stored on your device and synced to your cloud account'**
   String get addAccountCardSecureNote;
 
   /// No description provided for @addAccountAccountNameRequired.
@@ -1301,7 +1301,7 @@ abstract class AppLocalizations {
   /// No description provided for @disclaimer.
   ///
   /// In en, this message translates to:
-  /// **'Disclaimer: This card can not be used with any means cause the cvv is not provided so your card info is fully safe!'**
+  /// **'Disclaimer: CVV is not collected, so your card details are handled only for local account setup and cloud sync.'**
   String get disclaimer;
 
   /// No description provided for @accountDetailUpdatedAgo.
