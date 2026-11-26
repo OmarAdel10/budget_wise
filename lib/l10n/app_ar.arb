@@ -193,6 +193,15 @@
   "addAccountButtonSaveWallet": "حفظ المحفظة",
   "addAccountCardSecureNote": "تفاصيل بطاقتك تُخزَّن على جهازك وتُرفع إلى حسابك السحابي",
   "updateExpiryTitle": "تحديث تاريخ الانتهاء",
+  "cardExpiryReminders": "تذكيرات انتهاء صلاحية البطاقة",
+  "@cardExpiryReminders": {
+    "description": "زر تبديل تذكيرات انتهاء صلاحية البطاقة"
+  },
+  "cardExpiryRemindersSubtitle": "احصل على إشعارات قبل 10 و 5 و 2 ويوم واحد قبل انتهاء صلاحية أي بطاقة أو حساب بنكي",
+  "@cardExpiryRemindersSubtitle": {
+    "description": "نص فرعي لتذكيرات انتهاء صلاحية البطاقة"
+  },
+  "disableCardExpiryRemindersWarningDesc": "لن تتلقى تذكيرات قبل انتهاء صلاحية البطاقات",
   "addAccountAccountNameRequired": "اسم الحساب مطلوب",
   "addAccountAccountAdded": "تم إضافة الحساب",
   "addAccountCardSaved": "تم حفظ البطاقة",

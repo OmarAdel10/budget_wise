@@ -201,6 +201,15 @@
   "addAccountButtonSaveWallet": "Save Wallet",
   "addAccountCardSecureNote": "Card details are stored on your device and synced to your cloud account",
   "updateExpiryTitle": "Update Expiry",
+  "cardExpiryReminders": "Card Expiry Reminders",
+  "@cardExpiryReminders": {
+    "description": "Card expiry reminders toggle"
+  },
+  "cardExpiryRemindersSubtitle": "Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires",
+  "@cardExpiryRemindersSubtitle": {
+    "description": "Card expiry reminders subtitle"
+  },
+  "disableCardExpiryRemindersWarningDesc": "You won't receive reminders before cards expire",
   "addAccountAccountNameRequired": "Account name is required",
   "addAccountAccountAdded": "Account added",
   "addAccountCardSaved": "Card saved",

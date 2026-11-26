@@ -167,6 +167,14 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
     });
 
+    on<SettingsEventToggleCardExpiryReminders>((event, emit) {
+      final newModel = state.model.copyWith(
+        cardExpiryRemindersEnabled: !state.model.cardExpiryRemindersEnabled,
+      );
+      settingsRepository.saveNotificationSettings(newModel);
+      emit(SettingsStateSuccess(newModel, state.currencySymbol));
+    });
+
     on<SettingsEventSyncAccountsSnapshot>((event, emit) async {
       await settingsRepository.syncAccountsSnapshot(event.accounts);
     });

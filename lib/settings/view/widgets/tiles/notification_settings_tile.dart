@@ -303,6 +303,32 @@ class NotificationSettingsTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // Card Expiry Reminders
+                    SettingsTile(
+                      icon: PhosphorIconsRegular.bell,
+                      title: context.l10n.cardExpiryReminders,
+                      subtitle: context.l10n.cardExpiryRemindersSubtitle,
+                      showDivider: false,
+                      trailing: Transform.scale(
+                        scale: 0.7,
+                        child: Switch(
+                          value: model.cardExpiryRemindersEnabled,
+                          activeThumbColor: AppColors.primaryAccent,
+                          activeTrackColor: AppColors.primaryAccent.withValues(
+                            alpha: 0.3,
+                          ),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (_) => _handleToggle(
+                            context,
+                            model.cardExpiryRemindersEnabled,
+                            const SettingsEventToggleCardExpiryReminders(),
+                            context.l10n.disableNotificationsWarningTitle,
+                            context.l10n.disableCardExpiryRemindersWarningDesc,
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

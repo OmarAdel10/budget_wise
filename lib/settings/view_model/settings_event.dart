@@ -112,3 +112,7 @@ class SettingsEventUpdateWeekStartDay extends SettingsEvent {
   final int day;
   const SettingsEventUpdateWeekStartDay(this.day);
 }
+
+class SettingsEventToggleCardExpiryReminders extends SettingsEvent {
+  const SettingsEventToggleCardExpiryReminders();
+}

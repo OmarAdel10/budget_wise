@@ -1160,6 +1160,24 @@ abstract class AppLocalizations {
   /// **'Update Expiry'**
   String get updateExpiryTitle;
 
+  /// Card Expiry Reminders
+  ///
+  /// In en, this message translates to:
+  /// **'Card Expiry Reminders'**
+  String get cardExpiryReminders;
+
+  /// Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires'**
+  String get cardExpiryRemindersSubtitle;
+
+  /// You won't receive reminders before cards expire
+  ///
+  /// In en, this message translates to:
+  /// **'You won't receive reminders before cards expire'**
+  String get disableCardExpiryRemindersWarningDesc;
+
   /// No description provided for @addAccountAccountNameRequired.
   ///
   /// In en, this message translates to:

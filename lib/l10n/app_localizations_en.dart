@@ -549,6 +549,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateExpiryTitle => 'Update Expiry';
 
   @override
+  String get cardExpiryReminders => 'Card Expiry Reminders';
+
+  @override
+  String get cardExpiryRemindersSubtitle =>
+      'Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires';
+
+  @override
+  String get disableCardExpiryRemindersWarningDesc =>
+      'You won\'t receive reminders before cards expire';
+
+  @override
   String get addAccountAccountNameRequired => 'Account name is required';
 
   @override

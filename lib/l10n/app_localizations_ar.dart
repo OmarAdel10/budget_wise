@@ -547,6 +547,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateExpiryTitle => 'تحديث تاريخ الانتهاء';
 
   @override
+  String get cardExpiryReminders => 'تذكيرات انتهاء صلاحية البطاقة';
+
+  @override
+  String get cardExpiryRemindersSubtitle =>
+      'احصل على إشعارات قبل 10 و 5 و 2 ويوم واحد قبل انتهاء صلاحية أي بطاقة أو حساب بنكي';
+
+  @override
+  String get disableCardExpiryRemindersWarningDesc =>
+      'لن تتلقى تذكيرات قبل انتهاء صلاحية البطاقات';
+
+  @override
   String get addAccountAccountNameRequired => 'اسم الحساب مطلوب';
 
   @override

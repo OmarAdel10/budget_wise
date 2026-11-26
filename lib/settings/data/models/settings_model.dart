@@ -26,6 +26,7 @@ class SettingsModel extends Equatable {
   final bool merchantRulesEnabled;
   final int monthStartDay;
   final int weekStartDay;
+  final bool cardExpiryRemindersEnabled;
 
   const SettingsModel({
     this.localAuthEnabled = false,
@@ -49,6 +50,7 @@ class SettingsModel extends Equatable {
     this.merchantRulesEnabled = false,
     this.monthStartDay = 1,
     this.weekStartDay = 6,
+    this.cardExpiryRemindersEnabled = false,
   });
 
   bool get isPasscodeSet => passcode != null && passcode!.length == 4;
@@ -77,6 +79,7 @@ class SettingsModel extends Equatable {
     bool? merchantRulesEnabled,
     int? monthStartDay,
     int? weekStartDay,
+    bool? cardExpiryRemindersEnabled,
   }) {
     return SettingsModel(
       localAuthEnabled: localAuthEnabled ?? this.localAuthEnabled,
@@ -115,6 +118,8 @@ class SettingsModel extends Equatable {
       merchantRulesEnabled: merchantRulesEnabled ?? this.merchantRulesEnabled,
       monthStartDay: monthStartDay ?? this.monthStartDay,
       weekStartDay: weekStartDay ?? this.weekStartDay,
+      cardExpiryRemindersEnabled:
+          cardExpiryRemindersEnabled ?? this.cardExpiryRemindersEnabled,
     );
   }
 
@@ -142,6 +147,7 @@ class SettingsModel extends Equatable {
       'merchantRulesEnabled': merchantRulesEnabled,
       'monthStartDay': monthStartDay,
       'weekStartDay': weekStartDay,
+      'cardExpiryRemindersEnabled': cardExpiryRemindersEnabled,
     };
   }
 
@@ -178,6 +184,8 @@ class SettingsModel extends Equatable {
       merchantRulesEnabled: map['merchantRulesEnabled'] as bool? ?? false,
       monthStartDay: map['monthStartDay'] as int? ?? 1,
       weekStartDay: map['weekStartDay'] as int? ?? 6,
+      cardExpiryRemindersEnabled:
+          map['cardExpiryRemindersEnabled'] as bool? ?? false,
     );
   }
 
