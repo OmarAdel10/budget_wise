@@ -1,4 +1,5 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
+import 'package:budget_wise/accounts/data/models/card_brand.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -110,6 +111,419 @@ void main() {
     test('unknown accountType falls back to cash instead of throwing', () {
       final model = AccountModel.fromMap(validMap(accountType: 'unknown'));
       expect(model.accountType, AccountType.cash);
+    });
+
+    group('fromMap defensive', () {
+      test('missing fields do not throw and use defaults', () {
+        final model = AccountModel.fromMap(<String, dynamic>{
+          'accountType': 'cash',
+          'accountIconCodePoint': 0xe123,
+        });
+        expect(model.id, '');
+        expect(model.userId, '');
+        expect(model.title, '');
+        expect(model.currency, '');
+        expect(model.initialBalance, 0.0);
+        expect(model.balance, 0.0);
+        expect(model.isSynced, false);
+        expect(model.smsSenderIds, isNull);
+        expect(model.createdAt, isNotNull);
+        expect(model.updatedAt, isNotNull);
+      });
+
+      test('int balance and initialBalance are accepted as doubles', () {
+        final model = AccountModel.fromMap(
+          validMap()
+            ..['initialBalance'] = 100
+            ..['balance'] = 50,
+        );
+        expect(model.initialBalance, 100.0);
+        expect(model.balance, 50.0);
+      });
+
+      test('invalid date strings fall back to now instead of throwing', () {
+        final model = AccountModel.fromMap(
+          validMap()
+            ..['createdAt'] = 'not-a-date'
+            ..['updatedAt'] = null,
+        );
+        expect(model.createdAt, isNotNull);
+        expect(model.updatedAt, isNotNull);
+      });
+
+      test('wrong types are handled defensively instead of throwing', () {
+        final model = AccountModel.fromMap(
+          validMap()
+            ..['smsSenderIds'] = <dynamic>['a', 1, null, 'b']
+            ..['isSynced'] = null,
+        );
+        expect(model.smsSenderIds, <String>['a', 'b']);
+        expect(model.isSynced, false);
+      });
+
+      group('accountIcon', () {
+        test('missing accountIconCodePoint defaults to 0 without throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..remove('accountIconCodePoint'),
+          );
+          expect(model.accountIcon.codePoint, 0);
+        });
+
+        test(
+          'wrong-type accountIconCodePoint defaults to 0 without throwing',
+          () {
+            final model = AccountModel.fromMap(
+              validMap()..['accountIconCodePoint'] = 'not-an-int',
+            );
+            expect(model.accountIcon.codePoint, 0);
+          },
+        );
+
+        test('wrong-type accountIconFontFamily is null without throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['accountIconFontFamily'] = 123,
+          );
+          expect(model.accountIcon.fontFamily, isNull);
+        });
+
+        test('wrong-type accountIconFontPackage is null without throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['accountIconFontPackage'] = 123,
+          );
+          expect(model.accountIcon.fontPackage, isNull);
+        });
+      });
+
+      group('cardBrand', () {
+        test(
+          'unknown cardBrand falls back to mastercard instead of throwing',
+          () {
+            final model = AccountModel.fromMap(
+              validMap()..['cardBrand'] = 'nonexistent-brand',
+            );
+            expect(model.cardBrand, CardBrand.mastercard);
+          },
+        );
+      });
+
+      group('wrong-type nullable strings', () {
+        test('card*, phone and wallet wrong-type values become null', () {
+          final model = AccountModel.fromMap(
+            validMap()
+              ..['cardBankName'] = 123
+              ..['cardHolderName'] = 123
+              ..['cardNumber'] = 123
+              ..['cardExpiryDate'] = 123
+              ..['phoneNumber'] = 123
+              ..['walletProvider'] = 123,
+          );
+          expect(model.cardBankName, isNull);
+          expect(model.cardHolderName, isNull);
+          expect(model.cardNumber, isNull);
+          expect(model.cardExpiryDate, isNull);
+          expect(model.phoneNumber, isNull);
+          expect(model.walletProvider, isNull);
+        });
+
+        test('wrong-type smsIdentifier becomes null instead of throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['smsIdentifier'] = 123,
+          );
+          expect(model.smsIdentifier, isNull);
+        });
+      });
+
+      group('booleans', () {
+        test(
+          'non-bool isSynced and lowBalanceAlertEnabled default to false',
+          () {
+            final model = AccountModel.fromMap(
+              validMap()
+                ..['isSynced'] = 1
+                ..['lowBalanceAlertEnabled'] = 'yes',
+            );
+            expect(model.isSynced, false);
+            expect(model.lowBalanceAlertEnabled, false);
+          },
+        );
+
+        test('null isSynced and lowBalanceAlertEnabled default to false', () {
+          final model = AccountModel.fromMap(
+            validMap()
+              ..['isSynced'] = null
+              ..['lowBalanceAlertEnabled'] = null,
+          );
+          expect(model.isSynced, false);
+          expect(model.lowBalanceAlertEnabled, false);
+        });
+      });
+
+      group('lowBalanceAlertAmount', () {
+        test('int input is accepted as double', () {
+          final model = AccountModel.fromMap(
+            validMap()..['lowBalanceAlertAmount'] = 250,
+          );
+          expect(model.lowBalanceAlertAmount, 250.0);
+        });
+
+        test('wrong-type value defaults to 0.0 without throwing', () {
+          final model = AccountModel.fromMap(
+            validMap()..['lowBalanceAlertAmount'] = 'not-a-number',
+          );
+          expect(model.lowBalanceAlertAmount, 0.0);
+        });
+      });
+    });
+  });
+
+  group('copyWith', () {
+    late AccountModel original;
+
+    setUp(() {
+      original = AccountModel(
+        id: 'id1',
+        userId: 'user1',
+        accountType: AccountType.bank,
+        title: 'My Account',
+        accountIcon: const IconData(0xe123, fontFamily: 'MaterialIcons'),
+        initialBalance: 1000.0,
+        balance: 750.5,
+        currency: 'EGP',
+        cardBankName: 'Bank',
+        cardHolderName: 'Holder',
+        cardNumber: '12345678',
+        cardExpiryDate: '12/28',
+        cardBrand: CardBrand.visa,
+        phoneNumber: '+201000000000',
+        walletProvider: 'Wallet',
+        createdAt: DateTime(2024, 1, 1, 12, 30, 0),
+        updatedAt: DateTime(2024, 1, 2, 9, 15, 0),
+        isSynced: true,
+        lowBalanceAlertEnabled: true,
+        smsSenderIds: <String>['id1', 'id2'],
+        smsIdentifier: 'sms-1',
+        lowBalanceAlertAmount: 100.0,
+      );
+    });
+
+    test('no arguments returns a model with the same values', () {
+      final copy = original.copyWith();
+      expect(copy.id, original.id);
+      expect(copy.userId, original.userId);
+      expect(copy.accountType, original.accountType);
+      expect(copy.title, original.title);
+      expect(copy.accountIcon.codePoint, original.accountIcon.codePoint);
+      expect(copy.accountIcon.fontFamily, original.accountIcon.fontFamily);
+      expect(copy.initialBalance, original.initialBalance);
+      expect(copy.balance, original.balance);
+      expect(copy.currency, original.currency);
+      expect(copy.cardBankName, original.cardBankName);
+      expect(copy.cardHolderName, original.cardHolderName);
+      expect(copy.cardNumber, original.cardNumber);
+      expect(copy.cardExpiryDate, original.cardExpiryDate);
+      expect(copy.cardBrand, original.cardBrand);
+      expect(copy.phoneNumber, original.phoneNumber);
+      expect(copy.walletProvider, original.walletProvider);
+      expect(copy.createdAt, original.createdAt);
+      expect(copy.updatedAt, original.updatedAt);
+      expect(copy.isSynced, original.isSynced);
+      expect(copy.lowBalanceAlertEnabled, original.lowBalanceAlertEnabled);
+      expect(copy.smsSenderIds, original.smsSenderIds);
+      expect(copy.smsIdentifier, original.smsIdentifier);
+      expect(copy.lowBalanceAlertAmount, original.lowBalanceAlertAmount);
+    });
+
+    test('updates only the provided fields', () {
+      final copy = original.copyWith(
+        id: 'id2',
+        userId: 'user2',
+        accountType: AccountType.gold,
+        title: 'New Title',
+        accountIcon: const IconData(0xe900, fontFamily: 'MaterialIcons'),
+        initialBalance: 200.0,
+        balance: 150.0,
+        currency: 'USD',
+        cardBankName: 'New Bank',
+        cardHolderName: 'New Holder',
+        cardNumber: '8765',
+        cardExpiryDate: '01/30',
+        cardBrand: CardBrand.mezza,
+        phoneNumber: '+201111111111',
+        walletProvider: 'New Wallet',
+        createdAt: DateTime(2023, 6, 6),
+        updatedAt: DateTime(2023, 6, 7),
+        isSynced: false,
+        lowBalanceAlertEnabled: false,
+        smsSenderIds: <String>['x'],
+        smsIdentifier: 'sms-2',
+        lowBalanceAlertAmount: 50.0,
+      );
+
+      expect(copy.id, 'id2');
+      expect(copy.userId, 'user2');
+      expect(copy.accountType, AccountType.gold);
+      expect(copy.title, 'New Title');
+      expect(copy.accountIcon.codePoint, 0xe900);
+      expect(copy.accountIcon.fontFamily, 'MaterialIcons');
+      expect(copy.initialBalance, 200.0);
+      expect(copy.balance, 150.0);
+      expect(copy.currency, 'USD');
+      expect(copy.cardBankName, 'New Bank');
+      expect(copy.cardHolderName, 'New Holder');
+      expect(copy.cardNumber, '8765');
+      expect(copy.cardExpiryDate, '01/30');
+      expect(copy.cardBrand, CardBrand.mezza);
+      expect(copy.phoneNumber, '+201111111111');
+      expect(copy.walletProvider, 'New Wallet');
+      expect(copy.createdAt, DateTime(2023, 6, 6));
+      expect(copy.updatedAt, DateTime(2023, 6, 7));
+      expect(copy.isSynced, false);
+      expect(copy.lowBalanceAlertEnabled, false);
+      expect(copy.smsSenderIds, <String>['x']);
+      expect(copy.smsIdentifier, 'sms-2');
+      expect(copy.lowBalanceAlertAmount, 50.0);
+    });
+
+    test('explicit null arguments keep the original values', () {
+      final copy = original.copyWith(
+        id: null,
+        title: null,
+        cardBrand: null,
+        isSynced: null,
+        lowBalanceAlertAmount: null,
+      );
+      expect(copy.id, original.id);
+      expect(copy.title, original.title);
+      expect(copy.cardBrand, original.cardBrand);
+      expect(copy.isSynced, original.isSynced);
+      expect(copy.lowBalanceAlertAmount, original.lowBalanceAlertAmount);
+    });
+  });
+
+  group('AccountModel.empty', () {
+    test('returns a model with all default values', () {
+      final model = AccountModel.empty();
+      expect(model.id, '');
+      expect(model.userId, '');
+      expect(model.accountType, AccountType.cash);
+      expect(model.title, '');
+      expect(model.accountIcon.codePoint, Icons.account_balance.codePoint);
+      expect(model.initialBalance, 0.0);
+      expect(model.balance, 0.0);
+      expect(model.currency, '');
+      expect(model.cardBankName, '');
+      expect(model.cardHolderName, '');
+      expect(model.cardNumber, '');
+      expect(model.cardExpiryDate, '');
+      expect(model.cardBrand, isNull);
+      expect(model.phoneNumber, isNull);
+      expect(model.walletProvider, isNull);
+      expect(model.createdAt, isNotNull);
+      expect(model.updatedAt, isNotNull);
+      expect(model.isSynced, false);
+      expect(model.lowBalanceAlertEnabled, false);
+      expect(model.smsSenderIds, isNull);
+      expect(model.smsIdentifier, isNull);
+      expect(model.lowBalanceAlertAmount, 0.0);
+    });
+  });
+
+  group('toMap/fromJson round-trip', () {
+    test('full round-trip preserves all fields', () {
+      final original = AccountModel(
+        id: 'id1',
+        userId: 'user1',
+        accountType: AccountType.bank,
+        title: 'My Account',
+        accountIcon: const IconData(0xe123, fontFamily: 'MaterialIcons'),
+        initialBalance: 1000.0,
+        balance: 750.5,
+        currency: 'EGP',
+        cardBankName: 'Bank',
+        cardHolderName: 'Holder',
+        cardNumber: '12345678',
+        cardExpiryDate: '12/28',
+        cardBrand: CardBrand.visa,
+        phoneNumber: '+201000000000',
+        walletProvider: 'Wallet',
+        createdAt: DateTime(2024, 1, 1, 12, 30, 0),
+        updatedAt: DateTime(2024, 1, 2, 9, 15, 0),
+        isSynced: true,
+        lowBalanceAlertEnabled: true,
+        smsSenderIds: <String>['id1', 'id2'],
+        smsIdentifier: 'sms-1',
+        lowBalanceAlertAmount: 100.0,
+      );
+
+      final roundTripped = AccountModel.fromJson(original.toJson());
+
+      expect(roundTripped.id, original.id);
+      expect(roundTripped.userId, original.userId);
+      expect(roundTripped.accountType, original.accountType);
+      expect(roundTripped.title, original.title);
+      expect(
+        roundTripped.accountIcon.codePoint,
+        original.accountIcon.codePoint,
+      );
+      expect(
+        roundTripped.accountIcon.fontFamily,
+        original.accountIcon.fontFamily,
+      );
+      expect(
+        roundTripped.accountIcon.fontPackage,
+        original.accountIcon.fontPackage,
+      );
+      expect(roundTripped.initialBalance, original.initialBalance);
+      expect(roundTripped.balance, original.balance);
+      expect(roundTripped.currency, original.currency);
+      expect(roundTripped.cardBankName, original.cardBankName);
+      expect(roundTripped.cardHolderName, original.cardHolderName);
+      expect(roundTripped.cardNumber, original.cardNumber);
+      expect(roundTripped.cardExpiryDate, original.cardExpiryDate);
+      expect(roundTripped.cardBrand, original.cardBrand);
+      expect(roundTripped.phoneNumber, original.phoneNumber);
+      expect(roundTripped.walletProvider, original.walletProvider);
+      expect(roundTripped.createdAt, original.createdAt);
+      expect(roundTripped.updatedAt, original.updatedAt);
+      expect(roundTripped.isSynced, original.isSynced);
+      expect(
+        roundTripped.lowBalanceAlertEnabled,
+        original.lowBalanceAlertEnabled,
+      );
+      expect(roundTripped.smsSenderIds, original.smsSenderIds);
+      expect(roundTripped.smsIdentifier, original.smsIdentifier);
+      expect(
+        roundTripped.lowBalanceAlertAmount,
+        original.lowBalanceAlertAmount,
+      );
+    });
+
+    test('toMap then fromMap round-trip preserves all fields', () {
+      final original = AccountModel(
+        id: 'id1',
+        userId: 'user1',
+        accountType: AccountType.gold,
+        title: 'Gold Account',
+        accountIcon: const IconData(0xe900, fontPackage: 'CustomPackage'),
+        initialBalance: 50.0,
+        balance: 25.0,
+        currency: 'USD',
+        cardBrand: CardBrand.mezza,
+        smsSenderIds: <String>['a', 'b'],
+        lowBalanceAlertAmount: 10.0,
+        createdAt: DateTime(2024, 1, 1),
+        updatedAt: DateTime(2024, 1, 2),
+      );
+
+      final roundTripped = AccountModel.fromMap(original.toMap());
+
+      expect(roundTripped.accountType, AccountType.gold);
+      expect(roundTripped.title, 'Gold Account');
+      expect(roundTripped.accountIcon.codePoint, 0xe900);
+      expect(roundTripped.accountIcon.fontPackage, 'CustomPackage');
+      expect(roundTripped.cardBrand, CardBrand.mezza);
+      expect(roundTripped.smsSenderIds, <String>['a', 'b']);
+      expect(roundTripped.lowBalanceAlertAmount, 10.0);
     });
   });
 }

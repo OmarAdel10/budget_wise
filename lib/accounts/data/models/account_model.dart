@@ -152,24 +152,26 @@ class AccountModel {
       ),
       title: map['title'] as String,
       accountIcon: IconData(
-        map['accountIconCodePoint'] as int,
-        fontFamily: map['accountIconFontFamily'] as String?,
-        fontPackage: map['accountIconFontPackage'] as String?,
+        map['accountIconCodePoint'] is int
+            ? map['accountIconCodePoint'] as int
+            : 0,
+        fontFamily: map['accountIconFontFamily'] is String
+            ? map['accountIconFontFamily'] as String
+            : null,
+        fontPackage: map['accountIconFontPackage'] is String
+            ? map['accountIconFontPackage'] as String
+            : null,
       ),
-      initialBalance: map['initialBalance'] as double,
-      balance: map['balance'] as double,
-      currency: map['currency'] as String,
-      cardBankName: map['cardBankName'] != null
-          ? map['cardBankName'] as String
+      initialBalance: (map['initialBalance'] as num?)?.toDouble() ?? 0.0,
+      balance: (map['balance'] as num?)?.toDouble() ?? 0.0,
+      currency: map['currency'] as String? ?? '',
+      cardBankName: map['cardBankName'] is String ? map['cardBankName'] : null,
+      cardHolderName: map['cardHolderName'] is String
+          ? map['cardHolderName']
           : null,
-      cardHolderName: map['cardHolderName'] != null
-          ? map['cardHolderName'] as String
-          : null,
-      cardNumber: map['cardNumber'] != null
-          ? map['cardNumber'] as String
-          : null,
-      cardExpiryDate: map['cardExpiryDate'] != null
-          ? map['cardExpiryDate'] as String
+      cardNumber: map['cardNumber'] is String ? map['cardNumber'] : null,
+      cardExpiryDate: map['cardExpiryDate'] is String
+          ? map['cardExpiryDate']
           : null,
       cardBrand: map['cardBrand'] != null
           ? CardBrand.values.firstWhere(
@@ -177,27 +179,31 @@ class AccountModel {
               orElse: () => CardBrand.mastercard,
             )
           : null,
-      phoneNumber: map['phoneNumber'] != null
-          ? map['phoneNumber'] as String
-          : null,
-      walletProvider: map['walletProvider'] != null
-          ? map['walletProvider'] as String
+      phoneNumber: map['phoneNumber'] is String ? map['phoneNumber'] : null,
+      walletProvider: map['walletProvider'] is String
+          ? map['walletProvider']
           : null,
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()
           : DateTime.parse(map['createdAt'] as String),
       updatedAt: map['updatedAt'] is Timestamp
           ? (map['updatedAt'] as Timestamp).toDate()
-          : DateTime.parse(map['updatedAt'] as String),
-      isSynced: map['isSynced'] as bool,
+          : DateTime.tryParse((map['updatedAt'] as String?) ?? '') ??
+                DateTime.now(),
+      isSynced: map['isSynced'] is bool ? map['isSynced'] : false,
       isDefault: map['isDefault'] as bool? ?? false,
-      lowBalanceAlertEnabled: map['lowBalanceAlertEnabled'] ?? false,
-      smsSenderIds: (map['smsSenderIds'] as List<dynamic>?)
-          ?.map((e) => e as String)
-          .toList(),
-      smsIdentifier: map['smsIdentifier'] as String?,
-      lowBalanceAlertAmount:
-          (map['lowBalanceAlertAmount'] as num?)?.toDouble() ?? 0.0,
+      lowBalanceAlertEnabled: map['lowBalanceAlertEnabled'] is bool
+          ? map['lowBalanceAlertEnabled']
+          : false,
+      smsSenderIds: (map['smsSenderIds'] is List<dynamic>)
+          ? (map['smsSenderIds'] as List<dynamic>).whereType<String>().toList()
+          : null,
+      smsIdentifier: map['smsIdentifier'] is String
+          ? map['smsIdentifier']
+          : null,
+      lowBalanceAlertAmount: map['lowBalanceAlertAmount'] is num
+          ? (map['lowBalanceAlertAmount'] as num).toDouble()
+          : 0.0,
     );
   }
 
