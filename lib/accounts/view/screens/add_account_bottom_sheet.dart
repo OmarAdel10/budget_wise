@@ -75,6 +75,23 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _selectedKarat.value = '21K';
     _isInstaPay.value = isBank || (!isCredit && isCard);
     _updateFormValidity();
+
+    _selectedAccount.addListener(_onSelectionChanged);
+    _selectedCardSubtype.addListener(_onSelectionChanged);
+    weightController.addListener(_onGoldInputChanged);
+    currentPriceController.addListener(_onGoldInputChanged);
+    purchasePriceController.addListener(_onGoldInputChanged);
+
+    accountNameController.addListener(_updateFormValidity);
+    balanceController.addListener(_updateFormValidity);
+  }
+
+  void _onSelectionChanged() {
+    setState(() {});
+  }
+
+  void _onGoldInputChanged() {
+    setState(() {});
   }
 
   @override
@@ -86,14 +103,13 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     expiryController.dispose();
     creditLimitController.dispose();
     phoneNumberController.dispose();
-    weightController.dispose();
-    currentPriceController.dispose();
-    purchasePriceController.dispose();
-    _selectedAccount.dispose();
-    _selectedCurrency.dispose();
-    _selectedCardSubtype.dispose();
-    _selectedCardBrand.dispose();
-    _selectedKarat.dispose();
+    weightController.removeListener(_onGoldInputChanged);
+    currentPriceController.removeListener(_onGoldInputChanged);
+    purchasePriceController.removeListener(_onGoldInputChanged);
+    accountNameController.removeListener(_updateFormValidity);
+    balanceController.removeListener(_updateFormValidity);
+    _selectedAccount.removeListener(_onSelectionChanged);
+    _selectedCardSubtype.removeListener(_onSelectionChanged);
     _isAtmWithdrawalTarget.dispose();
     _isInstaPay.dispose();
     _isDefault.dispose();
@@ -105,27 +121,90 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _updateFormValidity() {
-    _isFormValid.value =
-        accountNameController.text.trim().isNotEmpty &&
-        _selectedCurrency.value != null &&
-        balanceController.text.trim().isNotEmpty &&
-        double.tryParse(balanceController.text.replaceAll(',', '')) != null;
+    final name = accountNameController.text.trim();
+    final currency = _selectedCurrency.value;
+    final balanceText = balanceController.text.trim();
+    final balance = double.tryParse(balanceText.replaceAll(',', ''));
+
+    bool valid = name.isNotEmpty && currency != null && currency.isNotEmpty;
+
+    if (isGold) {
+      final weight = double.tryParse(weightController.text.replaceAll(',', ''));
+      final price = double.tryParse(
+        currentPriceController.text.replaceAll(',', ''),
+      );
+      valid =
+          valid && weight != null && weight > 0 && price != null && price > 0;
+    } else {
+      valid = valid && balance != null && balance > 0;
+
+      if (isCard || isBank) {
+        final cardLast4 = cardLast4Controller.text.trim();
+        final expiry = expiryController.text.trim();
+        valid = valid && cardLast4.length == 4 && expiry.length == 5;
+
+        if (isCredit) {
+          final creditLimit = double.tryParse(
+            creditLimitController.text.replaceAll(',', ''),
+          );
+          valid = valid && creditLimit != null && creditLimit > 0;
+        }
+      }
+
+      if (isWallet) {
+        final phone = phoneNumberController.text.trim();
+        valid = valid && phone.length >= 10;
+      }
+    }
+
+    _isFormValid.value = valid;
   }
 
   void _saveAccount() {
     if (!_isFormValid.value) return;
 
+    final balance =
+        double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
+
     final commonFields = <String, dynamic>{
       'accountType': _selectedAccount.value.name,
       'title': accountNameController.text.trim(),
-      'accountIcon': _getAccountIcon(),
-      'initialBalance':
-          double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0,
-      'balance':
-          double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0,
+      'accountIconCodePoint': _getAccountIcon().codePoint,
+      'accountIconFontFamily': _getAccountIcon().fontFamily,
+      'accountIconFontPackage': _getAccountIcon().fontPackage,
+      'initialBalance': isGold
+          ? double.tryParse(weightController.text.replaceAll(',', '')) !=
+                        null &&
+                    double.tryParse(
+                          currentPriceController.text.replaceAll(',', ''),
+                        ) !=
+                        null
+                ? double.tryParse(weightController.text.replaceAll(',', ''))! *
+                      double.tryParse(
+                        currentPriceController.text.replaceAll(',', ''),
+                      )! *
+                      (int.tryParse(_selectedKarat.value.replaceAll('K', '')) ??
+                          21 / 24)
+                : 0.0
+          : balance,
+      'balance': isGold
+          ? double.tryParse(weightController.text.replaceAll(',', '')) !=
+                        null &&
+                    double.tryParse(
+                          currentPriceController.text.replaceAll(',', ''),
+                        ) !=
+                        null
+                ? double.tryParse(weightController.text.replaceAll(',', ''))! *
+                      double.tryParse(
+                        currentPriceController.text.replaceAll(',', ''),
+                      )! *
+                      (int.tryParse(_selectedKarat.value.replaceAll('K', '')) ??
+                          21 / 24)
+                : 0.0
+          : balance,
       'currency': _selectedCurrency.value!,
-      'createdAt': DateTime.now(),
-      'updatedAt': DateTime.now(),
+      'createdAt': DateTime.now().toIso8601String(),
+      'updatedAt': DateTime.now().toIso8601String(),
       'isAtmWithdrawalTarget': _isAtmWithdrawalTarget.value,
       'excludeFromTotals': _excludeFromTotals.value,
       'hideFromNetWorth': _hideFromNetWorth.value,
@@ -331,19 +410,20 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           const SizedBox(height: AppSpacing.sm),
           Row(
             children: [
-              Container(
-                width: double.infinity,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: AppColors.borderColor,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: FractionallySizedBox(
-                  widthFactor: 0.4,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.expense,
-                      borderRadius: BorderRadius.circular(4),
+              Expanded(
+                child: Container(
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: AppColors.borderColor,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: FractionallySizedBox(
+                    widthFactor: 0.4,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.expense,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
                 ),

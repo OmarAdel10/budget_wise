@@ -547,6 +547,35 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         log('Failed to set default account: ${e.toString()}');
       }
     });
+
+    on<AccountEventUpdateExpiry>((event, emit) {
+      try {
+        final updatedList = state.accountsList.map((account) {
+          return account.id == event.accountId
+              ? account.copyWith(cardExpiryDate: event.newExpiry)
+              : account;
+        }).toList();
+
+        emit(
+          AccountStateSuccess(
+            accountsList: updatedList,
+            netWorth: state.netWorth,
+          ),
+        );
+        _syncToSharedPreferences(updatedList);
+
+        if (settingsBloc.state.model.hasLoggedIn) {
+          final updated = updatedList.firstWhere(
+            (a) => a.id == event.accountId,
+          );
+          accountRepo
+              .addAccount(updated)
+              .then((_) => add(AccountEventMarkSynced(accountId: updated.id)));
+        }
+      } catch (e) {
+        log('Failed to update expiry: ${e.toString()}');
+      }
+    });
   }
 
   void _syncToSharedPreferences(List<AccountModel> accounts) {

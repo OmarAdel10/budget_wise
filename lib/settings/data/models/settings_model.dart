@@ -217,5 +217,6 @@ class SettingsModel extends Equatable {
     weekStartDay,
     homeFilterAccountId,
     merchantRulesEnabled,
+    cardExpiryRemindersEnabled,
   ];
 }
