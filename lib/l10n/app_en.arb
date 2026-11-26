@@ -164,6 +164,18 @@
   "@addAccountTypeGold": {
     "description": "Gold account type"
   },
+  "addAccountCardTypeHeader": "Card Type",
+  "@addAccountCardTypeHeader": {
+    "description": "Card type selector header"
+  },
+  "addAccountCardTypeCredit": "Credit",
+  "@addAccountCardTypeCredit": {
+    "description": "Credit card type"
+  },
+  "addAccountCardTypePrepaid": "Prepaid (Meeza)",
+  "@addAccountCardTypePrepaid": {
+    "description": "Prepaid (Meeza) card type"
+  },
   "addAccountInitialBalanceLabel": "Initial Balance",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "Add Account",

@@ -471,6 +471,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountTypeGold => 'ذهب';
 
   @override
+  String get addAccountCardTypeHeader => 'نوع البطاقة';
+
+  @override
+  String get addAccountCardTypeCredit => 'ائتمانية';
+
+  @override
+  String get addAccountCardTypePrepaid => 'مدفوعة مقدماً (ميزة)';
+
+  @override
   String get addAccountInitialBalanceLabel => 'الرصيد الابتدائي';
 
   @override

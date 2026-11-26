@@ -473,6 +473,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountTypeGold => 'Gold';
 
   @override
+  String get addAccountCardTypeHeader => 'Card Type';
+
+  @override
+  String get addAccountCardTypeCredit => 'Credit';
+
+  @override
+  String get addAccountCardTypePrepaid => 'Prepaid (Meeza)';
+
+  @override
   String get addAccountInitialBalanceLabel => 'Initial Balance';
 
   @override

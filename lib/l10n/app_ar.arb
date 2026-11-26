@@ -158,6 +158,18 @@
   "@addAccountTypeGold": {
     "description": "نوع الحساب الذهبي"
   },
+  "addAccountCardTypeHeader": "نوع البطاقة",
+  "@addAccountCardTypeHeader": {
+    "description": "رأس اختيار نوع البطاقة"
+  },
+  "addAccountCardTypeCredit": "ائتمانية",
+  "@addAccountCardTypeCredit": {
+    "description": "نوع بطاقة ائتمانية"
+  },
+  "addAccountCardTypePrepaid": "مدفوعة مقدماً (ميزة)",
+  "@addAccountCardTypePrepaid": {
+    "description": "نوع بطاقة مدفوعة مقدماً (ميزة)"
+  },
   "addAccountInitialBalanceLabel": "الرصيد الابتدائي",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "إضافة حساب",

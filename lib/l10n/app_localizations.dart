@@ -1010,6 +1010,24 @@ abstract class AppLocalizations {
   /// **'Gold'**
   String get addAccountTypeGold;
 
+  /// Card type selector header
+  ///
+  /// In en, this message translates to:
+  /// **'Card Type'**
+  String get addAccountCardTypeHeader;
+
+  /// Credit card type
+  ///
+  /// In en, this message translates to:
+  /// **'Credit'**
+  String get addAccountCardTypeCredit;
+
+  /// Prepaid (Meeza) card type
+  ///
+  /// In en, this message translates to:
+  /// **'Prepaid (Meeza)'**
+  String get addAccountCardTypePrepaid;
+
   /// No description provided for @addAccountInitialBalanceLabel.
   ///
   /// In en, this message translates to:
