@@ -8,6 +8,7 @@ class AccountTypeTile extends StatelessWidget {
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
+  final Color accentColor;
 
   const AccountTypeTile({
     super.key,
@@ -15,6 +16,7 @@ class AccountTypeTile extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.accentColor = AppColors.primaryAccent,
   });
 
   @override
@@ -26,13 +28,13 @@ class AccountTypeTile extends StatelessWidget {
           color: AppColors.inputBackground,
           borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
           border: Border.all(
-            color: selected ? AppColors.primaryAccent : Colors.transparent,
+            color: selected ? accentColor : Colors.transparent,
             width: 2,
           ),
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: AppColors.primaryAccent.withValues(alpha: 0.06),
+                    color: accentColor.withValues(alpha: 0.06),
                     blurRadius: 8,
                     offset: Offset(0, 4),
                   ),
@@ -52,16 +54,14 @@ class AccountTypeTile extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: selected
-                    ? AppColors.primaryAccent.withValues(alpha: 0.12)
+                    ? accentColor.withValues(alpha: 0.12)
                     : AppColors.textSecondary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 icon,
                 size: 20,
-                color: selected
-                    ? AppColors.primaryAccent
-                    : AppColors.textSecondary,
+                color: selected ? accentColor : AppColors.textSecondary,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),

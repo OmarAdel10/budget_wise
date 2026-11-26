@@ -47,6 +47,7 @@ class AccountTypeSelection extends StatelessWidget {
                             label: context.l10n.addAccountTypeCash,
                             icon: PhosphorIconsRegular.currencyCircleDollar,
                             selected: type == AccountType.cash,
+                            accentColor: AppColors.primaryAccent,
                             onTap: () =>
                                 onAccountTypeSelected(AccountType.cash),
                           ),
@@ -57,6 +58,7 @@ class AccountTypeSelection extends StatelessWidget {
                             label: context.l10n.addAccountTypeCard,
                             icon: PhosphorIconsRegular.creditCard,
                             selected: type == AccountType.card,
+                            accentColor: AppColors.subscription,
                             onTap: () =>
                                 onAccountTypeSelected(AccountType.card),
                           ),
@@ -66,11 +68,40 @@ class AccountTypeSelection extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Expanded(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: AccountTypeTile(
+                            label: context.l10n.addAccountTypeWallet,
+                            icon: PhosphorIconsRegular.deviceMobile,
+                            selected: type == AccountType.wallet,
+                            accentColor: AppColors.categoryPink,
+                            onTap: () =>
+                                onAccountTypeSelected(AccountType.wallet),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: AccountTypeTile(
+                            label: context.l10n.addAccountTypeBank,
+                            icon: PhosphorIconsRegular.bank,
+                            selected: type == AccountType.bank,
+                            accentColor: AppColors.transfer,
+                            onTap: () =>
+                                onAccountTypeSelected(AccountType.bank),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Expanded(
                     child: AccountTypeTile(
-                      label: context.l10n.addAccountTypeWallet,
-                      icon: PhosphorIconsRegular.deviceMobile,
-                      selected: type == AccountType.wallet,
-                      onTap: () => onAccountTypeSelected(AccountType.wallet),
+                      label: context.l10n.addAccountTypeGold,
+                      icon: PhosphorIconsRegular.coin,
+                      selected: type == AccountType.gold,
+                      accentColor: AppColors.categoryYellow,
+                      onTap: () => onAccountTypeSelected(AccountType.gold),
                     ),
                   ),
                 ],
