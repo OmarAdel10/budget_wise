@@ -309,6 +309,20 @@ void main() {
           final model = AccountModel.fromMap(validMap()..['cardBrand'] = null);
           expect(model.cardBrand, isNull);
         });
+
+        test('valid cardBrand visa passes through', () {
+          final model = AccountModel.fromMap(
+            validMap()..['cardBrand'] = 'visa',
+          );
+          expect(model.cardBrand, CardBrand.visa);
+        });
+
+        test('valid cardBrand mastercard passes through', () {
+          final model = AccountModel.fromMap(
+            validMap()..['cardBrand'] = 'mastercard',
+          );
+          expect(model.cardBrand, CardBrand.mastercard);
+        });
       });
 
       group('wrong-type nullable strings', () {
@@ -450,6 +464,51 @@ void main() {
             validMap()..['paymentDueDay'] = 25.7,
           );
           expect(model.paymentDueDay, 26);
+        });
+
+        test('paymentDueDay 1 → 1 (lower boundary)', () {
+          final model = AccountModel.fromMap(validMap()..['paymentDueDay'] = 1);
+          expect(model.paymentDueDay, 1);
+        });
+
+        test('paymentDueDay 31 → 31 (upper boundary)', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 31,
+          );
+          expect(model.paymentDueDay, 31);
+        });
+
+        test('paymentDueDay negative clamps to 1', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = -5,
+          );
+          expect(model.paymentDueDay, 1);
+        });
+
+        test('paymentDueDay above 31 clamps to 31', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 100,
+          );
+          expect(model.paymentDueDay, 31);
+        });
+
+        test('paymentDueDay 0 preserved (not clamped to 1)', () {
+          final model = AccountModel.fromMap(validMap()..['paymentDueDay'] = 0);
+          expect(model.paymentDueDay, 0);
+        });
+
+        test('paymentDueDay 0.4 rounds to 0 → preserved', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 0.4,
+          );
+          expect(model.paymentDueDay, 0);
+        });
+
+        test('paymentDueDay 0.6 rounds to 1', () {
+          final model = AccountModel.fromMap(
+            validMap()..['paymentDueDay'] = 0.6,
+          );
+          expect(model.paymentDueDay, 1);
         });
 
         test('missing paymentDueDay key defaults to 0', () {
