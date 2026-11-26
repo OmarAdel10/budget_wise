@@ -1,23 +1,24 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
-import 'package:budget_wise/accounts/utils/card_validation_mixin.dart';
-import 'package:budget_wise/accounts/view/widgets/add_account_navigation_buttons.dart';
-import 'package:budget_wise/accounts/view/widgets/add_account_part1.dart';
-import 'package:budget_wise/accounts/view/widgets/add_account_part2.dart';
-import 'package:budget_wise/accounts/view/widgets/add_account_part_wallet.dart';
+import 'package:budget_wise/accounts/view/widgets/account_expiry_date_field.dart';
+import 'package:budget_wise/accounts/view/widgets/account_name_input.dart';
+import 'package:budget_wise/accounts/view/widgets/card_type_selector.dart';
+import 'package:budget_wise/accounts/view/widgets/account_type_selection.dart';
+import 'package:budget_wise/accounts/view/widgets/karat_picker.dart';
+import 'package:budget_wise/accounts/view/widgets/labeled_toggle.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
-import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
+import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
+import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
-import 'package:budget_wise/shared/utils/string_cases.dart';
+import 'package:budget_wise/shared/widgets/balance_input_with_currency.dart';
+import 'package:budget_wise/shared/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
-
-enum AddAccountStep { part1, cardDetails, walletDetails }
 
 class AddAccountBottomSheet extends StatefulWidget {
   final ScrollController scrollController;
@@ -27,31 +28,40 @@ class AddAccountBottomSheet extends StatefulWidget {
   State<AddAccountBottomSheet> createState() => _AddAccountBottomSheetState();
 }
 
-class _AddAccountBottomSheetState extends State<AddAccountBottomSheet>
-    with CardValidationMixin {
+class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final TextEditingController accountNameController = TextEditingController();
   final TextEditingController balanceController = TextEditingController();
-  final TextEditingController cardHolderController = TextEditingController();
-  final TextEditingController cardNumberController = TextEditingController();
+  final TextEditingController bankAccountNumberController =
+      TextEditingController();
+  final TextEditingController cardLast4Controller = TextEditingController();
   final TextEditingController expiryController = TextEditingController();
+  final TextEditingController creditLimitController = TextEditingController();
   final TextEditingController phoneNumberController = TextEditingController();
-  final GlobalKey<FormState> _formKeyScreen1 = GlobalKey<FormState>();
-  final GlobalKey<FormState> _formKeyScreen2 = GlobalKey<FormState>();
-  final GlobalKey<FormState> _formKeyScreenWallet = GlobalKey<FormState>();
+  final TextEditingController weightController = TextEditingController();
+  final TextEditingController currentPriceController = TextEditingController();
+  final TextEditingController purchasePriceController = TextEditingController();
 
   final ValueNotifier<AccountType> _selectedAccount = ValueNotifier(
     AccountType.cash,
   );
   final ValueNotifier<String?> _selectedCurrency = ValueNotifier(null);
-  final ValueNotifier<String?> _selectedBankName = ValueNotifier(null);
-  final ValueNotifier<List<String>?> _selectedBankSenderIds = ValueNotifier(
-    null,
-  );
-  final ValueNotifier<String?> _selectedWalletProvider = ValueNotifier(null);
-  final ValueNotifier<bool> _isPart2Enabled = ValueNotifier(false);
-  final ValueNotifier<AddAccountStep> _currentStep = ValueNotifier(
-    AddAccountStep.part1,
-  );
+  final ValueNotifier<String> _selectedCardSubtype = ValueNotifier('credit');
+  final ValueNotifier<String> _selectedCardBrand = ValueNotifier('visa');
+  final ValueNotifier<String> _selectedKarat = ValueNotifier('21K');
+  final ValueNotifier<bool> _isAtmWithdrawalTarget = ValueNotifier(false);
+  final ValueNotifier<bool> _isInstaPay = ValueNotifier(false);
+  final ValueNotifier<bool> _isDefault = ValueNotifier(false);
+  final ValueNotifier<bool> _excludeFromTotals = ValueNotifier(false);
+  final ValueNotifier<bool> _hideFromNetWorth = ValueNotifier(false);
+  final ValueNotifier<bool> _updatePriceAutomatically = ValueNotifier(true);
+  final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
+
+  bool get isCard => _selectedAccount.value == AccountType.card;
+  bool get isCredit => _selectedCardSubtype.value == 'credit';
+  bool get isBank => _selectedAccount.value == AccountType.bank;
+  bool get isWallet => _selectedAccount.value == AccountType.wallet;
+  bool get isGold => _selectedAccount.value == AccountType.gold;
+  bool get isCash => _selectedAccount.value == AccountType.cash;
 
   @override
   void initState() {
@@ -61,134 +71,555 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet>
         .state
         .model
         .defaultCurrency;
+    _selectedCardBrand.value = 'visa';
+    _selectedKarat.value = '21K';
+    _isInstaPay.value = isBank || (!isCredit && isCard);
+    _updateFormValidity();
   }
 
   @override
   void dispose() {
-    balanceController.dispose();
     accountNameController.dispose();
-    cardHolderController.dispose();
-    cardNumberController.dispose();
+    balanceController.dispose();
+    bankAccountNumberController.dispose();
+    cardLast4Controller.dispose();
     expiryController.dispose();
+    creditLimitController.dispose();
     phoneNumberController.dispose();
+    weightController.dispose();
+    currentPriceController.dispose();
+    purchasePriceController.dispose();
     _selectedAccount.dispose();
     _selectedCurrency.dispose();
-    _selectedBankName.dispose();
-    _selectedBankSenderIds.dispose();
-    _selectedWalletProvider.dispose();
-    _isPart2Enabled.dispose();
-    _currentStep.dispose();
-    disposeCardValidationNotifiers();
+    _selectedCardSubtype.dispose();
+    _selectedCardBrand.dispose();
+    _selectedKarat.dispose();
+    _isAtmWithdrawalTarget.dispose();
+    _isInstaPay.dispose();
+    _isDefault.dispose();
+    _excludeFromTotals.dispose();
+    _hideFromNetWorth.dispose();
+    _updatePriceAutomatically.dispose();
+    _isFormValid.dispose();
     super.dispose();
   }
 
-  void _onAddAccountTap() {
-    if (_formKeyScreen1.currentState!.validate()) {
-      if (_selectedAccount.value == AccountType.cash) {
-        final newAccount = AccountModel(
-          accountType: _selectedAccount.value,
-          title: accountNameController.text.trim(),
-          accountIcon: PhosphorIconsRegular.currencyCircleDollar,
-          initialBalance:
-              double.tryParse(balanceController.text.replaceAll(',', '')) ??
-              0.0,
-          balance:
-              double.tryParse(balanceController.text.replaceAll(',', '')) ??
-              0.0,
-          currency: _selectedCurrency.value!,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-        );
-        context.read<AccountBloc>().add(
-          AccountEventCreateAccount(model: newAccount),
-        );
-        if (Navigator.canPop(context)) {
-          Navigator.of(context).pop();
-        }
-      } else if (_selectedAccount.value == AccountType.card) {
-        _currentStep.value = AddAccountStep.cardDetails;
-      } else if (_selectedAccount.value == AccountType.wallet) {
-        _currentStep.value = AddAccountStep.walletDetails;
-      }
+  void _updateFormValidity() {
+    _isFormValid.value =
+        accountNameController.text.trim().isNotEmpty &&
+        _selectedCurrency.value != null &&
+        balanceController.text.trim().isNotEmpty &&
+        double.tryParse(balanceController.text.replaceAll(',', '')) != null;
+  }
+
+  void _saveAccount() {
+    if (!_isFormValid.value) return;
+
+    final commonFields = <String, dynamic>{
+      'accountType': _selectedAccount.value.name,
+      'title': accountNameController.text.trim(),
+      'accountIcon': _getAccountIcon(),
+      'initialBalance':
+          double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0,
+      'balance':
+          double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0,
+      'currency': _selectedCurrency.value!,
+      'createdAt': DateTime.now(),
+      'updatedAt': DateTime.now(),
+      'isAtmWithdrawalTarget': _isAtmWithdrawalTarget.value,
+      'excludeFromTotals': _excludeFromTotals.value,
+      'hideFromNetWorth': _hideFromNetWorth.value,
+      'updatePriceAutomatically': _updatePriceAutomatically.value,
+    };
+
+    if (isCard) {
+      commonFields['cardSubtype'] = _selectedCardSubtype.value;
+      commonFields['cardBrand'] = _selectedCardBrand.value;
+      commonFields['cardNumber'] = cardLast4Controller.text.trim();
+      commonFields['cardExpiryDate'] = expiryController.text.trim();
+    }
+
+    if (isBank) {
+      commonFields['bankAccountNumber'] = bankAccountNumberController.text
+          .trim();
+      commonFields['cardNumber'] = cardLast4Controller.text.trim();
+      commonFields['cardExpiryDate'] = expiryController.text.trim();
+    }
+
+    if (isCredit) {
+      commonFields['creditLimit'] =
+          double.tryParse(creditLimitController.text.replaceAll(',', '')) ??
+          0.0;
+      commonFields['paymentDueDay'] = 25;
+    }
+
+    if (isWallet) {
+      commonFields['phoneNumber'] = phoneNumberController.text.trim();
+      commonFields['walletProvider'] = 'Vodafone Cash';
+    }
+
+    if (isGold) {
+      commonFields['goldWeight'] =
+          double.tryParse(weightController.text.replaceAll(',', '')) ?? 0.0;
+      commonFields['goldKarat'] = _selectedKarat.value;
+      commonFields['currentPricePerGram'] =
+          double.tryParse(currentPriceController.text.replaceAll(',', '')) ??
+          0.0;
+      commonFields['goldPurchasePricePerGram'] = double.tryParse(
+        purchasePriceController.text.replaceAll(',', ''),
+      );
+    }
+
+    final model = AccountModel.fromMap(commonFields);
+    context.read<AccountBloc>().add(AccountEventCreateAccount(model: model));
+
+    if (Navigator.canPop(context)) {
+      Navigator.of(context).pop();
     }
   }
 
-  void _onSaveCard() {
-    if (_selectedAccount.value == AccountType.card) {
-      if (_formKeyScreen2.currentState!.validate()) {
-        final newAccount = AccountModel(
-          accountType: _selectedAccount.value,
-          title: accountNameController.text.trim(),
-          accountIcon: PhosphorIconsRegular.creditCard,
-          initialBalance:
-              double.tryParse(
-                balanceController.text.replaceAll(',', '').trim(),
-              ) ??
-              0.0,
-          balance:
-              double.tryParse(
-                balanceController.text.replaceAll(',', '').trim(),
-              ) ??
-              0.0,
-          currency: _selectedCurrency.value!,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-          cardBankName: _selectedBankName.value?.toTitleCase().trim(),
-          cardHolderName: cardHolderController.text.toTitleCase().trim(),
-          cardNumber: cardNumberController.text.replaceAll(' ', '').trim(),
-          cardExpiryDate: expiryController.text.trim(),
-          cardBrand: selectedCardBrandNotifier.value,
-          smsSenderIds: _selectedBankSenderIds.value,
-          smsIdentifier:
-              cardNumberController.text.replaceAll(' ', '').length >= 4
-              ? cardNumberController.text
-                    .replaceAll(' ', '')
-                    .substring(
-                      cardNumberController.text.replaceAll(' ', '').length - 4,
-                    )
-              : null,
-        );
-        context.read<AccountBloc>().add(
-          AccountEventCreateAccount(model: newAccount),
-        );
-        if (Navigator.canPop(context)) {
-          Navigator.of(context).pop();
-        }
-      }
+  IconData _getAccountIcon() {
+    switch (_selectedAccount.value) {
+      case AccountType.cash:
+        return PhosphorIconsRegular.currencyCircleDollar;
+      case AccountType.bank:
+        return PhosphorIconsRegular.bank;
+      case AccountType.card:
+        return PhosphorIconsRegular.creditCard;
+      case AccountType.wallet:
+        return PhosphorIconsRegular.deviceMobile;
+      case AccountType.gold:
+        return PhosphorIconsRegular.coin;
+      case AccountType.saving:
+        return PhosphorIconsRegular.bank;
     }
   }
 
-  void _onSaveWallet() {
-    if (_selectedAccount.value == AccountType.wallet) {
-      if (_formKeyScreenWallet.currentState!.validate()) {
-        final newAccount = AccountModel(
-          accountType: _selectedAccount.value,
-          title: accountNameController.text.trim(),
-          accountIcon: PhosphorIconsRegular.deviceMobile,
-          initialBalance:
-              double.tryParse(
-                balanceController.text.replaceAll(',', '').trim(),
-              ) ??
-              0.0,
-          balance:
-              double.tryParse(
-                balanceController.text.replaceAll(',', '').trim(),
-              ) ??
-              0.0,
-          currency: _selectedCurrency.value!,
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
-          phoneNumber: phoneNumberController.text.trim(),
-          walletProvider: _selectedWalletProvider.value,
-        );
-        context.read<AccountBloc>().add(
-          AccountEventCreateAccount(model: newAccount),
-        );
-        if (Navigator.canPop(context)) {
-          Navigator.of(context).pop();
-        }
-      }
-    }
+  Widget _buildTypeSpecificFields() {
+    if (isCash) return _buildCashFields();
+    if (isBank) return _buildBankFields();
+    if (isCard) return _buildCardFields();
+    if (isWallet) return _buildWalletFields();
+    if (isGold) return _buildGoldFields();
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildCashFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Initial Balance *'),
+        BalanceInputWithCurrency(
+          balanceController: balanceController,
+          selectedCurrency: _selectedCurrency,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        LabeledToggle(
+          icon: PhosphorIconsRegular.bank,
+          label: 'ATM Withdrawal goes here',
+          subtitle: 'Currently set to: —',
+          value: _isAtmWithdrawalTarget.value,
+          onChanged: (v) => _isAtmWithdrawalTarget.value = v,
+          accentColor: AppColors.primaryAccent,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBankFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Available Balance *'),
+        BalanceInputWithCurrency(
+          balanceController: balanceController,
+          selectedCurrency: _selectedCurrency,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Bank Account Number'),
+        CustomTextField(
+          controller: bankAccountNumberController,
+          hintText: 'Optional',
+          label: '',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Card Number (last 4 digits)'),
+        CustomTextField(
+          controller: cardLast4Controller,
+          hintText: 'Optional',
+          label: '',
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(4),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Add your card\'s last 4 digits to enable automatic SMS transaction tracking.',
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Card Expiry'),
+        AccountExpiryDateField(
+          expiryController: expiryController,
+          isExpiryValid: ValueNotifier(true),
+          onValidateExpiryDate: (val) {},
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        LabeledToggle(
+          icon: PhosphorIconsRegular.lightning,
+          label: 'InstaPay',
+          subtitle: 'Tag this account as InstaPay-eligible for fee tracking.',
+          value: _isInstaPay.value,
+          onChanged: (v) => _isInstaPay.value = v,
+          accentColor: AppColors.transfer,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCardFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CardTypeSelector(
+          selectedCardType: _selectedCardSubtype,
+          onCardTypeSelected: (type) => _selectedCardSubtype.value = type,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Card Brand'),
+        CustomTextField(
+          controller: TextEditingController(text: _selectedCardBrand.value),
+          hintText: 'Visa',
+          label: '',
+          readOnly: true,
+          onTap: () {},
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Card Number (last 4 digits) *'),
+        CustomTextField(
+          controller: cardLast4Controller,
+          hintText: '1234',
+          label: '',
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(4),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Card Expiry *'),
+        AccountExpiryDateField(
+          expiryController: expiryController,
+          isExpiryValid: ValueNotifier(true),
+          onValidateExpiryDate: (val) {},
+        ),
+        if (isCredit) ...[
+          const SizedBox(height: AppSpacing.lg),
+          _buildSectionLabel('Credit Limit *'),
+          BalanceInputWithCurrency(
+            balanceController: creditLimitController,
+            selectedCurrency: _selectedCurrency,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _buildSectionLabel('Available Balance *'),
+          BalanceInputWithCurrency(
+            balanceController: balanceController,
+            selectedCurrency: _selectedCurrency,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Container(
+                width: double.infinity,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: AppColors.borderColor,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: FractionallySizedBox(
+                  widthFactor: 0.4,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.expense,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                '40% utilized',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.expense,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          _buildSectionLabel('Payment Due Day *'),
+          CustomTextField(
+            controller: TextEditingController(text: 'Day of month: 25'),
+            hintText: 'Day of month: 25',
+            label: '',
+            readOnly: true,
+          ),
+        ],
+        if (!isCredit) ...[
+          const SizedBox(height: AppSpacing.lg),
+          _buildSectionLabel('Available Balance *'),
+          BalanceInputWithCurrency(
+            balanceController: balanceController,
+            selectedCurrency: _selectedCurrency,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          LabeledToggle(
+            icon: PhosphorIconsRegular.lightning,
+            label: 'InstaPay',
+            subtitle: 'Tag this card as InstaPay-eligible for fee tracking.',
+            value: _isInstaPay.value,
+            onChanged: (v) => _isInstaPay.value = v,
+            accentColor: AppColors.subscription,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildWalletFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Wallet Provider *'),
+        CustomTextField(
+          controller: TextEditingController(text: 'Vodafone Cash'),
+          hintText: 'Vodafone Cash',
+          label: '',
+          readOnly: true,
+          prefixIcon: const Icon(
+            PhosphorIconsRegular.wallet,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Phone Number *'),
+        CustomTextField(
+          controller: phoneNumberController,
+          hintText: '01xxxxxxxxx',
+          label: '',
+          keyboardType: TextInputType.phone,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Available Balance *'),
+        BalanceInputWithCurrency(
+          balanceController: balanceController,
+          selectedCurrency: _selectedCurrency,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGoldFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Weight (grams) *'),
+        CustomTextField(
+          controller: weightController,
+          hintText: '0.0',
+          label: '',
+          keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Karat *'),
+        KaratPicker(
+          value: _selectedKarat.value,
+          onChanged: (v) => _selectedKarat.value = v,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        LabeledToggle(
+          icon: PhosphorIconsRegular.arrowsClockwise,
+          label: 'Update price automatically',
+          subtitle:
+              'Uses live gold price and refreshes on a schedule. Turn off to set your own current price.',
+          value: _updatePriceAutomatically.value,
+          onChanged: (v) => _updatePriceAutomatically.value = v,
+          accentColor: AppColors.categoryYellow,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Current Price per Gram *'),
+        CustomTextField(
+          controller: currentPriceController,
+          hintText: '80.00',
+          label: '',
+          keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Last updated: 6:00 AM today',
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildSectionLabel('Purchase Price per Gram'),
+        CustomTextField(
+          controller: purchasePriceController,
+          hintText: '70.00',
+          label: '',
+          keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Enter to see your gain/loss',
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        _buildEstimationCard(),
+      ],
+    );
+  }
+
+  Widget _buildEstimationCard() {
+    final weight =
+        double.tryParse(weightController.text.replaceAll(',', '')) ?? 0.0;
+    final price =
+        double.tryParse(currentPriceController.text.replaceAll(',', '')) ?? 0.0;
+    final karatValue =
+        int.tryParse(_selectedKarat.value.replaceAll('K', '')) ?? 21;
+    final estimatedValue = weight * price * (karatValue / 24);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        border: Border.all(color: AppColors.categoryYellow, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: AppColors.categoryYellow.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(
+                  PhosphorIconsRegular.coin,
+                  size: 16,
+                  color: AppColors.categoryYellow,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                '${estimatedValue.toStringAsFixed(2)} EGP',
+                style: AppTextStyles.heading2.copyWith(
+                  color: AppColors.categoryYellow,
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '($weight g × $price EGP/g × $karatValue/24)',
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+          if (purchasePriceController.text.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Row(
+              children: [
+                const Icon(
+                  Icons.trending_up,
+                  size: 14,
+                  color: AppColors.income,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '+12.3% gain',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.income,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'vs purchase price',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Text(
+        text,
+        style: AppTextStyles.bodyMedium.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w500,
+          fontSize: 14,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCommonToggles() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!isGold) ...[
+          LabeledToggle(
+            icon: PhosphorIconsRegular.star,
+            label: 'Mark as Default Account',
+            subtitle: 'New transactions will pre-select this account',
+            value: _isDefault.value,
+            onChanged: (v) => _isDefault.value = v,
+            accentColor: AppColors.primaryAccent,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        LabeledToggle(
+          icon: PhosphorIconsRegular.prohibit,
+          label: 'Exclude from "All Accounts"',
+          subtitle:
+              'This account\'s balance won\'t affect net worth calculations',
+          value: _excludeFromTotals.value,
+          onChanged: (v) => _excludeFromTotals.value = v,
+          accentColor: AppColors.primaryAccent,
+        ),
+        if (isGold) ...[
+          const SizedBox(height: AppSpacing.md),
+          LabeledToggle(
+            icon: PhosphorIconsRegular.eyeSlash,
+            label: 'Hide from Net Worth',
+            subtitle: 'This account\'s balance won\'t affect net worth',
+            value: _hideFromNetWorth.value,
+            onChanged: (v) => _hideFromNetWorth.value = v,
+            accentColor: AppColors.primaryAccent,
+          ),
+        ],
+      ],
+    );
   }
 
   @override
@@ -205,42 +636,69 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // const DragHandle(),
-          // Text(context.l10n.addAccountTitle, style: AppTextStyles.heading2),
-          BottomSheetService.header(title: context.l10n.addAccountTitle),
+          BottomSheetService.header(
+            title: context.l10n.addAccountTitle,
+            actions: [
+              ValueListenableBuilder<bool>(
+                valueListenable: _isFormValid,
+                builder: (context, isValid, _) {
+                  return IconButton(
+                    onPressed: isValid ? _saveAccount : null,
+                    icon: const Icon(
+                      PhosphorIconsRegular.check,
+                      size: 20,
+                      color: AppColors.primaryAccent,
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: SingleChildScrollView(
               controller: widget.scrollController,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ValueListenableBuilder<AddAccountStep>(
-                    valueListenable: _currentStep,
-                    builder: (context, currentStep, _) {
-                      return AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 300),
-                        child: _buildStepContent(currentStep),
-                      );
+                  AccountNameInput(
+                    accountNameController: accountNameController,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildSectionLabel('Currency *'),
+                  CustomTextField(
+                    controller: TextEditingController(
+                      text:
+                          '${_selectedCurrency.value ?? 'EGP'} — Egyptian Pound',
+                    ),
+                    hintText: 'EGP — Egyptian Pound',
+                    label: '',
+                    readOnly: true,
+                    suffixIcon: const Icon(
+                      PhosphorIconsRegular.caretDown,
+                      size: 16,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AccountTypeSelection(
+                    selectedAccount: _selectedAccount,
+                    onAccountTypeSelected: (type) {
+                      _selectedAccount.value = type;
+                      if (type == AccountType.bank) {
+                        _isInstaPay.value = true;
+                      } else if (type == AccountType.card) {
+                        _isInstaPay.value = false;
+                      } else {
+                        _isInstaPay.value = false;
+                      }
                     },
                   ),
-                  const SizedBox(height: AppSpacing.sm),
-                  ValueListenableBuilder<AddAccountStep>(
-                    valueListenable: _currentStep,
-                    builder: (context, currentStep, _) {
-                      return AddAccountNavigationButtons(
-                        showCardEntry: ValueNotifier(
-                          currentStep != AddAccountStep.part1,
-                        ),
-                        isPart2Enabled: _isPart2Enabled,
-                        onSaveCard: currentStep == AddAccountStep.cardDetails
-                            ? _onSaveCard
-                            : _onSaveWallet,
-                        onAddAccountTap: _onAddAccountTap,
-                        onBack: () => _currentStep.value = AddAccountStep.part1,
-                      );
-                    },
-                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildTypeSpecificFields(),
+                  const SizedBox(height: AppSpacing.lg),
+                  _buildCommonToggles(),
                   const SizedBox(height: AppSpacing.xxl),
                 ],
               ),
@@ -249,57 +707,5 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet>
         ],
       ),
     );
-  }
-
-  Widget _buildStepContent(AddAccountStep step) {
-    switch (step) {
-      case AddAccountStep.part1:
-        return AddAccountPart1(
-          formKey: _formKeyScreen1,
-          accountNameController: accountNameController,
-          balanceController: balanceController,
-          selectedAccount: _selectedAccount,
-          onAccountTypeSelected: (type) {
-            _selectedAccount.value = type;
-            _isPart2Enabled.value = type != AccountType.cash;
-          },
-          selectedCurrency: _selectedCurrency,
-          onCurrencySelected: (currency) {
-            _selectedCurrency.value = currency;
-          },
-        );
-      case AddAccountStep.cardDetails:
-        return AddAccountPart2(
-          formKey: _formKeyScreen2,
-          selectedCurrency: _selectedCurrency,
-          balanceController: balanceController,
-          authRepo: context.read<AuthRepository>(),
-          selectedBankName: _selectedBankName,
-          onBankSelected: (bankName, senderIds) {
-            _selectedBankName.value = bankName;
-            _selectedBankSenderIds.value = senderIds;
-          },
-          cardHolderController: cardHolderController,
-          cardNumberController: cardNumberController,
-          expiryController: expiryController,
-          selectedCardBrand: selectedCardBrandNotifier,
-          isCardValid: isCardValidNotifier,
-          onValidateCardNumber: validateCardNumber,
-          isExpiryValid: isExpiryValidNotifier,
-          onValidateExpiryDate: validateExpiryDate,
-          determineCardType: (brand) => determineCardType(brand),
-        );
-      case AddAccountStep.walletDetails:
-        return AddAccountPartWallet(
-          formKey: _formKeyScreenWallet,
-          selectedCurrency: _selectedCurrency,
-          balanceController: balanceController,
-          phoneNumberController: phoneNumberController,
-          selectedProvider: _selectedWalletProvider,
-          onProviderSelected: (providerName) {
-            _selectedWalletProvider.value = providerName;
-          },
-        );
-    }
   }
 }
