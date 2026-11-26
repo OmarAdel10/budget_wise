@@ -200,6 +200,7 @@
   "addAccountButtonSaveCard": "Save Card",
   "addAccountButtonSaveWallet": "Save Wallet",
   "addAccountCardSecureNote": "Card details are stored on your device and synced to your cloud account",
+  "updateExpiryTitle": "Update Expiry",
   "addAccountAccountNameRequired": "Account name is required",
   "addAccountAccountAdded": "Account added",
   "addAccountCardSaved": "Card saved",

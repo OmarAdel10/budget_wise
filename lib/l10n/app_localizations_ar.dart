@@ -544,6 +544,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'تفاصيل بطاقتك تُخزَّن على جهازك وتُرفع إلى حسابك السحابي';
 
   @override
+  String get updateExpiryTitle => 'تحديث تاريخ الانتهاء';
+
+  @override
   String get addAccountAccountNameRequired => 'اسم الحساب مطلوب';
 
   @override

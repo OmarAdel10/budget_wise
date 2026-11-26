@@ -546,6 +546,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Card details are stored on your device and synced to your cloud account';
 
   @override
+  String get updateExpiryTitle => 'Update Expiry';
+
+  @override
   String get addAccountAccountNameRequired => 'Account name is required';
 
   @override

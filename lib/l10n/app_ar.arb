@@ -192,6 +192,7 @@
   "addAccountButtonSaveCard": "حفظ البطاقة",
   "addAccountButtonSaveWallet": "حفظ المحفظة",
   "addAccountCardSecureNote": "تفاصيل بطاقتك تُخزَّن على جهازك وتُرفع إلى حسابك السحابي",
+  "updateExpiryTitle": "تحديث تاريخ الانتهاء",
   "addAccountAccountNameRequired": "اسم الحساب مطلوب",
   "addAccountAccountAdded": "تم إضافة الحساب",
   "addAccountCardSaved": "تم حفظ البطاقة",

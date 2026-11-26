@@ -1154,6 +1154,12 @@ abstract class AppLocalizations {
   /// **'Card details are stored on your device and synced to your cloud account'**
   String get addAccountCardSecureNote;
 
+  /// Update Expiry
+  ///
+  /// In en, this message translates to:
+  /// **'Update Expiry'**
+  String get updateExpiryTitle;
+
   /// No description provided for @addAccountAccountNameRequired.
   ///
   /// In en, this message translates to:
