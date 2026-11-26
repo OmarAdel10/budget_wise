@@ -278,7 +278,9 @@ class AccountModel {
       creditLimit: map['creditLimit'] is num
           ? map['creditLimit'].toDouble()
           : 0.0,
-      paymentDueDay: map['paymentDueDay'] is int ? map['paymentDueDay'] : 0,
+      paymentDueDay: map['paymentDueDay'] is num
+          ? (map['paymentDueDay'] as num).round()
+          : 0,
       cardSubType: map['cardSubType'] is String ? map['cardSubType'] : '',
       goldKarat: map['goldKarat'] is String ? map['goldKarat'] : '',
       goldWeight: map['goldWeight'] is num ? map['goldWeight'].toDouble() : 0.0,

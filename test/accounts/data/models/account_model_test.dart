@@ -141,6 +141,18 @@ void main() {
         expect(model.smsSenderIds, isNull);
         expect(model.createdAt, isNotNull);
         expect(model.updatedAt, isNotNull);
+        expect(model.bankAccountNumber, '');
+        expect(model.creditLimit, 0.0);
+        expect(model.paymentDueDay, 0);
+        expect(model.cardSubType, '');
+        expect(model.goldKarat, '');
+        expect(model.goldWeight, 0.0);
+        expect(model.goldPricePerGram, 0.0);
+        expect(model.goldPurchasePricePerGram, isNull);
+        expect(model.isAtmWithdrawalTarget, false);
+        expect(model.excludeFromTotals, false);
+        expect(model.hideFromNetWorth, false);
+        expect(model.updatePriceAutomatically, false);
       });
 
       test('int balance and initialBalance are accepted as doubles', () {
@@ -485,6 +497,18 @@ void main() {
         smsSenderIds: <String>['id1', 'id2'],
         smsIdentifier: 'sms-1',
         lowBalanceAlertAmount: 100.0,
+        bankAccountNumber: '1234567890',
+        creditLimit: 50000.0,
+        paymentDueDay: 25,
+        cardSubType: 'credit',
+        goldKarat: '21K',
+        goldWeight: 155.6,
+        goldPricePerGram: 80.0,
+        goldPurchasePricePerGram: 70.0,
+        isAtmWithdrawalTarget: true,
+        excludeFromTotals: false,
+        hideFromNetWorth: false,
+        updatePriceAutomatically: true,
       );
     });
 
@@ -513,6 +537,18 @@ void main() {
       expect(copy.smsSenderIds, original.smsSenderIds);
       expect(copy.smsIdentifier, original.smsIdentifier);
       expect(copy.lowBalanceAlertAmount, original.lowBalanceAlertAmount);
+      expect(copy.bankAccountNumber, original.bankAccountNumber);
+      expect(copy.creditLimit, original.creditLimit);
+      expect(copy.paymentDueDay, original.paymentDueDay);
+      expect(copy.cardSubType, original.cardSubType);
+      expect(copy.goldKarat, original.goldKarat);
+      expect(copy.goldWeight, original.goldWeight);
+      expect(copy.goldPricePerGram, original.goldPricePerGram);
+      expect(copy.goldPurchasePricePerGram, original.goldPurchasePricePerGram);
+      expect(copy.isAtmWithdrawalTarget, original.isAtmWithdrawalTarget);
+      expect(copy.excludeFromTotals, original.excludeFromTotals);
+      expect(copy.hideFromNetWorth, original.hideFromNetWorth);
+      expect(copy.updatePriceAutomatically, original.updatePriceAutomatically);
     });
 
     test('updates only the provided fields', () {
@@ -539,6 +575,18 @@ void main() {
         smsSenderIds: <String>['x'],
         smsIdentifier: 'sms-2',
         lowBalanceAlertAmount: 50.0,
+        bankAccountNumber: '0987654321',
+        creditLimit: 75000.0,
+        paymentDueDay: 15,
+        cardSubType: 'prepaid',
+        goldKarat: '18K',
+        goldWeight: 200.0,
+        goldPricePerGram: 90.0,
+        goldPurchasePricePerGram: 80.0,
+        isAtmWithdrawalTarget: false,
+        excludeFromTotals: true,
+        hideFromNetWorth: true,
+        updatePriceAutomatically: false,
       );
 
       expect(copy.id, 'id2');
@@ -564,6 +612,18 @@ void main() {
       expect(copy.smsSenderIds, <String>['x']);
       expect(copy.smsIdentifier, 'sms-2');
       expect(copy.lowBalanceAlertAmount, 50.0);
+      expect(copy.bankAccountNumber, '0987654321');
+      expect(copy.creditLimit, 75000.0);
+      expect(copy.paymentDueDay, 15);
+      expect(copy.cardSubType, 'prepaid');
+      expect(copy.goldKarat, '18K');
+      expect(copy.goldWeight, 200.0);
+      expect(copy.goldPricePerGram, 90.0);
+      expect(copy.goldPurchasePricePerGram, 80.0);
+      expect(copy.isAtmWithdrawalTarget, false);
+      expect(copy.excludeFromTotals, true);
+      expect(copy.hideFromNetWorth, true);
+      expect(copy.updatePriceAutomatically, false);
     });
 
     test('explicit null arguments keep the original values', () {
@@ -571,12 +631,14 @@ void main() {
         id: null,
         title: null,
         cardBrand: null,
+        goldPurchasePricePerGram: null,
         isSynced: null,
         lowBalanceAlertAmount: null,
       );
       expect(copy.id, original.id);
       expect(copy.title, original.title);
       expect(copy.cardBrand, original.cardBrand);
+      expect(copy.goldPurchasePricePerGram, original.goldPurchasePricePerGram);
       expect(copy.isSynced, original.isSynced);
       expect(copy.lowBalanceAlertAmount, original.lowBalanceAlertAmount);
     });
@@ -607,6 +669,18 @@ void main() {
       expect(model.smsSenderIds, isNull);
       expect(model.smsIdentifier, isNull);
       expect(model.lowBalanceAlertAmount, 0.0);
+      expect(model.bankAccountNumber, '');
+      expect(model.creditLimit, 0.0);
+      expect(model.paymentDueDay, 0);
+      expect(model.cardSubType, '');
+      expect(model.goldKarat, '');
+      expect(model.goldWeight, 0.0);
+      expect(model.goldPricePerGram, 0.0);
+      expect(model.goldPurchasePricePerGram, isNull);
+      expect(model.isAtmWithdrawalTarget, false);
+      expect(model.excludeFromTotals, false);
+      expect(model.hideFromNetWorth, false);
+      expect(model.updatePriceAutomatically, false);
     });
   });
 
@@ -729,6 +803,76 @@ void main() {
         roundTripped.updatePriceAutomatically,
         original.updatePriceAutomatically,
       );
+    });
+
+    test('toMap direct key assertions for new fields', () {
+      final original = AccountModel(
+        id: 'id1',
+        userId: 'user1',
+        accountType: AccountType.bank,
+        title: 'My Bank Account',
+        accountIcon: const IconData(0xe123, fontFamily: 'MaterialIcons'),
+        initialBalance: 1000.0,
+        balance: 750.5,
+        currency: 'EGP',
+        bankAccountNumber: '1234567890',
+        creditLimit: 50000.0,
+        paymentDueDay: 25,
+        cardSubType: 'credit',
+        goldKarat: '21K',
+        goldWeight: 155.6,
+        goldPricePerGram: 80.0,
+        goldPurchasePricePerGram: 70.0,
+        isAtmWithdrawalTarget: true,
+        excludeFromTotals: false,
+        hideFromNetWorth: false,
+        updatePriceAutomatically: true,
+        createdAt: DateTime(2024, 1, 1, 12, 30, 0),
+        updatedAt: DateTime(2024, 1, 2, 9, 15, 0),
+      );
+
+      final map = original.toMap();
+      expect(map['bankAccountNumber'], '1234567890');
+      expect(map['creditLimit'], 50000.0);
+      expect(map['paymentDueDay'], 25);
+      expect(map['cardSubType'], 'credit');
+      expect(map['goldKarat'], '21K');
+      expect(map['goldWeight'], 155.6);
+      expect(map['goldPricePerGram'], 80.0);
+      expect(map['goldPurchasePricePerGram'], 70.0);
+      expect(map['isAtmWithdrawalTarget'], true);
+      expect(map['excludeFromTotals'], false);
+      expect(map['hideFromNetWorth'], false);
+      expect(map['updatePriceAutomatically'], true);
+    });
+
+    test('toMap new fields default values when unset', () {
+      final original = AccountModel(
+        id: 'id1',
+        userId: 'user1',
+        accountType: AccountType.cash,
+        title: 'Cash Account',
+        accountIcon: const IconData(0xe123, fontFamily: 'MaterialIcons'),
+        initialBalance: 0.0,
+        balance: 0.0,
+        currency: 'EGP',
+        createdAt: DateTime(2024, 1, 1, 12, 30, 0),
+        updatedAt: DateTime(2024, 1, 2, 9, 15, 0),
+      );
+
+      final map = original.toMap();
+      expect(map['bankAccountNumber'], '');
+      expect(map['creditLimit'], 0.0);
+      expect(map['paymentDueDay'], 0);
+      expect(map['cardSubType'], '');
+      expect(map['goldKarat'], '');
+      expect(map['goldWeight'], 0.0);
+      expect(map['goldPricePerGram'], 0.0);
+      expect(map['goldPurchasePricePerGram'], isNull);
+      expect(map['isAtmWithdrawalTarget'], false);
+      expect(map['excludeFromTotals'], false);
+      expect(map['hideFromNetWorth'], false);
+      expect(map['updatePriceAutomatically'], false);
     });
 
     test('toMap then fromMap round-trip preserves all fields', () {
