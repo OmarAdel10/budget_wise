@@ -12,6 +12,10 @@ import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 class BalanceInputWithCurrency extends StatelessWidget {
   final TextEditingController balanceController;
   final ValueNotifier<String?>? selectedCurrency;
+  final ValueNotifier<String>? currencyTitleNotifier;
+  final ValueNotifier<IconData>? currencyIconNotifier;
+  final ValueNotifier<bool>? currencyIsSelectedNotifier;
+  final Color? currencyIconBackgroundColor;
   final bool hasPadding;
   final bool hasDecoration;
   final bool hasCurrencyPrefix;
@@ -31,6 +35,10 @@ class BalanceInputWithCurrency extends StatelessWidget {
     super.key,
     required this.balanceController,
     this.selectedCurrency,
+    this.currencyTitleNotifier,
+    this.currencyIconNotifier,
+    this.currencyIsSelectedNotifier,
+    this.currencyIconBackgroundColor,
     this.hasPadding = true,
     this.hasDecoration = true,
     this.hasCurrencyPrefix = true,
@@ -50,6 +58,10 @@ class BalanceInputWithCurrency extends StatelessWidget {
     super.key,
     required this.balanceController,
     this.selectedCurrency,
+    this.currencyTitleNotifier,
+    this.currencyIconNotifier,
+    this.currencyIsSelectedNotifier,
+    this.currencyIconBackgroundColor,
     this.hasPadding = false,
     this.hasDecoration = false,
     this.hasClearSuffix = false,
@@ -69,6 +81,10 @@ class BalanceInputWithCurrency extends StatelessWidget {
     super.key,
     required this.balanceController,
     this.selectedCurrency,
+    this.currencyTitleNotifier,
+    this.currencyIconNotifier,
+    this.currencyIsSelectedNotifier,
+    this.currencyIconBackgroundColor,
     this.hasPadding = true,
     this.hasDecoration = true,
     this.hasClearSuffix = false,
@@ -88,6 +104,10 @@ class BalanceInputWithCurrency extends StatelessWidget {
     super.key,
     required this.balanceController,
     this.selectedCurrency,
+    this.currencyTitleNotifier,
+    this.currencyIconNotifier,
+    this.currencyIsSelectedNotifier,
+    this.currencyIconBackgroundColor,
     this.hasPadding = true,
     this.hasDecoration = true,
     this.hasClearSuffix = false,
@@ -107,6 +127,10 @@ class BalanceInputWithCurrency extends StatelessWidget {
     super.key,
     required this.balanceController,
     this.selectedCurrency,
+    this.currencyTitleNotifier,
+    this.currencyIconNotifier,
+    this.currencyIsSelectedNotifier,
+    this.currencyIconBackgroundColor,
     this.hasClearSuffix = false,
     this.hint,
     this.hasTitle = true,
@@ -158,7 +182,14 @@ class BalanceInputWithCurrency extends StatelessWidget {
             ThousandsSeparatorInputFormatter(),
           ],
           prefixIcon: hasCurrencyPrefix
-              ? CurrencyPrefix(selectedCurrencyNotifier: selectedCurrency!)
+              ? CurrencyPrefix(
+                  selectedCurrencyNotifier: selectedCurrency!,
+                  currencyTitleNotifier: currencyTitleNotifier,
+                  currencyIconNotifier: currencyIconNotifier,
+                  currencyIsSelectedNotifier: currencyIsSelectedNotifier,
+                  currencyIconBackgroundColor: currencyIconBackgroundColor,
+                  usePageNavigation: true,
+                )
               : null,
           suffixIcon: hasClearSuffix
               ? IconButton(

@@ -75,6 +75,13 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _walletProviderIsSelectedNotifier = ValueNotifier(
     false,
   );
+  final ValueNotifier<String> _currencyTitleNotifier = ValueNotifier(
+    'Select Currency',
+  );
+  final ValueNotifier<IconData> _currencyIconNotifier = ValueNotifier(
+    PhosphorIconsRegular.deviceMobile,
+  );
+  final ValueNotifier<bool> _currencyIsSelectedNotifier = ValueNotifier(false);
 
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
@@ -199,6 +206,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _walletProviderTitleNotifier.dispose();
     _walletProviderIconNotifier.dispose();
     _walletProviderIsSelectedNotifier.dispose();
+    _currencyTitleNotifier.dispose();
+    _currencyIconNotifier.dispose();
+    _currencyIsSelectedNotifier.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -424,6 +434,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           fieldCustomTitle: "Initial Balance *",
           balanceController: balanceController,
           selectedCurrency: _selectedCurrency,
+          currencyTitleNotifier: _currencyTitleNotifier,
+          currencyIconNotifier: _currencyIconNotifier,
+          currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+          currencyIconBackgroundColor: AppColors.primaryAccent,
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -504,6 +518,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
             hasTitle: false,
             balanceController: creditLimitController,
             selectedCurrency: _selectedCurrency,
+            currencyTitleNotifier: _currencyTitleNotifier,
+            currencyIconNotifier: _currencyIconNotifier,
+            currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+            currencyIconBackgroundColor: AppColors.primaryAccent,
           ),
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Available Balance *'),
@@ -542,6 +560,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
             hasTitle: false,
             balanceController: balanceController,
             selectedCurrency: _selectedCurrency,
+            currencyTitleNotifier: _currencyTitleNotifier,
+            currencyIconNotifier: _currencyIconNotifier,
+            currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+            currencyIconBackgroundColor: AppColors.primaryAccent,
           ),
           const SizedBox(height: AppSpacing.lg),
           LabeledToggle(
@@ -584,6 +606,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           hasPadding: false,
           balanceController: balanceController,
           selectedCurrency: _selectedCurrency,
+          currencyTitleNotifier: _currencyTitleNotifier,
+          currencyIconNotifier: _currencyIconNotifier,
+          currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+          currencyIconBackgroundColor: AppColors.primaryAccent,
         ),
       ],
     );
