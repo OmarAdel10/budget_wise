@@ -60,6 +60,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _updatePriceAutomatically = ValueNotifier(true);
   final ValueNotifier<bool> _hasBankAccount = ValueNotifier(false);
   final ValueNotifier<bool> _isExpiryValid = ValueNotifier(true);
+  final ValueNotifier<int> _creditUtilizationTrigger = ValueNotifier(0);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
 
   bool get isCard => _selectedAccount.value == AccountType.card;
@@ -91,6 +92,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     balanceController.addListener(_updateFormValidity);
     expiryController.addListener(_onExpiryChanged);
     creditLimitController.addListener(_updateFormValidity);
+    creditLimitController.addListener(() => _creditUtilizationTrigger.value++);
+    balanceController.addListener(() => _creditUtilizationTrigger.value++);
     _paymentDueDayController.addListener(_updateFormValidity);
   }
 
@@ -156,6 +159,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _updatePriceAutomatically.dispose();
     _hasBankAccount.dispose();
     _isExpiryValid.dispose();
+    _creditUtilizationTrigger.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -533,7 +537,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           CustomTextField(
             controller: _paymentDueDayController,
             hintText: 'Day of month: 25',
-            label: '',
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
@@ -745,65 +748,71 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   Widget _buildCreditUtilizationBar() {
-    final creditLimit =
-        double.tryParse(creditLimitController.text.replaceAll(',', '')) ?? 0.0;
-    final balance =
-        double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
+    return ValueListenableBuilder<int>(
+      valueListenable: _creditUtilizationTrigger,
+      builder: (context, trigger, child) {
+        final creditLimit =
+            double.tryParse(creditLimitController.text.replaceAll(',', '')) ??
+            0.0;
+        final balance =
+            double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
 
-    final utilization = creditLimit > 0
-        ? (creditLimit - balance) / creditLimit
-        : 0.0;
+        final utilization = creditLimit > 0
+            ? (creditLimit - balance) / creditLimit
+            : 0.0;
 
-    final clamped = utilization.clamp(0.0, 1.0);
+        final clamped = utilization.clamp(0.0, 1.0);
 
-    Color barColor;
-    if (clamped < 0.3) {
-      barColor = AppColors.income;
-    } else if (clamped < 0.7) {
-      barColor = AppColors.categoryYellow;
-    } else {
-      barColor = AppColors.expense;
-    }
+        Color barColor;
+        if (clamped < 0.3) {
+          barColor = AppColors.income;
+        } else if (clamped < 0.7) {
+          barColor = AppColors.categoryYellow;
+        } else {
+          barColor = AppColors.expense;
+        }
 
-    final percentText = '${(clamped * 100).toStringAsFixed(0)}% utilized';
+        final percentText = '${(clamped * 100).toStringAsFixed(0)}% utilized';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  Container(
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: AppColors.borderColor,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: clamped,
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: barColor,
-                        borderRadius: BorderRadius.circular(4),
+            Row(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Container(
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: AppColors.borderColor,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
-                    ),
+                      FractionallySizedBox(
+                        widthFactor: clamped,
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: barColor,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              percentText,
-              style: AppTextStyles.bodySmall.copyWith(color: barColor),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  percentText,
+                  style: AppTextStyles.bodySmall.copyWith(color: barColor),
+                ),
+              ],
             ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
 
