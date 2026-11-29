@@ -40,3 +40,24 @@
 - No network/IO/parsing in `build()`.
 - Lazy lists; dispose all controllers.
 - Secrets never in source: no seed/key literals, no base64 assets.
+
+### Wallet Provider Field Pattern
+
+When implementing a wallet provider selection field (or any similar selector field), follow the `CategoryField` pattern:
+
+1. **Field widget** is a `StatelessWidget` with `ValueNotifier` dependencies:
+   - `iconBackgroundColor` (`Color`) — accent color for selected state
+   - `selectedWalletProviderNotifier` (`ValueNotifier<String?>`) — selected provider ID
+   - `titleNotifier` (`ValueNotifier<String>`) — display title
+   - `iconNotifier` (`ValueNotifier<IconData>`) — display icon
+   - `isSelectedNotifier` (`ValueNotifier<bool>`) — selection state
+
+2. **Selection screen** opened via `Navigator.push` + `BottomSheetService.pageRoute`:
+   - Stateless/Stateful widget with `onProviderSelect` callback
+   - Pass `iconColor`, `scrollController` from `PrimaryScrollController.of(context)`
+   - Callback updates all notifiers, then `Navigator.pop()`
+
+3. **Provider data** from `AccountConstants.walletProviders` map (`"Vodafone Cash": "vodafone"`, etc.)
+
+4. **Divider fix:** When iterating over map entries with dividers, use `.toList().asMap().entries` for index-based iteration — never `MapEntry.indexOf()` (new object instances each call, so `indexOf` always returns -1).
+
