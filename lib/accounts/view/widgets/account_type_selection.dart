@@ -69,15 +69,6 @@ class AccountTypeSelection extends StatelessWidget {
                         onTap: () => onAccountTypeSelected(AccountType.wallet),
                       ),
                     ),
-                    Expanded(
-                      child: _TypeTab(
-                        label: context.l10n.addAccountTypeBank,
-                        icon: PhosphorIconsRegular.bank,
-                        selected: type == AccountType.bank,
-                        accentColor: AppColors.transfer,
-                        onTap: () => onAccountTypeSelected(AccountType.bank),
-                      ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),

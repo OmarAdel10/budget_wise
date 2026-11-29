@@ -1028,6 +1028,12 @@ abstract class AppLocalizations {
   /// **'Prepaid (Meeza)'**
   String get addAccountCardTypePrepaid;
 
+  /// Debit card type
+  ///
+  /// In en, this message translates to:
+  /// **'Debit'**
+  String get addAccountCardTypeDebit;
+
   /// Gold karat purity label
   ///
   /// In en, this message translates to:
@@ -1154,28 +1160,28 @@ abstract class AppLocalizations {
   /// **'Card details are stored on your device and synced to your cloud account'**
   String get addAccountCardSecureNote;
 
-  /// Update Expiry
+  /// No description provided for @updateExpiryTitle.
   ///
   /// In en, this message translates to:
   /// **'Update Expiry'**
   String get updateExpiryTitle;
 
-  /// Card Expiry Reminders
+  /// Card expiry reminders toggle
   ///
   /// In en, this message translates to:
   /// **'Card Expiry Reminders'**
   String get cardExpiryReminders;
 
-  /// Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires
+  /// Card expiry reminders subtitle
   ///
   /// In en, this message translates to:
   /// **'Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires'**
   String get cardExpiryRemindersSubtitle;
 
-  /// You won't receive reminders before cards expire
+  /// No description provided for @disableCardExpiryRemindersWarningDesc.
   ///
   /// In en, this message translates to:
-  /// **'You won't receive reminders before cards expire'**
+  /// **'You won\'t receive reminders before cards expire'**
   String get disableCardExpiryRemindersWarningDesc;
 
   /// No description provided for @addAccountAccountNameRequired.

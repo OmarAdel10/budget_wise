@@ -176,6 +176,10 @@
   "@addAccountCardTypePrepaid": {
     "description": "Prepaid (Meeza) card type"
   },
+  "addAccountCardTypeDebit": "Debit",
+  "@addAccountCardTypeDebit": {
+    "description": "Debit card type"
+  },
   "addAccountKaratLabel": "Karat",
   "@addAccountKaratLabel": {
     "description": "Gold karat purity label"

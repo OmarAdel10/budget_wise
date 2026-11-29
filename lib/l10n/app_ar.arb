@@ -170,6 +170,10 @@
   "@addAccountCardTypePrepaid": {
     "description": "نوع بطاقة مدفوعة مقدماً (ميزة)"
   },
+  "addAccountCardTypeDebit": "مدينة",
+  "@addAccountCardTypeDebit": {
+    "description": "نوع بطاقة مدينة"
+  },
   "addAccountKaratLabel": "القيراط",
   "@addAccountKaratLabel": {
     "description": "درجة نقاء الذهب"

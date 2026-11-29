@@ -3,6 +3,7 @@ import 'package:budget_wise/accounts/view/widgets/account_expiry_date_field.dart
 import 'package:budget_wise/accounts/view/widgets/account_name_input.dart';
 import 'package:budget_wise/accounts/view/widgets/card_type_selector.dart';
 import 'package:budget_wise/accounts/view/widgets/account_type_selection.dart';
+import 'package:budget_wise/accounts/data/models/card_brand.dart';
 import 'package:budget_wise/accounts/view/widgets/karat_picker.dart';
 import 'package:budget_wise/accounts/view/widgets/labeled_toggle.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
@@ -34,6 +35,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final TextEditingController bankAccountNumberController =
       TextEditingController();
   final TextEditingController cardLast4Controller = TextEditingController();
+  final TextEditingController cardFirst4Controller = TextEditingController();
   final TextEditingController expiryController = TextEditingController();
   final TextEditingController creditLimitController = TextEditingController();
   final TextEditingController phoneNumberController = TextEditingController();
@@ -46,7 +48,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   );
   final ValueNotifier<String?> _selectedCurrency = ValueNotifier(null);
   final ValueNotifier<String> _selectedCardSubtype = ValueNotifier('credit');
-  final ValueNotifier<String> _selectedCardBrand = ValueNotifier('visa');
   final ValueNotifier<String> _selectedKarat = ValueNotifier('21K');
   final ValueNotifier<bool> _isAtmWithdrawalTarget = ValueNotifier(false);
   final ValueNotifier<bool> _isInstaPay = ValueNotifier(false);
@@ -54,6 +55,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _excludeFromTotals = ValueNotifier(false);
   final ValueNotifier<bool> _hideFromNetWorth = ValueNotifier(false);
   final ValueNotifier<bool> _updatePriceAutomatically = ValueNotifier(true);
+  final ValueNotifier<bool> _hasBankAccount = ValueNotifier(false);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
 
   bool get isCard => _selectedAccount.value == AccountType.card;
@@ -71,7 +73,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         .state
         .model
         .defaultCurrency;
-    _selectedCardBrand.value = 'visa';
     _selectedKarat.value = '21K';
     _isInstaPay.value = isBank || (!isCredit && isCard);
     _updateFormValidity();
@@ -106,6 +107,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     weightController.removeListener(_onGoldInputChanged);
     currentPriceController.removeListener(_onGoldInputChanged);
     purchasePriceController.removeListener(_onGoldInputChanged);
+    cardFirst4Controller.dispose();
     accountNameController.removeListener(_updateFormValidity);
     balanceController.removeListener(_updateFormValidity);
     _selectedAccount.removeListener(_onSelectionChanged);
@@ -116,6 +118,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _excludeFromTotals.dispose();
     _hideFromNetWorth.dispose();
     _updatePriceAutomatically.dispose();
+    _hasBankAccount.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -213,7 +216,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
     if (isCard) {
       commonFields['cardSubtype'] = _selectedCardSubtype.value;
-      commonFields['cardBrand'] = _selectedCardBrand.value;
+      commonFields['cardBrand'] = _detectedCardBrand();
       commonFields['cardNumber'] = cardLast4Controller.text.trim();
       commonFields['cardExpiryDate'] = expiryController.text.trim();
     }
@@ -274,6 +277,37 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     }
   }
 
+  String? _detectedCardBrand() {
+    final first4 = cardFirst4Controller.text.trim();
+    if (first4.isEmpty || first4.length < 4) return null;
+    final prefix = int.tryParse(first4);
+    if (prefix == null) return null;
+    // Visa: starts with 4
+    if (first4.startsWith('4')) return CardBrand.visa.name;
+    // Mastercard: 51-55, 2221-2720
+    if ((prefix >= 51 && prefix <= 55) || (prefix >= 2221 && prefix <= 2720)) {
+      return CardBrand.mastercard.name;
+    }
+    // Meeza: 5xx range (Egyptian scheme)
+    if (prefix >= 500 && prefix <= 599) return CardBrand.mezza.name;
+    return null;
+  }
+
+  String get _detectedCardBrandLabel {
+    final brand = _detectedCardBrand();
+    if (brand == null) return '';
+    switch (brand) {
+      case 'visa':
+        return 'Visa';
+      case 'mastercard':
+        return 'Mastercard';
+      case 'mezza':
+        return 'Meeza';
+      default:
+        return '';
+    }
+  }
+
   Widget _buildTypeSpecificFields() {
     if (isCash) return _buildCashFields();
     if (isBank) return _buildBankFields();
@@ -287,11 +321,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionLabel('Initial Balance *'),
         BalanceInputWithCurrency.initialBalance(
+          fieldCustomTitle: "Initial Balance *",
           balanceController: balanceController,
           selectedCurrency: _selectedCurrency,
-          suffixText: _selectedCurrency.value ?? 'EGP',
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -369,13 +402,20 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           onCardTypeSelected: (type) => _selectedCardSubtype.value = type,
         ),
         const SizedBox(height: AppSpacing.lg),
-        _buildSectionLabel('Card Brand'),
+        _buildSectionLabel('First 4 Digits'),
         CustomTextField(
-          controller: TextEditingController(text: _selectedCardBrand.value),
-          hintText: 'Visa',
+          controller: cardFirst4Controller,
+          hintText: '1234',
           label: '',
-          readOnly: true,
-          onTap: () {},
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(4),
+          ],
+          onChanged: (_) {
+            setState(() {});
+            _updateFormValidity();
+          },
+          suffixText: _detectedCardBrandLabel,
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Card Number (last 4 digits) *'),
@@ -395,6 +435,23 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           isExpiryValid: ValueNotifier(true),
           onValidateExpiryDate: (val) {},
         ),
+        LabeledToggle(
+          icon: PhosphorIconsRegular.bank,
+          label: 'Has a Bank Account',
+          subtitle: 'Link this card to a bank account for transfers.',
+          value: _hasBankAccount.value,
+          onChanged: (v) => _hasBankAccount.value = v,
+          accentColor: AppColors.transfer,
+        ),
+        if (_hasBankAccount.value) ...[
+          const SizedBox(height: AppSpacing.lg),
+          _buildSectionLabel('Bank Account Number (IBAN)'),
+          CustomTextField(
+            controller: bankAccountNumberController,
+            hintText: 'Optional',
+            label: '',
+          ),
+        ],
         if (isCredit) ...[
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Credit Limit *'),
@@ -409,35 +466,35 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
             selectedCurrency: _selectedCurrency,
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: AppColors.borderColor,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: FractionallySizedBox(
-                    widthFactor: 0.4,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.expense,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                '40% utilized',
-                style: AppTextStyles.bodySmall.copyWith(
-                  color: AppColors.expense,
-                ),
-              ),
-            ],
-          ),
+          // Row(
+          //   children: [
+          // Expanded(
+          //   child: Container(
+          //     height: 8,
+          //     decoration: BoxDecoration(
+          //       color: AppColors.borderColor,
+          //       borderRadius: BorderRadius.circular(4),
+          //     ),
+          //     child: FractionallySizedBox(
+          //       widthFactor: 0.4,
+          //       child: DecoratedBox(
+          //         decoration: BoxDecoration(
+          //           color: AppColors.expense,
+          //           borderRadius: BorderRadius.circular(4),
+          //         ),
+          //       ),
+          //     ),
+          //   ),
+          // ),
+          //     const SizedBox(width: AppSpacing.sm),
+          //     Text(
+          //       '40% utilized',
+          //       style: AppTextStyles.bodySmall.copyWith(
+          //         color: AppColors.expense,
+          //       ),
+          //     ),
+          //   ],
+          // ),
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Payment Due Day *'),
           CustomTextField(

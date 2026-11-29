@@ -480,6 +480,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountCardTypePrepaid => 'مدفوعة مقدماً (ميزة)';
 
   @override
+  String get addAccountCardTypeDebit => 'مدينة';
+
+  @override
   String get addAccountKaratLabel => 'القيراط';
 
   @override
