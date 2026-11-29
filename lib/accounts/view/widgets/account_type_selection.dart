@@ -1,5 +1,4 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
-import 'package:budget_wise/accounts/view/widgets/account_type_tile.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 
 import 'package:budget_wise/shared/constants/colors.dart';
