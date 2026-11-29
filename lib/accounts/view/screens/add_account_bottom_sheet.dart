@@ -66,7 +66,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<double> _utilizationValue = ValueNotifier(0.0);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
   final ValueNotifier<String?> _selectedWalletProvider = ValueNotifier(null);
-  final ValueNotifier<String> _walletProviderTitleNotifier = ValueNotifier('');
+  final ValueNotifier<String> _walletProviderTitleNotifier = ValueNotifier(
+    'Select Provider',
+  );
   final ValueNotifier<IconData> _walletProviderIconNotifier = ValueNotifier(
     PhosphorIconsRegular.deviceMobile,
   );
