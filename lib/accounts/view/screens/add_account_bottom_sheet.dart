@@ -34,8 +34,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final TextEditingController balanceController = TextEditingController();
   final TextEditingController bankAccountNumberController =
       TextEditingController();
-  final TextEditingController cardLast4Controller = TextEditingController();
-  final TextEditingController cardFirst4Controller = TextEditingController();
+  final TextEditingController cardFullNumberController =
+      TextEditingController();
   final TextEditingController expiryController = TextEditingController();
   final TextEditingController creditLimitController = TextEditingController();
   final TextEditingController phoneNumberController = TextEditingController();
@@ -65,6 +65,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
+  bool get isPrepaid => _selectedCardSubtype.value == 'prepaid';
   bool get isBank => _selectedAccount.value == AccountType.bank;
   bool get isWallet => _selectedAccount.value == AccountType.wallet;
   bool get isGold => _selectedAccount.value == AccountType.gold;
@@ -151,7 +152,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     accountNameController.dispose();
     balanceController.dispose();
     bankAccountNumberController.dispose();
-    cardLast4Controller.dispose();
+    cardFullNumberController.dispose();
     expiryController.dispose();
     creditLimitController.dispose();
     phoneNumberController.dispose();
@@ -159,7 +160,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     weightController.removeListener(_onGoldInputChanged);
     currentPriceController.removeListener(_onGoldInputChanged);
     purchasePriceController.removeListener(_onGoldInputChanged);
-    cardFirst4Controller.dispose();
+    cardFullNumberController.dispose();
     accountNameController.removeListener(_updateFormValidity);
     balanceController.removeListener(_updateFormValidity);
     _selectedAccount.removeListener(_onSelectionChanged);
@@ -196,11 +197,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       valid = valid && balance != null && balance > 0;
 
       if (isCard || isBank) {
-        final cardLast4 = cardLast4Controller.text.trim();
+        final fullNumber = cardFullNumberController.text.trim();
         final expiry = expiryController.text.trim();
         valid =
             valid &&
-            cardLast4.length == 4 &&
+            fullNumber.length >= 4 &&
             expiry.length == 5 &&
             _isExpiryValid.value;
 
@@ -277,20 +278,23 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       'excludeFromTotals': _excludeFromTotals.value,
       'hideFromNetWorth': _hideFromNetWorth.value,
       'updatePriceAutomatically': _updatePriceAutomatically.value,
+      'isDefault': _isDefault.value,
+      'isInstaPay': _isInstaPay.value,
     };
 
     if (isCard) {
+      final fullNumber = cardFullNumberController.text.trim();
+      final last4 = fullNumber.length >= 4
+          ? fullNumber.substring(fullNumber.length - 4)
+          : fullNumber;
       commonFields['cardSubtype'] = _selectedCardSubtype.value;
-      commonFields['cardBrand'] = _detectedCardBrand();
-      commonFields['cardNumber'] = cardLast4Controller.text.trim();
+      commonFields['cardBrand'] = _detectedCardBrand(fullNumber);
+      commonFields['cardNumber'] = last4;
       commonFields['cardExpiryDate'] = expiryController.text.trim();
-    }
-
-    if (isBank) {
-      commonFields['bankAccountNumber'] = bankAccountNumberController.text
-          .trim();
-      commonFields['cardNumber'] = cardLast4Controller.text.trim();
-      commonFields['cardExpiryDate'] = expiryController.text.trim();
+      if (_hasBankAccount.value) {
+        commonFields['bankAccountNumber'] = bankAccountNumberController.text
+            .trim();
+      }
     }
 
     if (isCredit) {
@@ -343,8 +347,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     }
   }
 
-  String? _detectedCardBrand() {
-    final first4 = cardFirst4Controller.text.trim();
+  String? _detectedCardBrand([String? fullNumber]) {
+    final first4 = (fullNumber ?? cardFullNumberController.text).trim();
     if (first4.isEmpty || first4.length < 4) return null;
     final prefix = int.tryParse(first4);
     if (prefix == null) return null;
@@ -471,13 +475,13 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           onCardTypeSelected: (type) => _selectedCardSubtype.value = type,
         ),
         const SizedBox(height: AppSpacing.lg),
-        _buildSectionLabel('First 4 Digits'),
+        _buildSectionLabel('Card Number *'),
         CustomTextField(
-          controller: cardFirst4Controller,
-          hintText: '1234',
+          controller: cardFullNumberController,
+          hintText: '1234567890123456',
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(4),
+            LengthLimitingTextInputFormatter(16),
           ],
           onChanged: (_) {
             setState(() {});
@@ -486,37 +490,37 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           suffixText: _detectedCardBrandLabel,
         ),
         const SizedBox(height: AppSpacing.lg),
-        _buildSectionLabel('Card Number (last 4 digits) *'),
-        CustomTextField(
-          controller: cardLast4Controller,
-          hintText: '1234',
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(4),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Card Expiry *'),
         AccountExpiryDateField(
           expiryController: expiryController,
           isExpiryValid: _isExpiryValid,
           onValidateExpiryDate: _validateExpiryDate,
         ),
-        const SizedBox(height: AppSpacing.lg),
-        LabeledToggle(
-          icon: PhosphorIconsRegular.bank,
-          label: 'Has a Bank Account',
-          subtitle: 'Link this card to a bank account for transfers.',
-          value: _hasBankAccount.value,
-          onChanged: (v) => _hasBankAccount.value = v,
-          // accentColor: AppColors.transfer,
-        ),
-        if (_hasBankAccount.value) ...[
-          const SizedBox(height: AppSpacing.md),
-          _buildSectionLabel('Bank Account Number (IBAN)'),
-          CustomTextField(
-            controller: bankAccountNumberController,
-            hintText: 'Optional',
+        if (!isPrepaid) ...[
+          const SizedBox(height: AppSpacing.lg),
+          LabeledToggle(
+            icon: PhosphorIconsRegular.bank,
+            label: 'Has a Bank Account',
+            subtitle: 'Link this card to a bank account for transfers.',
+            value: _hasBankAccount.value,
+            onChanged: (v) => _hasBankAccount.value = v,
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _hasBankAccount,
+            builder: (context, value, child) {
+              if (value == false) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: .start,
+                children: [
+                  const SizedBox(height: AppSpacing.md),
+                  _buildSectionLabel('Bank Account Number (IBAN)'),
+                  CustomTextField(
+                    controller: bankAccountNumberController,
+                    hintText: 'EG 380019xxxxxxxxxx002',
+                  ),
+                ],
+              );
+            },
           ),
         ],
         if (isCredit) ...[
@@ -561,6 +565,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Available Balance *'),
           BalanceInputWithCurrency(
+            hasDecoration: false,
+            hasPadding: false,
+            hasTitle: false,
             balanceController: balanceController,
             selectedCurrency: _selectedCurrency,
           ),
@@ -918,9 +925,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                     selectedAccount: _selectedAccount,
                     onAccountTypeSelected: (type) {
                       _selectedAccount.value = type;
-                      if (type == AccountType.bank) {
-                        _isInstaPay.value = true;
-                      } else if (type == AccountType.card) {
+                      if (type == AccountType.card) {
                         _isInstaPay.value = false;
                       } else {
                         _isInstaPay.value = false;

@@ -44,6 +44,7 @@ class AccountModel {
   final bool excludeFromTotals;
   final bool hideFromNetWorth;
   final bool updatePriceAutomatically;
+  final bool isInstaPay;
 
   AccountModel({
     this.id = '',
@@ -81,6 +82,7 @@ class AccountModel {
     this.excludeFromTotals = false,
     this.hideFromNetWorth = false,
     this.updatePriceAutomatically = false,
+    this.isInstaPay = false,
   });
 
   AccountModel copyWith({
@@ -119,6 +121,7 @@ class AccountModel {
     bool? excludeFromTotals,
     bool? hideFromNetWorth,
     bool? updatePriceAutomatically,
+    bool? isInstaPay,
   }) {
     return AccountModel(
       id: id ?? this.id,
@@ -161,6 +164,7 @@ class AccountModel {
       hideFromNetWorth: hideFromNetWorth ?? this.hideFromNetWorth,
       updatePriceAutomatically:
           updatePriceAutomatically ?? this.updatePriceAutomatically,
+      isInstaPay: isInstaPay ?? this.isInstaPay,
     );
   }
 
@@ -203,6 +207,7 @@ class AccountModel {
       'excludeFromTotals': excludeFromTotals,
       'hideFromNetWorth': hideFromNetWorth,
       'updatePriceAutomatically': updatePriceAutomatically,
+      'isInstaPay': isInstaPay,
     };
   }
 
@@ -308,6 +313,7 @@ class AccountModel {
       updatePriceAutomatically: map['updatePriceAutomatically'] is bool
           ? map['updatePriceAutomatically']
           : false,
+      isInstaPay: map['isInstaPay'] is bool ? map['isInstaPay'] : false,
     );
   }
 
