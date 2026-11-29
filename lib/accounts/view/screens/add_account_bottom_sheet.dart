@@ -31,7 +31,9 @@ class AddAccountBottomSheet extends StatefulWidget {
 
 class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final TextEditingController accountNameController = TextEditingController();
-  final TextEditingController balanceController = TextEditingController();
+  final TextEditingController balanceController = TextEditingController(
+    text: '0.00',
+  );
   final TextEditingController bankAccountNumberController =
       TextEditingController();
   final TextEditingController cardFullNumberController =
