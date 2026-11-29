@@ -458,26 +458,32 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
             value: _hasBankAccount.value,
             onChanged: (v) => _hasBankAccount.value = v,
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable: _hasBankAccount,
-            builder: (context, value, child) {
-              return AnimatedSlide(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeInOut,
-                offset: value ? Offset.zero : const Offset(0, -1),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: AppSpacing.md),
-                    _buildSectionLabel('Bank Account Number (IBAN)'),
-                    CustomTextField(
-                      controller: bankAccountNumberController,
-                      hintText: 'EG 380019xxxxxxxxxx002',
-                    ),
-                  ],
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            switchInCurve: Curves.easeInOut,
+            switchOutCurve: Curves.easeInOut,
+            transitionBuilder: (widget, animation) {
+              return SlideTransition(
+                position: animation.drive(
+                  Tween<Offset>(begin: const Offset(0, -1), end: Offset.zero),
                 ),
+                child: widget,
               );
             },
+            child: _hasBankAccount.value
+                ? Column(
+                    key: const ValueKey('iban_field'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: AppSpacing.md),
+                      _buildSectionLabel('Bank Account Number (IBAN)'),
+                      CustomTextField(
+                        controller: bankAccountNumberController,
+                        hintText: 'EG 380019xxxxxxxxxx002',
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
         ],
         if (isCredit) ...[
