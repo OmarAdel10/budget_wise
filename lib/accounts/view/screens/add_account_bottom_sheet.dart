@@ -56,6 +56,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _hideFromNetWorth = ValueNotifier(false);
   final ValueNotifier<bool> _updatePriceAutomatically = ValueNotifier(true);
   final ValueNotifier<bool> _hasBankAccount = ValueNotifier(false);
+  final ValueNotifier<bool> _isExpiryValid = ValueNotifier(true);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
 
   bool get isCard => _selectedAccount.value == AccountType.card;
@@ -85,6 +86,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
     accountNameController.addListener(_updateFormValidity);
     balanceController.addListener(_updateFormValidity);
+    expiryController.addListener(_onExpiryChanged);
   }
 
   void _onSelectionChanged() {
@@ -93,6 +95,34 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
   void _onGoldInputChanged() {
     setState(() {});
+  }
+
+  void _onExpiryChanged() {
+    _validateExpiryDate(expiryController.text);
+    _updateFormValidity();
+  }
+
+  void _validateExpiryDate(String value) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty || trimmed.length != 5) {
+      _isExpiryValid.value = false;
+      return;
+    }
+    final parts = trimmed.split('/');
+    if (parts.length != 2) {
+      _isExpiryValid.value = false;
+      return;
+    }
+    final month = int.tryParse(parts[0]);
+    final year = int.tryParse(parts[1]);
+    if (month == null || year == null || month < 1 || month > 12) {
+      _isExpiryValid.value = false;
+      return;
+    }
+    final now = DateTime.now();
+    final expiryYear = 2000 + year;
+    final expiryDate = DateTime(expiryYear, month + 1, 0); // last day of month
+    _isExpiryValid.value = expiryDate.isAfter(now);
   }
 
   @override
@@ -119,6 +149,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _hideFromNetWorth.dispose();
     _updatePriceAutomatically.dispose();
     _hasBankAccount.dispose();
+    _isExpiryValid.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -144,7 +175,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       if (isCard || isBank) {
         final cardLast4 = cardLast4Controller.text.trim();
         final expiry = expiryController.text.trim();
-        valid = valid && cardLast4.length == 4 && expiry.length == 5;
+        valid =
+            valid &&
+            cardLast4.length == 4 &&
+            expiry.length == 5 &&
+            _isExpiryValid.value;
 
         if (isCredit) {
           final creditLimit = double.tryParse(
@@ -285,11 +320,14 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     // Visa: starts with 4
     if (first4.startsWith('4')) return CardBrand.visa.name;
     // Mastercard: 51-55, 2221-2720
-    if ((prefix >= 51 && prefix <= 55) || (prefix >= 2221 && prefix <= 2720)) {
+    final masterCardRegex = RegExp(
+      '^(?:5[1-5][0-9]{2}|2(?:2(?:2[1-9]|[3-9][0-9])|[3-6][0-9]{2}|7(?:[01][0-9]|20)))',
+    );
+    if (masterCardRegex.hasMatch(first4)) {
       return CardBrand.mastercard.name;
     }
     // Meeza: 5xx range (Egyptian scheme)
-    if (prefix >= 500 && prefix <= 599) return CardBrand.mezza.name;
+    if (first4.startsWith('5078')) return CardBrand.mezza.name;
     return null;
   }
 
@@ -377,8 +415,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         _buildSectionLabel('Card Expiry'),
         AccountExpiryDateField(
           expiryController: expiryController,
-          isExpiryValid: ValueNotifier(true),
-          onValidateExpiryDate: (val) {},
+          isExpiryValid: _isExpiryValid,
+          onValidateExpiryDate: _validateExpiryDate,
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -406,7 +444,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         CustomTextField(
           controller: cardFirst4Controller,
           hintText: '1234',
-          label: '',
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(4),
@@ -422,7 +459,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         CustomTextField(
           controller: cardLast4Controller,
           hintText: '1234',
-          label: '',
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(4),
@@ -432,9 +468,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         _buildSectionLabel('Card Expiry *'),
         AccountExpiryDateField(
           expiryController: expiryController,
-          isExpiryValid: ValueNotifier(true),
-          onValidateExpiryDate: (val) {},
+          isExpiryValid: _isExpiryValid,
+          onValidateExpiryDate: _validateExpiryDate,
         ),
+        const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
           icon: PhosphorIconsRegular.bank,
           label: 'Has a Bank Account',
