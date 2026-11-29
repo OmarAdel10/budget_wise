@@ -461,17 +461,21 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           ValueListenableBuilder<bool>(
             valueListenable: _hasBankAccount,
             builder: (context, value, child) {
-              if (value == false) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: .start,
-                children: [
-                  const SizedBox(height: AppSpacing.md),
-                  _buildSectionLabel('Bank Account Number (IBAN)'),
-                  CustomTextField(
-                    controller: bankAccountNumberController,
-                    hintText: 'EG 380019xxxxxxxxxx002',
-                  ),
-                ],
+              return AnimatedSlide(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                offset: value ? Offset.zero : const Offset(0, -1),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: AppSpacing.md),
+                    _buildSectionLabel('Bank Account Number (IBAN)'),
+                    CustomTextField(
+                      controller: bankAccountNumberController,
+                      hintText: 'EG 380019xxxxxxxxxx002',
+                    ),
+                  ],
+                ),
               );
             },
           ),
@@ -851,40 +855,19 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 valueListenable: _isFormValid,
                 builder: (context, isValid, _) {
                   final hasInput =
-                      accountNameController.text.isNotEmpty ||
+                      accountNameController.text.isNotEmpty &&
                       balanceController.text.isNotEmpty;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      boxShadow: isValid
-                          ? [
-                              BoxShadow(
-                                color: AppColors.primaryAccent.withValues(
-                                  alpha: 0.08,
-                                ),
-                                blurStyle: BlurStyle.normal,
-                                blurRadius: 6,
-                                spreadRadius: 0,
-                              ),
-                            ]
-                          : hasInput
-                          ? [
-                              BoxShadow(
-                                color: AppColors.danger.withValues(alpha: 0.06),
-                                blurStyle: BlurStyle.normal,
-                                blurRadius: 6,
-                                spreadRadius: 0,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: IconButton(
-                      onPressed: isValid ? _saveAccount : null,
-                      icon: Icon(
+                  return IconButton(
+                    onPressed: isValid ? _saveAccount : null,
+                    icon: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(
                         PhosphorIconsRegular.check,
                         size: 20,
                         color: !hasInput
                             ? Colors.white
+                            : isValid
+                            ? AppColors.danger
                             : AppColors.primaryAccent,
                       ),
                     ),
