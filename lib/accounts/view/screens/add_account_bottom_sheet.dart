@@ -42,6 +42,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final TextEditingController weightController = TextEditingController();
   final TextEditingController currentPriceController = TextEditingController();
   final TextEditingController purchasePriceController = TextEditingController();
+  final TextEditingController _paymentDueDayController = TextEditingController(
+    text: '25',
+  );
 
   final ValueNotifier<AccountType> _selectedAccount = ValueNotifier(
     AccountType.cash,
@@ -87,6 +90,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     accountNameController.addListener(_updateFormValidity);
     balanceController.addListener(_updateFormValidity);
     expiryController.addListener(_onExpiryChanged);
+    creditLimitController.addListener(_updateFormValidity);
+    _paymentDueDayController.addListener(_updateFormValidity);
   }
 
   void _onSelectionChanged() {
@@ -134,6 +139,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     expiryController.dispose();
     creditLimitController.dispose();
     phoneNumberController.dispose();
+    _paymentDueDayController.dispose();
     weightController.removeListener(_onGoldInputChanged);
     currentPriceController.removeListener(_onGoldInputChanged);
     purchasePriceController.removeListener(_onGoldInputChanged);
@@ -185,7 +191,14 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           final creditLimit = double.tryParse(
             creditLimitController.text.replaceAll(',', ''),
           );
-          valid = valid && creditLimit != null && creditLimit > 0;
+          final dueDay = int.tryParse(_paymentDueDayController.text);
+          valid =
+              valid &&
+              creditLimit != null &&
+              creditLimit > 0 &&
+              dueDay != null &&
+              dueDay >= 1 &&
+              dueDay <= 31;
         }
       }
 
@@ -267,7 +280,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       commonFields['creditLimit'] =
           double.tryParse(creditLimitController.text.replaceAll(',', '')) ??
           0.0;
-      commonFields['paymentDueDay'] = 25;
+      commonFields['paymentDueDay'] =
+          int.tryParse(_paymentDueDayController.text) ?? 1;
     }
 
     if (isWallet) {
@@ -348,7 +362,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
   Widget _buildTypeSpecificFields() {
     if (isCash) return _buildCashFields();
-    if (isBank) return _buildBankFields();
+    // if (isBank) return _buildBankFields();
     if (isCard) return _buildCardFields();
     if (isWallet) return _buildWalletFields();
     if (isGold) return _buildGoldFields();
@@ -377,59 +391,59 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     );
   }
 
-  Widget _buildBankFields() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionLabel('Available Balance *'),
-        BalanceInputWithCurrency(
-          balanceController: balanceController,
-          selectedCurrency: _selectedCurrency,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        _buildSectionLabel('Bank Account Number'),
-        CustomTextField(
-          controller: bankAccountNumberController,
-          hintText: 'Optional',
-          label: '',
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        _buildSectionLabel('Card Number (last 4 digits)'),
-        CustomTextField(
-          controller: cardLast4Controller,
-          hintText: 'Optional',
-          label: '',
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(4),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          'Add your card\'s last 4 digits to enable automatic SMS transaction tracking.',
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        _buildSectionLabel('Card Expiry'),
-        AccountExpiryDateField(
-          expiryController: expiryController,
-          isExpiryValid: _isExpiryValid,
-          onValidateExpiryDate: _validateExpiryDate,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        LabeledToggle(
-          icon: PhosphorIconsRegular.lightning,
-          label: 'InstaPay',
-          subtitle: 'Tag this account as InstaPay-eligible for fee tracking.',
-          value: _isInstaPay.value,
-          onChanged: (v) => _isInstaPay.value = v,
-          accentColor: AppColors.transfer,
-        ),
-      ],
-    );
-  }
+  // Widget _buildBankFields() {
+  //   return Column(
+  //     crossAxisAlignment: CrossAxisAlignment.start,
+  //     children: [
+  //       _buildSectionLabel('Available Balance *'),
+  //       BalanceInputWithCurrency(
+  //         balanceController: balanceController,
+  //         selectedCurrency: _selectedCurrency,
+  //       ),
+  //       const SizedBox(height: AppSpacing.lg),
+  //       _buildSectionLabel('Bank Account Number'),
+  //       CustomTextField(
+  //         controller: bankAccountNumberController,
+  //         hintText: 'Optional',
+  //         label: '',
+  //       ),
+  //       const SizedBox(height: AppSpacing.lg),
+  //       _buildSectionLabel('Card Number (last 4 digits)'),
+  //       CustomTextField(
+  //         controller: cardLast4Controller,
+  //         hintText: 'Optional',
+  //         label: '',
+  //         inputFormatters: [
+  //           FilteringTextInputFormatter.digitsOnly,
+  //           LengthLimitingTextInputFormatter(4),
+  //         ],
+  //       ),
+  //       const SizedBox(height: AppSpacing.sm),
+  //       Text(
+  //         'Add your card\'s last 4 digits to enable automatic SMS transaction tracking.',
+  //         style: AppTextStyles.bodySmall.copyWith(
+  //           color: AppColors.textSecondary,
+  //         ),
+  //       ),
+  //       const SizedBox(height: AppSpacing.lg),
+  //       _buildSectionLabel('Card Expiry'),
+  //       AccountExpiryDateField(
+  //         expiryController: expiryController,
+  //         isExpiryValid: ValueNotifier(true),
+  //         onValidateExpiryDate: (val) {},
+  //       ),
+  //       const SizedBox(height: AppSpacing.lg),
+  //       LabeledToggle(
+  //         icon: PhosphorIconsRegular.lightning,
+  //         label: 'InstaPay',
+  //         subtitle: 'Tag this account as InstaPay-eligible for fee tracking.',
+  //         value: _isInstaPay.value,
+  //         onChanged: (v) => _isInstaPay.value = v,
+  //         accentColor: AppColors.transfer,
+  //       ),
+  //     ],
+  //   );
+  // }
 
   Widget _buildCardFields() {
     return Column(
@@ -478,67 +492,53 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           subtitle: 'Link this card to a bank account for transfers.',
           value: _hasBankAccount.value,
           onChanged: (v) => _hasBankAccount.value = v,
-          accentColor: AppColors.transfer,
+          // accentColor: AppColors.transfer,
         ),
         if (_hasBankAccount.value) ...[
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           _buildSectionLabel('Bank Account Number (IBAN)'),
           CustomTextField(
             controller: bankAccountNumberController,
             hintText: 'Optional',
-            label: '',
           ),
         ],
         if (isCredit) ...[
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Credit Limit *'),
           BalanceInputWithCurrency(
+            hasDecoration: false,
+            hasPadding: false,
+            hasTitle: false,
             balanceController: creditLimitController,
             selectedCurrency: _selectedCurrency,
           ),
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Available Balance *'),
           BalanceInputWithCurrency(
+            hasDecoration: false,
+            hasPadding: false,
+            hasTitle: false,
+            hasCurrencyPrefix: false,
+            suffixText: _selectedCurrency.value,
             balanceController: balanceController,
             selectedCurrency: _selectedCurrency,
           ),
           const SizedBox(height: AppSpacing.sm),
-          // Row(
-          //   children: [
-          // Expanded(
-          //   child: Container(
-          //     height: 8,
-          //     decoration: BoxDecoration(
-          //       color: AppColors.borderColor,
-          //       borderRadius: BorderRadius.circular(4),
-          //     ),
-          //     child: FractionallySizedBox(
-          //       widthFactor: 0.4,
-          //       child: DecoratedBox(
-          //         decoration: BoxDecoration(
-          //           color: AppColors.expense,
-          //           borderRadius: BorderRadius.circular(4),
-          //         ),
-          //       ),
-          //     ),
-          //   ),
-          // ),
-          //     const SizedBox(width: AppSpacing.sm),
-          //     Text(
-          //       '40% utilized',
-          //       style: AppTextStyles.bodySmall.copyWith(
-          //         color: AppColors.expense,
-          //       ),
-          //     ),
-          //   ],
-          // ),
+          if (isCredit) ...[
+            const SizedBox(height: AppSpacing.sm),
+            _buildCreditUtilizationBar(),
+          ],
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Payment Due Day *'),
           CustomTextField(
-            controller: TextEditingController(text: 'Day of month: 25'),
+            controller: _paymentDueDayController,
             hintText: 'Day of month: 25',
             label: '',
-            readOnly: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(2),
+            ],
           ),
         ],
         if (!isCredit) ...[
@@ -741,6 +741,69 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildCreditUtilizationBar() {
+    final creditLimit =
+        double.tryParse(creditLimitController.text.replaceAll(',', '')) ?? 0.0;
+    final balance =
+        double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
+
+    final utilization = creditLimit > 0
+        ? (creditLimit - balance) / creditLimit
+        : 0.0;
+
+    final clamped = utilization.clamp(0.0, 1.0);
+
+    Color barColor;
+    if (clamped < 0.3) {
+      barColor = AppColors.income;
+    } else if (clamped < 0.7) {
+      barColor = AppColors.categoryYellow;
+    } else {
+      barColor = AppColors.expense;
+    }
+
+    final percentText = '${(clamped * 100).toStringAsFixed(0)}% utilized';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderColor,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: clamped,
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: barColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              percentText,
+              style: AppTextStyles.bodySmall.copyWith(color: barColor),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
