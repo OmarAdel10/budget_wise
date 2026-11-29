@@ -66,6 +66,13 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<double> _utilizationValue = ValueNotifier(0.0);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
   final ValueNotifier<String?> _selectedWalletProvider = ValueNotifier(null);
+  final ValueNotifier<String> _walletProviderTitleNotifier = ValueNotifier('');
+  final ValueNotifier<IconData> _walletProviderIconNotifier = ValueNotifier(
+    PhosphorIconsRegular.deviceMobile,
+  );
+  final ValueNotifier<bool> _walletProviderIsSelectedNotifier = ValueNotifier(
+    false,
+  );
 
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
@@ -187,6 +194,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _isExpiryValid.dispose();
     _utilizationValue.dispose();
     _selectedWalletProvider.dispose();
+    _walletProviderTitleNotifier.dispose();
+    _walletProviderIconNotifier.dispose();
+    _walletProviderIsSelectedNotifier.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -550,10 +560,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AccountWalletProviderField(
-          selectedProvider: _selectedWalletProvider,
-          onProviderSelected: (name) {
-            _selectedWalletProvider.value = name;
-          },
+          iconBackgroundColor: AppColors.categoryPink,
+          selectedWalletProviderNotifier: _selectedWalletProvider,
+          titleNotifier: _walletProviderTitleNotifier,
+          iconNotifier: _walletProviderIconNotifier,
+          isSelectedNotifier: _walletProviderIsSelectedNotifier,
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Phone Number *'),

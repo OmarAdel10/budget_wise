@@ -1,125 +1,286 @@
-import 'package:budget_wise/accounts/view/widgets/wallet_provider_bottom_sheet.dart';
+import 'package:budget_wise/accounts/data/data_source/account_constants.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
+import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
+import 'package:budget_wise/shared/utils/app_box_shadow.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class AccountWalletProviderField extends StatelessWidget {
+  final Color iconBackgroundColor;
+  final ValueNotifier<String?> selectedWalletProviderNotifier;
+  final ValueNotifier<String> titleNotifier;
+  final ValueNotifier<IconData> iconNotifier;
+  final ValueNotifier<bool> isSelectedNotifier;
+
   const AccountWalletProviderField({
     super.key,
-    required this.selectedProvider,
-    required this.onProviderSelected,
+    required this.iconBackgroundColor,
+    required this.selectedWalletProviderNotifier,
+    required this.titleNotifier,
+    required this.iconNotifier,
+    required this.isSelectedNotifier,
   });
 
-  final ValueNotifier<String?> selectedProvider;
-  final Function(String providerName) onProviderSelected;
+  void _onProviderSelected(
+    IconData selectedIcon,
+    String selectedTitle,
+    bool isSelected,
+    String? selectedProviderId,
+  ) {
+    titleNotifier.value = selectedTitle;
+    iconNotifier.value = selectedIcon;
+    isSelectedNotifier.value = isSelected;
+    selectedWalletProviderNotifier.value = selectedProviderId;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.addAccountProviderLabel,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.l10n.addAccountProviderLabel,
+          style: AppTextStyles.bodyMedium.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w500,
+            fontSize: 14,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            BottomSheetService.pageRoute(
+              child: (context) {
+                final scrollController = PrimaryScrollController.of(context);
+                return _WalletProviderSelectionScreen(
+                  onProviderSelect: _onProviderSelected,
+                  iconColor: iconBackgroundColor,
+                  scrollController: scrollController,
+                );
+              },
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          ValueListenableBuilder<String?>(
-            valueListenable: selectedProvider,
-            builder: (context, providerName, _) {
-              return FormField<String>(
-                initialValue: providerName,
-                key: ValueKey(providerName),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return context.l10n.providerCantLeftEmpty;
-                  }
-                  return null;
-                },
-                builder: (state) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GestureDetector(
-                        onTap: () {
-                          showModalBottomSheet(
-                            context: context,
-                            backgroundColor: Colors.transparent,
-                            isScrollControlled: true,
-                            useSafeArea: true,
-                            builder: (context) => WalletProviderBottomSheet(
-                              onProviderSelected: (name) {
-                                onProviderSelected(name);
-                                state.didChange(name);
-                              },
-                            ),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.secondaryBackground,
+              borderRadius: BorderRadius.all(
+                Radius.circular(AppSpacing.radiusMd),
+              ),
+              border: Border.all(color: AppColors.borderColor, width: 0.2),
+              boxShadow: [AppBoxShadow()],
+            ),
+            child: Row(
+              children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: isSelectedNotifier,
+                  builder: (context, isSelected, child) {
+                    return Container(
+                      width: 35,
+                      height: 35,
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? iconBackgroundColor.withValues(alpha: 0.2)
+                            : AppColors.cardBackground,
+                        border: Border.all(
+                          color: isSelected
+                              ? iconBackgroundColor
+                              : AppColors.borderColor,
+                          width: 0.5,
+                        ),
+                        shape: BoxShape.circle,
+                      ),
+                      child: ValueListenableBuilder<IconData>(
+                        valueListenable: iconNotifier,
+                        builder: (context, icon, child) {
+                          return Icon(
+                            icon,
+                            color: isSelected
+                                ? iconBackgroundColor
+                                : AppColors.textSecondary,
+                            size: 20,
                           );
                         },
-                        child: Container(
-                          height: MediaQuery.sizeOf(context).height * .05,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.md,
-                            vertical: AppSpacing.sm,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(width: AppSpacing.lg),
+                ValueListenableBuilder<String>(
+                  valueListenable: titleNotifier,
+                  builder: (context, text, child) {
+                    return ValueListenableBuilder<bool>(
+                      valueListenable: isSelectedNotifier,
+                      builder: (context, isSelected, child) {
+                        return Text(
+                          text,
+                          style: AppTextStyles.bodyLarge.copyWith(
+                            color: isSelected
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
                           ),
-                          decoration: BoxDecoration(
-                            border: state.hasError
-                                ? Border.all(color: AppColors.danger)
-                                : null,
-                            color: AppColors.inputBackground,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusMd,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                providerName ??
-                                    context.l10n.addAccountProviderPlaceholder,
-                                style: AppTextStyles.bodyMedium.copyWith(
-                                  color: providerName == null
-                                      ? AppColors.textSecondary
-                                      : AppColors.textPrimary,
-                                ),
-                              ),
-                              Icon(
-                                PhosphorIconsRegular.caretDown,
-                                size: 20,
-                                color: AppColors.textSecondary,
-                              ),
-                            ],
-                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+                const Spacer(),
+                const Icon(
+                  PhosphorIconsBold.caretRight,
+                  color: AppColors.textSecondary,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WalletProviderSelectionScreen extends StatefulWidget {
+  final Function(IconData, String, bool, String?) onProviderSelect;
+  final Color iconColor;
+  final ScrollController scrollController;
+
+  const _WalletProviderSelectionScreen({
+    required this.onProviderSelect,
+    required this.iconColor,
+    required this.scrollController,
+  });
+
+  @override
+  State<_WalletProviderSelectionScreen> createState() =>
+      _WalletProviderSelectionScreenState();
+}
+
+class _WalletProviderSelectionScreenState
+    extends State<_WalletProviderSelectionScreen> {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.primaryBackground,
+      body: Padding(
+        padding: EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BottomSheetService.header(
+              title: context.l10n.addAccountProviderLabel,
+            ),
+            Expanded(
+              child: CustomScrollView(
+                controller: widget.scrollController,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.secondaryBackground,
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusMd,
+                        ),
+                        border: Border.all(
+                          color: AppColors.borderColor,
+                          width: 0.4,
                         ),
                       ),
-                      if (state.hasError)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0, left: 12.0),
-                          child: Text(
-                            state.errorText ?? '',
-                            style: AppTextStyles.bodySmall.copyWith(
-                              color: AppColors.danger,
-                            ),
-                          ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.sm,
                         ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
-        ],
+                        child: Column(
+                          children: AccountConstants.walletProviders.entries
+                              .map((entry) {
+                                final providerName = entry.key;
+                                final providerId = entry.value;
+                                final isLastItem =
+                                    AccountConstants.walletProviders.entries
+                                        .toList()
+                                        .indexOf(entry) ==
+                                    AccountConstants.walletProviders.length - 1;
+                                return Column(
+                                  children: [
+                                    GestureDetector(
+                                      onTap: () {
+                                        widget.onProviderSelect(
+                                          PhosphorIconsRegular.deviceMobile,
+                                          providerName,
+                                          true,
+                                          providerId,
+                                        );
+                                        Navigator.of(context).pop();
+                                      },
+                                      behavior: HitTestBehavior.opaque,
+                                      child: _WalletProviderItem(
+                                        providerName: providerName,
+                                        icon: PhosphorIconsRegular.deviceMobile,
+                                        iconColor: widget.iconColor,
+                                      ),
+                                    ),
+                                    if (!isLastItem)
+                                      const Divider(
+                                        color: AppColors.borderColor,
+                                      ),
+                                  ],
+                                );
+                              })
+                              .toList(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: const SizedBox(height: AppSpacing.lg),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+class _WalletProviderItem extends StatelessWidget {
+  final IconData icon;
+  final String providerName;
+  final Color iconColor;
+
+  const _WalletProviderItem({
+    required this.icon,
+    required this.providerName,
+    required this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 35,
+          height: 35,
+          margin: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.2),
+            border: Border.all(color: iconColor, width: 0.5),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        const SizedBox(width: AppSpacing.lg),
+        Text(providerName, style: AppTextStyles.bodyLarge),
+      ],
     );
   }
 }

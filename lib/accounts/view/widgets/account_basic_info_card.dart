@@ -18,7 +18,10 @@ class AccountBasicInfoCard extends StatelessWidget {
   final TextEditingController? phoneNumberController;
   final ValueNotifier<String?> selectedBankNameNotifier;
   final ValueNotifier<List<String>?> selectedBankSenderIdsNotifier;
-  final ValueNotifier<String?>? selectedWalletProviderNotifier;
+  final ValueNotifier<String?> selectedWalletProviderNotifier;
+  final ValueNotifier<String> walletProviderTitleNotifier;
+  final ValueNotifier<IconData> walletProviderIconNotifier;
+  final ValueNotifier<bool> walletProviderIsSelectedNotifier;
   final CardValidationMixin cardValidationMixin;
 
   const AccountBasicInfoCard({
@@ -29,9 +32,12 @@ class AccountBasicInfoCard extends StatelessWidget {
     required this.expiryController,
     required this.selectedBankNameNotifier,
     required this.selectedBankSenderIdsNotifier,
+    required this.selectedWalletProviderNotifier,
+    required this.walletProviderTitleNotifier,
+    required this.walletProviderIconNotifier,
+    required this.walletProviderIsSelectedNotifier,
     required this.cardValidationMixin,
     this.phoneNumberController,
-    this.selectedWalletProviderNotifier,
   });
 
   @override
@@ -82,10 +88,11 @@ class AccountBasicInfoCard extends StatelessWidget {
           ] else if (accountType == AccountType.wallet) ...[
             const SizedBox(height: AppSpacing.md),
             AccountWalletProviderField(
-              selectedProvider: selectedWalletProviderNotifier!,
-              onProviderSelected: (providerName) {
-                selectedWalletProviderNotifier!.value = providerName;
-              },
+              iconBackgroundColor: AppColors.categoryPink,
+              selectedWalletProviderNotifier: selectedWalletProviderNotifier,
+              titleNotifier: walletProviderTitleNotifier,
+              iconNotifier: walletProviderIconNotifier,
+              isSelectedNotifier: walletProviderIsSelectedNotifier,
             ),
             const SizedBox(height: AppSpacing.md),
             AccountPhoneNumberField(

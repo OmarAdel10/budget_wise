@@ -10,6 +10,7 @@ import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:budget_wise/accounts/view/widgets/section_header.dart';
 import 'package:budget_wise/accounts/view/widgets/edit_account_bottom_nav_bar.dart';
 import 'package:budget_wise/shared/widgets/alert_setting_card.dart';
@@ -47,6 +48,12 @@ class _EditAccountScreenState extends State<EditAccountScreen>
       ValueNotifier<List<String>?>(null);
   final ValueNotifier<String?> selectedWalletProviderNotifier =
       ValueNotifier<String?>(null);
+  final ValueNotifier<String> walletProviderTitleNotifier =
+      ValueNotifier<String>('');
+  final ValueNotifier<IconData> walletProviderIconNotifier =
+      ValueNotifier<IconData>(PhosphorIconsRegular.deviceMobile);
+  final ValueNotifier<bool> walletProviderIsSelectedNotifier =
+      ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -96,6 +103,9 @@ class _EditAccountScreenState extends State<EditAccountScreen>
     selectedBankNameNotifier.dispose();
     selectedBankSenderIdsNotifier.dispose();
     selectedWalletProviderNotifier.dispose();
+    walletProviderTitleNotifier.dispose();
+    walletProviderIconNotifier.dispose();
+    walletProviderIsSelectedNotifier.dispose();
     disposeCardValidationNotifiers();
     super.dispose();
   }
@@ -176,6 +186,10 @@ class _EditAccountScreenState extends State<EditAccountScreen>
                 selectedBankNameNotifier: selectedBankNameNotifier,
                 selectedBankSenderIdsNotifier: selectedBankSenderIdsNotifier,
                 selectedWalletProviderNotifier: selectedWalletProviderNotifier,
+                walletProviderTitleNotifier: walletProviderTitleNotifier,
+                walletProviderIconNotifier: walletProviderIconNotifier,
+                walletProviderIsSelectedNotifier:
+                    walletProviderIsSelectedNotifier,
                 cardValidationMixin: this,
               ),
               const SizedBox(height: AppSpacing.lg),
