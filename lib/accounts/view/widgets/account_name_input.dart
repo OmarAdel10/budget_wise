@@ -20,17 +20,20 @@ class AccountNameInput extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.l10n.addAccountAccountNameLabel,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.textSecondary,
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(
+            context.l10n.addAccountAccountNameLabel,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+              fontSize: 14,
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.sm),
         CustomTextField(
           activeColor: AppColors.primaryAccent,
           bgColor: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           keyboardType: TextInputType.name,
           controller: accountNameController,
           hintText: context.l10n.addAccountAccountNamePlaceholder,

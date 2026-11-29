@@ -58,12 +58,12 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.backgroundColor = AppColors.cardBackground,
     this.fieldCustomTitle,
     this.validator,
-    this.suffixText,
-  }) : hasCurrencyPrefix = false,
+  }) : hasCurrencyPrefix = true,
        isInitialBalanceField = true,
        isLowBalanceField = false,
        isReminderBalanceField = false,
-       isSavingBalanceField = false;
+       isSavingBalanceField = false,
+       suffixText = '';
 
   const BalanceInputWithCurrency.lowBalance({
     super.key,

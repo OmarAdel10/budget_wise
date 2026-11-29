@@ -114,11 +114,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
               fillColor: widget.hasOriginalInputDecoration
                   ? null
                   : Colors.transparent,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
               hintText: widget.hintText,
               hintStyle: AppTextStyles.bodyMedium.copyWith(
                 color: AppColors.textSecondary,

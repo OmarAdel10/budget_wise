@@ -20,47 +20,58 @@ class CardTypeSelector extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.l10n.addAccountCardTypeHeader,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.bold,
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(
+            context.l10n.addAccountCardTypeHeader,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+              fontSize: 14,
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
         ValueListenableBuilder<String>(
           valueListenable: selectedCardType,
           builder: (context, type, _) {
-            return Row(
+            return Column(
               children: [
-                Expanded(
-                  child: _CardTypeTab(
-                    label: context.l10n.addAccountCardTypeCredit,
-                    icon: PhosphorIconsRegular.creditCard,
-                    selected: type == 'credit',
-                    accentColor: AppColors.subscription,
-                    onTap: () => onCardTypeSelected('credit'),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CardTypeTab(
+                        label: context.l10n.addAccountCardTypeCredit,
+                        icon: PhosphorIconsRegular.creditCard,
+                        selected: type == 'credit',
+                        accentColor: AppColors.subscription,
+                        onTap: () => onCardTypeSelected('credit'),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _CardTypeTab(
+                        label: context.l10n.addAccountCardTypeDebit,
+                        icon: PhosphorIconsRegular.creditCard,
+                        selected: type == 'debit',
+                        accentColor: AppColors.subscription,
+                        onTap: () => onCardTypeSelected('debit'),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _CardTypeTab(
-                    label: context.l10n.addAccountCardTypeDebit,
-                    icon: PhosphorIconsRegular.creditCard,
-                    selected: type == 'debit',
-                    accentColor: AppColors.subscription,
-                    onTap: () => onCardTypeSelected('debit'),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _CardTypeTab(
-                    label: context.l10n.addAccountCardTypePrepaid,
-                    icon: PhosphorIconsRegular.identificationCard,
-                    selected: type == 'prepaid',
-                    accentColor: AppColors.subscription,
-                    onTap: () => onCardTypeSelected('prepaid'),
-                  ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _CardTypeTab(
+                        label: context.l10n.addAccountCardTypePrepaid,
+                        icon: PhosphorIconsRegular.identificationCard,
+                        selected: type == 'prepaid',
+                        accentColor: AppColors.subscription,
+                        onTap: () => onCardTypeSelected('prepaid'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );

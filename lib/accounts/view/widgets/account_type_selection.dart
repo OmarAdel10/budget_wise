@@ -22,14 +22,17 @@ class AccountTypeSelection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.l10n.addAccountTypeHeader,
-          style: AppTextStyles.bodySmall.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.bold,
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(
+            context.l10n.addAccountTypeHeader,
+            style: AppTextStyles.bodyMedium.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+              fontSize: 14,
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
         ValueListenableBuilder<AccountType>(
           valueListenable: selectedAccount,
           builder: (context, type, _) {
