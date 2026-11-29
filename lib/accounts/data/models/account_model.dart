@@ -6,7 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
-enum AccountType { cash, card, saving, wallet, bank, gold }
+enum AccountType { cash, card, saving, wallet, gold }
 
 class AccountModel {
   final String id;
