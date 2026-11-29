@@ -288,9 +288,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionLabel('Initial Balance *'),
-        BalanceInputWithCurrency(
+        BalanceInputWithCurrency.initialBalance(
           balanceController: balanceController,
           selectedCurrency: _selectedCurrency,
+          suffixText: _selectedCurrency.value ?? 'EGP',
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -744,22 +745,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 children: [
                   AccountNameInput(
                     accountNameController: accountNameController,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  _buildSectionLabel('Currency *'),
-                  CustomTextField(
-                    controller: TextEditingController(
-                      text:
-                          '${_selectedCurrency.value ?? 'EGP'} — Egyptian Pound',
-                    ),
-                    hintText: 'EGP — Egyptian Pound',
-                    label: '',
-                    readOnly: true,
-                    suffixIcon: const Icon(
-                      PhosphorIconsRegular.caretDown,
-                      size: 16,
-                      color: AppColors.textSecondary,
-                    ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AccountTypeSelection(

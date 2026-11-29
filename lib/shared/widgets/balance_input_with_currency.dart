@@ -25,6 +25,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
   final bool isLowBalanceField;
   final bool isReminderBalanceField;
   final bool isSavingBalanceField;
+  final String? suffixText;
 
   const BalanceInputWithCurrency({
     super.key,
@@ -39,6 +40,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.fieldCustomTitle,
     this.backgroundColor = AppColors.inputBackground,
     this.validator,
+    this.suffixText,
   }) : isInitialBalanceField = false,
        isLowBalanceField = false,
        isReminderBalanceField = false,
@@ -48,14 +50,15 @@ class BalanceInputWithCurrency extends StatelessWidget {
     super.key,
     required this.balanceController,
     this.selectedCurrency,
-    this.hasPadding = true,
-    this.hasDecoration = true,
+    this.hasPadding = false,
+    this.hasDecoration = false,
     this.hasClearSuffix = false,
     this.hint,
     this.hasTitle = true,
-    this.backgroundColor = AppColors.inputBackground,
+    this.backgroundColor = AppColors.cardBackground,
     this.fieldCustomTitle,
     this.validator,
+    this.suffixText,
   }) : hasCurrencyPrefix = false,
        isInitialBalanceField = true,
        isLowBalanceField = false,
@@ -74,6 +77,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.backgroundColor = AppColors.inputBackground,
     this.fieldCustomTitle,
     this.validator,
+    this.suffixText,
   }) : hasCurrencyPrefix = false,
        isInitialBalanceField = false,
        isLowBalanceField = true,
@@ -92,6 +96,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.backgroundColor = AppColors.inputBackground,
     this.fieldCustomTitle,
     this.validator,
+    this.suffixText,
   }) : hasCurrencyPrefix = false,
        isInitialBalanceField = false,
        isLowBalanceField = false,
@@ -108,6 +113,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.backgroundColor = AppColors.inputBackground,
     this.fieldCustomTitle,
     this.validator,
+    this.suffixText,
     this.hasCurrencyPrefix = true,
   }) : hasDecoration = false,
        hasPadding = false,
@@ -164,6 +170,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
                   ),
                 )
               : null,
+          suffixText: suffixText,
           validator: validator,
         ),
       ],

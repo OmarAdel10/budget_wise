@@ -21,55 +21,34 @@ class AccountTypeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isSelected = selected;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.inputBackground,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+          color: AppColors.secondaryBackground,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
           border: Border.all(
-            color: selected ? accentColor : Colors.transparent,
-            width: 2,
+            color: isSelected ? accentColor : AppColors.borderColor,
+            width: isSelected ? 1.5 : 1,
           ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: 0.06),
-                    blurRadius: 8,
-                    offset: Offset(0, 4),
-                  ),
-                ]
-              : null,
         ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.md,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: selected
-                    ? accentColor.withValues(alpha: 0.12)
-                    : AppColors.textSecondary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: selected ? accentColor : AppColors.textSecondary,
-              ),
+            Icon(
+              icon,
+              size: 20,
+              color: isSelected ? accentColor : AppColors.textSecondary,
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(width: AppSpacing.sm),
             Text(
-              ' $label',
+              label,
               style: AppTextStyles.bodyMedium.copyWith(
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+                color: isSelected
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
               ),
             ),
           ],

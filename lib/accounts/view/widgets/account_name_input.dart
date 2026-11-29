@@ -17,42 +17,36 @@ class AccountNameInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: hasPadding ? const EdgeInsets.all(AppSpacing.lg) : null,
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.addAccountAccountNameLabel,
-            style: AppTextStyles.bodySmall.copyWith(
-              color: AppColors.textSecondary,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          context.l10n.addAccountAccountNameLabel,
+          style: AppTextStyles.bodySmall.copyWith(
+            color: AppColors.textSecondary,
           ),
-          const SizedBox(height: AppSpacing.sm),
-          CustomTextField(
-            activeColor: AppColors.primaryAccent,
-            bgColor: AppColors.inputBackground,
-            keyboardType: TextInputType.name,
-            controller: accountNameController,
-            hintText: context.l10n.addAccountAccountNamePlaceholder,
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return context.l10n.accountNameCantLeftEmpty;
-              }
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        CustomTextField(
+          activeColor: AppColors.primaryAccent,
+          bgColor: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          keyboardType: TextInputType.name,
+          controller: accountNameController,
+          hintText: context.l10n.addAccountAccountNamePlaceholder,
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return context.l10n.accountNameCantLeftEmpty;
+            }
 
-              if (value.length < 3) {
-                return context.l10n.youShouldEnterMoreThan3Characters;
-              }
+            if (value.length < 3) {
+              return context.l10n.youShouldEnterMoreThan3Characters;
+            }
 
-              return null;
-            },
-          ),
-        ],
-      ),
+            return null;
+          },
+        ),
+      ],
     );
   }
 }

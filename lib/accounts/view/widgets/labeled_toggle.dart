@@ -107,11 +107,11 @@ class _TogglePillState extends State<_TogglePill> {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 48,
-        height: 28,
+        width: 40,
+        height: 24,
         decoration: BoxDecoration(
           color: _value ? widget.accentColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: _value ? widget.accentColor : AppColors.borderColor,
             width: 1,
@@ -121,11 +121,11 @@ class _TogglePillState extends State<_TogglePill> {
           alignment: _value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             margin: const EdgeInsets.all(2),
-            width: 24,
-            height: 24,
+            width: 20,
+            height: 20,
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
           ),
         ),

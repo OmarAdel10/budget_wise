@@ -22,6 +22,8 @@ class CustomTextField extends StatefulWidget {
   final Color? activeColor;
   final ValueChanged<String>? onChanged;
   final Color? bgColor;
+  final BorderRadius? borderRadius;
+  final String? suffixText;
   final FocusNode? focusNode;
   final bool shouldUnfocusOnTapOutside;
   final String? label;
@@ -45,6 +47,8 @@ class CustomTextField extends StatefulWidget {
     this.activeColor,
     this.onChanged,
     this.bgColor,
+    this.borderRadius,
+    this.suffixText,
     this.focusNode,
     this.shouldUnfocusOnTapOutside = true,
     this.label,
@@ -78,7 +82,9 @@ class _CustomTextFieldState extends State<CustomTextField> {
               ? null
               : BoxDecoration(
                   color: widget.bgColor ?? AppColors.secondaryBackground,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                  borderRadius:
+                      widget.borderRadius ??
+                      BorderRadius.circular(AppSpacing.radiusMd),
                   border: Border.all(color: AppColors.borderColor, width: 0.2),
                   boxShadow: [AppBoxShadow()],
                 ),
@@ -118,6 +124,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
                 color: AppColors.textSecondary,
               ),
               prefixIcon: widget.prefixIcon,
+              suffixText: widget.suffixText,
               suffixIcon: widget.isPassword
                   ? IconButton(
                       icon: Icon(
