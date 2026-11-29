@@ -15,6 +15,7 @@ class AccountWalletProviderField extends StatelessWidget {
   final ValueNotifier<String> titleNotifier;
   final ValueNotifier<IconData> iconNotifier;
   final ValueNotifier<bool> isSelectedNotifier;
+  final ValueChanged<String>? onProviderSelected;
 
   const AccountWalletProviderField({
     super.key,
@@ -23,6 +24,7 @@ class AccountWalletProviderField extends StatelessWidget {
     required this.titleNotifier,
     required this.iconNotifier,
     required this.isSelectedNotifier,
+    this.onProviderSelected,
   });
 
   void _onProviderSelected(
@@ -35,6 +37,7 @@ class AccountWalletProviderField extends StatelessWidget {
     iconNotifier.value = selectedIcon;
     isSelectedNotifier.value = isSelected;
     selectedWalletProviderNotifier.value = selectedProviderId;
+    onProviderSelected?.call(selectedProviderId ?? '');
   }
 
   @override

@@ -257,15 +257,30 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
       if (isWallet) {
         final phone = phoneNumberController.text.trim();
+        final provider = _selectedWalletProvider.value ?? '';
         valid =
             valid &&
+            provider.isNotEmpty &&
             phone.length >= 10 &&
-            _selectedWalletProvider.value != null &&
-            _selectedWalletProvider.value!.isNotEmpty;
+            _isValidWalletPhoneForProvider(provider, phone);
       }
     }
 
     _isFormValid.value = valid;
+  }
+
+  bool _isValidWalletPhoneForProvider(String provider, String phone) {
+    if (phone.length < 10) return false;
+    if (provider == 'Vodafone Cash') {
+      return phone.startsWith('010');
+    }
+    if (provider == 'Etisalat Cash') {
+      return phone.startsWith('011');
+    }
+    if (provider == 'Orange Cash' || provider == 'WE Pay') {
+      return phone.startsWith('012');
+    }
+    return true;
   }
 
   void _saveAccount() {
@@ -589,6 +604,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           titleNotifier: _walletProviderTitleNotifier,
           iconNotifier: _walletProviderIconNotifier,
           isSelectedNotifier: _walletProviderIsSelectedNotifier,
+          onProviderSelected: (name) {
+            _updateFormValidity();
+          },
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Phone Number *'),
