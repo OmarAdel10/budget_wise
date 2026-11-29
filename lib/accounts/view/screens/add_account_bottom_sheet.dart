@@ -3,6 +3,7 @@ import 'package:budget_wise/accounts/view/widgets/account_expiry_date_field.dart
 import 'package:budget_wise/accounts/view/widgets/account_name_input.dart';
 import 'package:budget_wise/accounts/view/widgets/card_type_selector.dart';
 import 'package:budget_wise/accounts/view/widgets/account_type_selection.dart';
+import 'package:budget_wise/accounts/view/widgets/account_wallet_provider_field.dart';
 import 'package:budget_wise/accounts/data/models/card_brand.dart';
 import 'package:budget_wise/accounts/view/widgets/karat_picker.dart';
 import 'package:budget_wise/accounts/view/widgets/labeled_toggle.dart';
@@ -64,6 +65,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _isExpiryValid = ValueNotifier(true);
   final ValueNotifier<double> _utilizationValue = ValueNotifier(0.0);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
+  final ValueNotifier<String?> _selectedWalletProvider = ValueNotifier(null);
 
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
@@ -184,6 +186,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _hasBankAccount.dispose();
     _isExpiryValid.dispose();
     _utilizationValue.dispose();
+    _selectedWalletProvider.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -232,7 +235,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
       if (isWallet) {
         final phone = phoneNumberController.text.trim();
-        valid = valid && phone.length >= 10;
+        valid =
+            valid &&
+            phone.length >= 10 &&
+            _selectedWalletProvider.value != null &&
+            _selectedWalletProvider.value!.isNotEmpty;
       }
     }
 
@@ -317,7 +324,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
     if (isWallet) {
       commonFields['phoneNumber'] = phoneNumberController.text.trim();
-      commonFields['walletProvider'] = 'Vodafone Cash';
+      commonFields['walletProvider'] = _selectedWalletProvider.value;
     }
 
     if (isGold) {
@@ -542,17 +549,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionLabel('Wallet Provider *'),
-        CustomTextField(
-          controller: TextEditingController(text: 'Vodafone Cash'),
-          hintText: 'Vodafone Cash',
-          label: '',
-          readOnly: true,
-          prefixIcon: const Icon(
-            PhosphorIconsRegular.wallet,
-            size: 20,
-            color: AppColors.textSecondary,
-          ),
+        AccountWalletProviderField(
+          selectedProvider: _selectedWalletProvider,
+          onProviderSelected: (name) {
+            _selectedWalletProvider.value = name;
+          },
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Phone Number *'),
@@ -565,6 +566,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Available Balance *'),
         BalanceInputWithCurrency(
+          hasDecoration: false,
+          hasTitle: false,
+          hasPadding: false,
           balanceController: balanceController,
           selectedCurrency: _selectedCurrency,
         ),
