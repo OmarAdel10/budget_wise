@@ -34,50 +34,130 @@ class AccountTypeSelection extends StatelessWidget {
         ValueListenableBuilder<AccountType>(
           valueListenable: selectedAccount,
           builder: (context, type, _) {
-            return Wrap(
-              runSpacing: AppSpacing.sm,
-              spacing: AppSpacing.sm,
+            return Column(
               children: [
-                AccountTypeTile(
-                  label: context.l10n.addAccountTypeCash,
-                  icon: PhosphorIconsRegular.currencyCircleDollar,
-                  selected: type == AccountType.cash,
-                  accentColor: AppColors.primaryAccent,
-                  onTap: () => onAccountTypeSelected(AccountType.cash),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TypeTab(
+                        label: context.l10n.addAccountTypeCash,
+                        icon: PhosphorIconsRegular.currencyCircleDollar,
+                        selected: type == AccountType.cash,
+                        accentColor: AppColors.primaryAccent,
+                        onTap: () => onAccountTypeSelected(AccountType.cash),
+                      ),
+                    ),
+                    Expanded(
+                      child: _TypeTab(
+                        label: context.l10n.addAccountTypeCard,
+                        icon: PhosphorIconsRegular.creditCard,
+                        selected: type == AccountType.card,
+                        accentColor: AppColors.subscription,
+                        onTap: () => onAccountTypeSelected(AccountType.card),
+                      ),
+                    ),
+                  ],
                 ),
-                AccountTypeTile(
-                  label: context.l10n.addAccountTypeCard,
-                  icon: PhosphorIconsRegular.creditCard,
-                  selected: type == AccountType.card,
-                  accentColor: AppColors.subscription,
-                  onTap: () => onAccountTypeSelected(AccountType.card),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TypeTab(
+                        label: context.l10n.addAccountTypeWallet,
+                        icon: PhosphorIconsRegular.deviceMobile,
+                        selected: type == AccountType.wallet,
+                        accentColor: AppColors.categoryPink,
+                        onTap: () => onAccountTypeSelected(AccountType.wallet),
+                      ),
+                    ),
+                    Expanded(
+                      child: _TypeTab(
+                        label: context.l10n.addAccountTypeBank,
+                        icon: PhosphorIconsRegular.bank,
+                        selected: type == AccountType.bank,
+                        accentColor: AppColors.transfer,
+                        onTap: () => onAccountTypeSelected(AccountType.bank),
+                      ),
+                    ),
+                  ],
                 ),
-                AccountTypeTile(
-                  label: context.l10n.addAccountTypeWallet,
-                  icon: PhosphorIconsRegular.deviceMobile,
-                  selected: type == AccountType.wallet,
-                  accentColor: AppColors.categoryPink,
-                  onTap: () => onAccountTypeSelected(AccountType.wallet),
-                ),
-                AccountTypeTile(
-                  label: context.l10n.addAccountTypeBank,
-                  icon: PhosphorIconsRegular.bank,
-                  selected: type == AccountType.bank,
-                  accentColor: AppColors.transfer,
-                  onTap: () => onAccountTypeSelected(AccountType.bank),
-                ),
-                AccountTypeTile(
-                  label: context.l10n.addAccountTypeGold,
-                  icon: PhosphorIconsRegular.coin,
-                  selected: type == AccountType.gold,
-                  accentColor: AppColors.categoryYellow,
-                  onTap: () => onAccountTypeSelected(AccountType.gold),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _TypeTab(
+                        label: context.l10n.addAccountTypeGold,
+                        icon: PhosphorIconsRegular.coin,
+                        selected: type == AccountType.gold,
+                        accentColor: AppColors.categoryYellow,
+                        onTap: () => onAccountTypeSelected(AccountType.gold),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
           },
         ),
       ],
+    );
+  }
+}
+
+class _TypeTab extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  final Color accentColor;
+
+  const _TypeTab({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? accentColor.withValues(alpha: 0.06)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+          border: Border.all(
+            color: selected ? accentColor : AppColors.borderColor,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: selected ? accentColor : AppColors.textSecondary,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              label,
+              style: AppTextStyles.bodySmall.copyWith(
+                fontWeight: FontWeight.w600,
+                color: selected ? accentColor : AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
