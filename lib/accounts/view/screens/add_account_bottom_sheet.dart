@@ -860,18 +860,20 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                           ? [
                               BoxShadow(
                                 color: AppColors.primaryAccent.withValues(
-                                  alpha: 0.1,
+                                  alpha: 0.08,
                                 ),
-                                blurRadius: 20,
-                                spreadRadius: 2,
+                                blurStyle: BlurStyle.normal,
+                                blurRadius: 6,
+                                spreadRadius: 0,
                               ),
                             ]
                           : hasInput
                           ? [
                               BoxShadow(
-                                color: AppColors.danger.withValues(alpha: 0.25),
-                                blurRadius: 20,
-                                spreadRadius: 2,
+                                color: AppColors.danger.withValues(alpha: 0.06),
+                                blurStyle: BlurStyle.normal,
+                                blurRadius: 6,
+                                spreadRadius: 0,
                               ),
                             ]
                           : null,
