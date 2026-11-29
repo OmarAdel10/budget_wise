@@ -174,6 +174,7 @@ class _WalletProviderSelectionScreenState
             BottomSheetService.header(
               title: context.l10n.addAccountProviderLabel,
             ),
+            const SizedBox(height: AppSpacing.md),
             Expanded(
               child: CustomScrollView(
                 controller: widget.scrollController,
@@ -196,13 +197,16 @@ class _WalletProviderSelectionScreenState
                         ),
                         child: Column(
                           children: AccountConstants.walletProviders.entries
+                              .toList()
+                              .asMap()
+                              .entries
                               .map((entry) {
-                                final providerName = entry.key;
-                                final providerId = entry.value;
+                                final index = entry.key;
+                                final providerEntry = entry.value;
+                                final providerName = providerEntry.key;
+                                final providerId = providerEntry.value;
                                 final isLastItem =
-                                    AccountConstants.walletProviders.entries
-                                        .toList()
-                                        .indexOf(entry) ==
+                                    index ==
                                     AccountConstants.walletProviders.length - 1;
                                 return Column(
                                   children: [
