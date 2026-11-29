@@ -10,10 +10,14 @@ class AccountNameInput extends StatelessWidget {
     super.key,
     required this.accountNameController,
     this.hasPadding = true,
+    this.errorText,
+    this.isValid = true,
   });
 
   final TextEditingController accountNameController;
   final bool hasPadding;
+  final String? errorText;
+  final bool isValid;
 
   @override
   Widget build(BuildContext context) {
@@ -37,17 +41,8 @@ class AccountNameInput extends StatelessWidget {
           keyboardType: TextInputType.name,
           controller: accountNameController,
           hintText: context.l10n.addAccountAccountNamePlaceholder,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return context.l10n.accountNameCantLeftEmpty;
-            }
-
-            if (value.length < 3) {
-              return context.l10n.youShouldEnterMoreThan3Characters;
-            }
-
-            return null;
-          },
+          errorText: errorText,
+          isValid: isValid,
         ),
       ],
     );

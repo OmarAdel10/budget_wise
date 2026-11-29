@@ -30,6 +30,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
   final bool isReminderBalanceField;
   final bool isSavingBalanceField;
   final String? suffixText;
+  final String? errorText;
+  final bool isValid;
 
   const BalanceInputWithCurrency({
     super.key,
@@ -39,6 +41,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIconNotifier,
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
+    this.errorText,
+    this.isValid = true,
     this.hasPadding = true,
     this.hasDecoration = true,
     this.hasCurrencyPrefix = true,
@@ -62,6 +66,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIconNotifier,
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
+    this.errorText,
+    this.isValid = true,
     this.hasPadding = false,
     this.hasDecoration = false,
     this.hasClearSuffix = false,
@@ -85,6 +91,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIconNotifier,
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
+    this.errorText,
+    this.isValid = true,
     this.hasPadding = true,
     this.hasDecoration = true,
     this.hasClearSuffix = false,
@@ -108,6 +116,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIconNotifier,
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
+    this.errorText,
+    this.isValid = true,
     this.hasPadding = true,
     this.hasDecoration = true,
     this.hasClearSuffix = false,
@@ -131,6 +141,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIconNotifier,
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
+    this.errorText,
+    this.isValid = true,
     this.hasClearSuffix = false,
     this.hint,
     this.hasTitle = true,
@@ -203,6 +215,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
               : null,
           suffixText: suffixText,
           validator: validator,
+          errorText: errorText,
+          isValid: isValid,
         ),
       ],
     );

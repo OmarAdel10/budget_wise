@@ -28,6 +28,8 @@ class CustomTextField extends StatefulWidget {
   final bool shouldUnfocusOnTapOutside;
   final String? label;
   final bool hasOriginalInputDecoration;
+  final String? errorText;
+  final bool isValid;
 
   const CustomTextField({
     super.key,
@@ -53,6 +55,8 @@ class CustomTextField extends StatefulWidget {
     this.shouldUnfocusOnTapOutside = true,
     this.label,
     this.hasOriginalInputDecoration = true,
+    this.errorText,
+    this.isValid = true,
   });
 
   @override
@@ -85,7 +89,12 @@ class _CustomTextFieldState extends State<CustomTextField> {
                   borderRadius:
                       widget.borderRadius ??
                       BorderRadius.circular(AppSpacing.radiusMd),
-                  border: Border.all(color: AppColors.borderColor, width: 0.2),
+                  border: Border.all(
+                    color: widget.errorText != null
+                        ? AppColors.danger
+                        : AppColors.borderColor,
+                    width: widget.errorText != null ? 1 : 0.2,
+                  ),
                   boxShadow: [AppBoxShadow()],
                 ),
           child: TextFormField(
@@ -133,6 +142,13 @@ class _CustomTextFieldState extends State<CustomTextField> {
                       },
                     )
                   : widget.suffixIcon,
+              errorText: widget.errorText,
+              errorStyle: AppTextStyles.bodySmall.copyWith(
+                color: AppColors.danger,
+                fontSize: 11,
+              ),
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
             ),
           ),
         ),
