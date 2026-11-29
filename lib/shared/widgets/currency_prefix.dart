@@ -175,6 +175,7 @@ class _CurrencySelectionScreenState extends State<_CurrencySelectionScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             BottomSheetService.header(title: context.l10n.selectCurrency),
+            const SizedBox(height: AppSpacing.md),
             Expanded(
               child: CustomScrollView(
                 controller: widget.scrollController,
