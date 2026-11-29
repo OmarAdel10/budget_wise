@@ -102,8 +102,10 @@ class _TogglePillState extends State<_TogglePill> {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        _value = !_value;
-        widget.onChanged(_value);
+        setState(() {
+          _value = !_value;
+          widget.onChanged(_value);
+        });
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
