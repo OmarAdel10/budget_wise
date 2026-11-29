@@ -60,7 +60,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _updatePriceAutomatically = ValueNotifier(true);
   final ValueNotifier<bool> _hasBankAccount = ValueNotifier(false);
   final ValueNotifier<bool> _isExpiryValid = ValueNotifier(true);
-  final ValueNotifier<int> _creditUtilizationTrigger = ValueNotifier(0);
+  final ValueNotifier<double> _utilizationValue = ValueNotifier(0.0);
   final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
 
   bool get isCard => _selectedAccount.value == AccountType.card;
@@ -92,8 +92,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     balanceController.addListener(_updateFormValidity);
     expiryController.addListener(_onExpiryChanged);
     creditLimitController.addListener(_updateFormValidity);
-    creditLimitController.addListener(() => _creditUtilizationTrigger.value++);
-    balanceController.addListener(() => _creditUtilizationTrigger.value++);
+    creditLimitController.addListener(_updateUtilization);
+    balanceController.addListener(_updateUtilization);
     _paymentDueDayController.addListener(_updateFormValidity);
   }
 
@@ -133,6 +133,19 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _isExpiryValid.value = expiryDate.isAfter(now);
   }
 
+  void _updateUtilization() {
+    final creditLimit =
+        double.tryParse(creditLimitController.text.replaceAll(',', '')) ?? 0.0;
+    final balance =
+        double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
+
+    final utilization = creditLimit > 0
+        ? (creditLimit - balance) / creditLimit
+        : 0.0;
+
+    _utilizationValue.value = utilization.clamp(0.0, 1.0);
+  }
+
   @override
   void dispose() {
     accountNameController.dispose();
@@ -159,7 +172,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _updatePriceAutomatically.dispose();
     _hasBankAccount.dispose();
     _isExpiryValid.dispose();
-    _creditUtilizationTrigger.dispose();
+    _utilizationValue.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -748,21 +761,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   Widget _buildCreditUtilizationBar() {
-    return ValueListenableBuilder<int>(
-      valueListenable: _creditUtilizationTrigger,
-      builder: (context, trigger, child) {
-        final creditLimit =
-            double.tryParse(creditLimitController.text.replaceAll(',', '')) ??
-            0.0;
-        final balance =
-            double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
-
-        final utilization = creditLimit > 0
-            ? (creditLimit - balance) / creditLimit
-            : 0.0;
-
-        final clamped = utilization.clamp(0.0, 1.0);
-
+    return ValueListenableBuilder<double>(
+      valueListenable: _utilizationValue,
+      builder: (context, clamped, child) {
         Color barColor;
         if (clamped < 0.3) {
           barColor = AppColors.income;
