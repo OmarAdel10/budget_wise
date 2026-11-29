@@ -25,55 +25,54 @@ class AccountExpiryDateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: hasPadding ? const EdgeInsets.all(AppSpacing.lg) : null,
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.addAccountCardExpiryLabel,
-              style: AppTextStyles.bodySmall.copyWith(
-                color: AppColors.textSecondary,
-              ),
+    return Container(
+      padding: hasPadding ? const EdgeInsets.all(AppSpacing.lg) : null,
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            context.l10n.addAccountCardExpiryLabel,
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textSecondary,
             ),
-            const SizedBox(height: AppSpacing.sm),
-            CustomTextField(
-              bgColor: AppColors.inputBackground,
-              controller: expiryController,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(4),
-                CardExpirationFormatter(),
-              ],
-              suffixIcon: ValueListenableBuilder<bool>(
-                valueListenable: isExpiryValid,
-                builder: (context, expiryValid, child) {
-                  return ValidationIcon(
-                    isValid: expiryValid,
-                    text: expiryController.text,
-                  );
-                },
-              ),
-              hintText: 'MM/YY',
-              keyboardType: TextInputType.number,
-              onChanged: onValidateExpiryDate,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return context.l10n.expiryDateCantLeftEmpty;
-                }
-                if (isExpiryValid.value == false) {
-                  return context.l10n.youShouldEnterAValidExpiryDate;
-                }
-                return null;
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          CustomTextField(
+            bgColor: AppColors.inputBackground,
+            controller: expiryController,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(4),
+              CardExpirationFormatter(),
+            ],
+            suffixIcon: ValueListenableBuilder<bool>(
+              valueListenable: isExpiryValid,
+              builder: (context, expiryValid, child) {
+                return ValidationIcon(
+                  isValid: expiryValid,
+                  text: expiryController.text,
+                );
               },
             ),
-          ],
-        ),
+            hintText: 'MM/YY',
+            keyboardType: TextInputType.number,
+            onChanged: onValidateExpiryDate,
+            validator: (value) {
+              if (value == null || value.isEmpty) {
+                return context.l10n.expiryDateCantLeftEmpty;
+              }
+              if (isExpiryValid.value == false) {
+                return context.l10n.youShouldEnterAValidExpiryDate;
+              }
+              return null;
+            },
+          ),
+        ],
       ),
     );
   }
