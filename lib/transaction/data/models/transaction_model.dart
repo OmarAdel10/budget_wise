@@ -21,6 +21,7 @@ class TransactionModel {
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final double feeAmount;
 
   TransactionModel({
     this.id = '',
@@ -38,6 +39,7 @@ class TransactionModel {
     this.isSynced = false,
     required this.createdAt,
     required this.updatedAt,
+    this.feeAmount = 0.0,
   });
 
   Map<String, dynamic> toMap() {
@@ -57,6 +59,7 @@ class TransactionModel {
       'isSynced': isSynced,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
+      'feeAmount': feeAmount,
     };
   }
 
@@ -85,6 +88,7 @@ class TransactionModel {
       updatedAt: map['updatedAt'] is Timestamp
           ? (map['updatedAt'] as Timestamp).toDate()
           : DateTime.parse(map['updatedAt'] as String),
+      feeAmount: map['feeAmount'] is num ? map['feeAmount'].toDouble() : 0.0,
     );
   }
 
@@ -109,6 +113,7 @@ class TransactionModel {
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
+    double? feeAmount,
   }) {
     return TransactionModel(
       id: id ?? this.id,
@@ -126,6 +131,7 @@ class TransactionModel {
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      feeAmount: feeAmount ?? this.feeAmount,
     );
   }
 }

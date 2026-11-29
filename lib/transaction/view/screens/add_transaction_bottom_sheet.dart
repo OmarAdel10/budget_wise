@@ -23,6 +23,7 @@ import 'package:budget_wise/transaction/data/services/add_transaction_save_servi
 import 'package:budget_wise/shared/widgets/type_tab_bar.dart';
 import 'package:budget_wise/shared/widgets/date_picker_field.dart';
 import 'package:budget_wise/accounts/view/widgets/account_field.dart';
+import 'package:budget_wise/accounts/view/widgets/labeled_toggle.dart';
 import 'package:budget_wise/transaction/view/widgets/accounts_transfer_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -68,6 +69,8 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
   double _convertedAmount = 0.0;
   bool get _isEditMode => widget.transactionToEdit != null;
   final ValueNotifier<bool> _canSave = ValueNotifier(true);
+  final ValueNotifier<bool> _includeFee = ValueNotifier(false);
+  final ValueNotifier<bool> _showFeeToggle = ValueNotifier(false);
   late final String defaultCurrencySymbol;
   late final CategoryModel? _defaultCategory;
 
@@ -172,6 +175,7 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     _amountController.addListener(_resetBudgetWarning);
     _selectedCategoryId.addListener(_resetBudgetWarning);
     _selectedType.addListener(_resetBudgetWarning);
+    _fromAccountId.addListener(_updateFeeToggleVisibility);
   }
 
   @override
@@ -202,6 +206,27 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     }
   }
 
+  void _updateFeeToggleVisibility() {
+    final accountId = _fromAccountId.value;
+    if (accountId == null) {
+      _showFeeToggle.value = false;
+      _includeFee.value = false;
+      return;
+    }
+    final account = context.read<AccountBloc>().state.accountsList.firstWhere(
+      (a) => a.id == accountId,
+    );
+    _showFeeToggle.value = account.isInstaPay;
+    if (!account.isInstaPay) {
+      _includeFee.value = false;
+    }
+  }
+
+  double _calculateInstapayFee(double amount) {
+    final fee = amount * 0.001; // 0.1%
+    return fee.clamp(0.50, 20.0);
+  }
+
   @override
   void dispose() {
     _amountController.dispose();
@@ -220,6 +245,8 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     _accountTitleNotifier.dispose();
     _accountIconNotifier.dispose();
     _accountIsSelectedNotifier.dispose();
+    _includeFee.dispose();
+    _showFeeToggle.dispose();
     super.dispose();
   }
 
@@ -390,13 +417,20 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     }
   }
 
-  void _executeSave(double amount, String description) {
+  void _executeSave(
+    double amount,
+    String description, {
+    double feeAmount = 0.0,
+    double? effectiveAmount,
+  }) {
     if (!context.mounted) return;
+
+    final saveAmount = effectiveAmount ?? amount;
 
     if (_selectedType.value == TransactionType.expense) {
       if (_saveService.isBudgetExceeded(
         categoryId: _selectedCategoryId.value,
-        amount: amount,
+        amount: saveAmount,
         type: _selectedType.value,
         month: _selectedDate.value,
         excludeTransactionId: widget.transactionToEdit?.id,
@@ -431,7 +465,7 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
 
     final finalAmountForAccount =
         (_selectedCurrency.value == selectedAccount.currency)
-        ? amount
+        ? saveAmount
         : _convertedAmount;
 
     if (_isEditMode &&
@@ -481,6 +515,7 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       _saveService.saveNormal(
         type: _selectedType.value,
         amount: amount,
+        feeAmount: feeAmount,
         convertedAmount: finalAmountForAccount,
         currency: _selectedCurrency.value ?? defaultCurrencySymbol,
         categoryId: _selectedCategoryId.value,
@@ -617,7 +652,27 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     }
 
     // --- NORMAL SAVE FLOW ---
-    _executeSave(amount, description);
+    // Calculate InstaPay fee if account is InstaPay-eligible and toggle is on
+    double feeAmount = 0.0;
+    double effectiveAmount = amount;
+    if (_includeFee.value) {
+      final selectedAccount = context
+          .read<AccountBloc>()
+          .state
+          .accountsList
+          .firstWhere((a) => a.id == _fromAccountId.value);
+      if (selectedAccount.isInstaPay) {
+        feeAmount = _calculateInstapayFee(amount);
+        effectiveAmount = amount + feeAmount;
+      }
+    }
+
+    _executeSave(
+      amount,
+      description,
+      feeAmount: feeAmount,
+      effectiveAmount: effectiveAmount,
+    );
   }
 
   @override
@@ -652,6 +707,8 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
                 isBudgetWarningShown: _isBudgetWarningShown,
                 canSaveNotifier: _canSave,
                 amountController: _amountController,
+                includeFeeNotifier: _includeFee,
+                showFeeToggleNotifier: _showFeeToggle,
                 descriptionController: _descriptionController,
                 notesController: _notesController,
                 descriptionFocusNode: _descriptionFocusNode,
@@ -687,6 +744,8 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       isBudgetWarningShown: _isBudgetWarningShown,
       canSaveNotifier: _canSave,
       amountController: _amountController,
+      includeFeeNotifier: _includeFee,
+      showFeeToggleNotifier: _showFeeToggle,
       descriptionController: _descriptionController,
       notesController: _notesController,
       descriptionFocusNode: _descriptionFocusNode,
@@ -722,6 +781,8 @@ class _TransactionFormBody extends StatelessWidget {
   final ValueNotifier<bool> isBudgetWarningShown;
   final ValueNotifier<bool> canSaveNotifier;
   final TextEditingController amountController;
+  final ValueNotifier<bool> includeFeeNotifier;
+  final ValueNotifier<bool> showFeeToggleNotifier;
   final TextEditingController descriptionController;
   final TextEditingController notesController;
   final FocusNode descriptionFocusNode;
@@ -751,6 +812,8 @@ class _TransactionFormBody extends StatelessWidget {
     required this.isBudgetWarningShown,
     required this.canSaveNotifier,
     required this.amountController,
+    required this.includeFeeNotifier,
+    required this.showFeeToggleNotifier,
     required this.descriptionController,
     required this.notesController,
     required this.descriptionFocusNode,
@@ -853,6 +916,29 @@ class _TransactionFormBody extends StatelessWidget {
                             ),
                             if (type != TransactionType.transfer) ...[
                               if (!isAccountTransfer) ...[
+                                const SizedBox(height: AppSpacing.lg),
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: showFeeToggleNotifier,
+                                  builder: (context, showToggle, _) {
+                                    if (!showToggle) return SizedBox.shrink();
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        LabeledToggle(
+                                          icon: PhosphorIconsRegular.lightning,
+                                          label: 'Include InstaPay fee?',
+                                          subtitle:
+                                              'Fee: 0.1% of amount (min EGP 0.50, max EGP 20)',
+                                          value: includeFeeNotifier.value,
+                                          onChanged: (v) =>
+                                              includeFeeNotifier.value = v,
+                                          accentColor: AppColors.subscription,
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
                                 const SizedBox(height: AppSpacing.lg),
                                 DescriptionField(
                                   controller: descriptionController,

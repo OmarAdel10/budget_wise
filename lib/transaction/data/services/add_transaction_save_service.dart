@@ -26,6 +26,7 @@ class AddTransactionSaveService {
     required double amount,
     required double convertedAmount,
     required String currency,
+    required double feeAmount,
     required String? categoryId,
     required String accountId,
     required String? toAccountId,
@@ -50,6 +51,7 @@ class AddTransactionSaveService {
         transactionNotes: notes,
         isSynced: false,
         updatedAt: DateTime.now(),
+        feeAmount: feeAmount,
       );
       transactionBloc.add(
         TransactionEventUpdateTransaction(
@@ -73,6 +75,7 @@ class AddTransactionSaveService {
         transactionNotes: notes,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
+        feeAmount: feeAmount,
       );
       transactionBloc.add(
         TransactionEventCreateTransaction(
