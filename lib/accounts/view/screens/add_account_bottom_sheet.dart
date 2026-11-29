@@ -66,7 +66,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
   bool get isPrepaid => _selectedCardSubtype.value == 'prepaid';
-  bool get isBank => _selectedAccount.value == AccountType.bank;
   bool get isWallet => _selectedAccount.value == AccountType.wallet;
   bool get isGold => _selectedAccount.value == AccountType.gold;
   bool get isCash => _selectedAccount.value == AccountType.cash;
@@ -74,13 +73,23 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   @override
   void initState() {
     super.initState();
+    final isThereDefault = context.read<AccountBloc>().state.accountsList.any(
+      (acc) => acc.isDefault == true,
+    );
+    final isThereAtmWithdrawalTarget = context
+        .read<AccountBloc>()
+        .state
+        .accountsList
+        .any((acc) => acc.isAtmWithdrawalTarget == true);
+    _isDefault.value = !isThereDefault;
+    _isAtmWithdrawalTarget.value = !isThereAtmWithdrawalTarget;
     _selectedCurrency.value = context
         .read<SettingsBloc>()
         .state
         .model
         .defaultCurrency;
     _selectedKarat.value = '21K';
-    _isInstaPay.value = isBank || (!isCredit && isCard);
+    _isInstaPay.value = (!isCredit && isCard);
     _updateFormValidity();
 
     _selectedAccount.addListener(_onSelectionChanged);
@@ -160,7 +169,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     weightController.removeListener(_onGoldInputChanged);
     currentPriceController.removeListener(_onGoldInputChanged);
     purchasePriceController.removeListener(_onGoldInputChanged);
-    cardFullNumberController.dispose();
     accountNameController.removeListener(_updateFormValidity);
     balanceController.removeListener(_updateFormValidity);
     _selectedAccount.removeListener(_onSelectionChanged);
@@ -194,9 +202,9 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       valid =
           valid && weight != null && weight > 0 && price != null && price > 0;
     } else {
-      valid = valid && balance != null && balance > 0;
+      valid = valid && balance != null;
 
-      if (isCard || isBank) {
+      if (isCard) {
         final fullNumber = cardFullNumberController.text.trim();
         final expiry = expiryController.text.trim();
         valid =
@@ -334,8 +342,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     switch (_selectedAccount.value) {
       case AccountType.cash:
         return PhosphorIconsRegular.currencyCircleDollar;
-      case AccountType.bank:
-        return PhosphorIconsRegular.bank;
       case AccountType.card:
         return PhosphorIconsRegular.creditCard;
       case AccountType.wallet:
@@ -383,7 +389,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
   Widget _buildTypeSpecificFields() {
     if (isCash) return _buildCashFields();
-    // if (isBank) return _buildBankFields();
     if (isCard) return _buildCardFields();
     if (isWallet) return _buildWalletFields();
     if (isGold) return _buildGoldFields();
@@ -411,60 +416,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       ],
     );
   }
-
-  // Widget _buildBankFields() {
-  //   return Column(
-  //     crossAxisAlignment: CrossAxisAlignment.start,
-  //     children: [
-  //       _buildSectionLabel('Available Balance *'),
-  //       BalanceInputWithCurrency(
-  //         balanceController: balanceController,
-  //         selectedCurrency: _selectedCurrency,
-  //       ),
-  //       const SizedBox(height: AppSpacing.lg),
-  //       _buildSectionLabel('Bank Account Number'),
-  //       CustomTextField(
-  //         controller: bankAccountNumberController,
-  //         hintText: 'Optional',
-  //         label: '',
-  //       ),
-  //       const SizedBox(height: AppSpacing.lg),
-  //       _buildSectionLabel('Card Number (last 4 digits)'),
-  //       CustomTextField(
-  //         controller: cardLast4Controller,
-  //         hintText: 'Optional',
-  //         label: '',
-  //         inputFormatters: [
-  //           FilteringTextInputFormatter.digitsOnly,
-  //           LengthLimitingTextInputFormatter(4),
-  //         ],
-  //       ),
-  //       const SizedBox(height: AppSpacing.sm),
-  //       Text(
-  //         'Add your card\'s last 4 digits to enable automatic SMS transaction tracking.',
-  //         style: AppTextStyles.bodySmall.copyWith(
-  //           color: AppColors.textSecondary,
-  //         ),
-  //       ),
-  //       const SizedBox(height: AppSpacing.lg),
-  //       _buildSectionLabel('Card Expiry'),
-  //       AccountExpiryDateField(
-  //         expiryController: expiryController,
-  //         isExpiryValid: ValueNotifier(true),
-  //         onValidateExpiryDate: (val) {},
-  //       ),
-  //       const SizedBox(height: AppSpacing.lg),
-  //       LabeledToggle(
-  //         icon: PhosphorIconsRegular.lightning,
-  //         label: 'InstaPay',
-  //         subtitle: 'Tag this account as InstaPay-eligible for fee tracking.',
-  //         value: _isInstaPay.value,
-  //         onChanged: (v) => _isInstaPay.value = v,
-  //         accentColor: AppColors.transfer,
-  //       ),
-  //     ],
-  //   );
-  // }
 
   Widget _buildCardFields() {
     return Column(
@@ -897,12 +848,41 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
               ValueListenableBuilder<bool>(
                 valueListenable: _isFormValid,
                 builder: (context, isValid, _) {
-                  return IconButton(
-                    onPressed: isValid ? _saveAccount : null,
-                    icon: const Icon(
-                      PhosphorIconsRegular.check,
-                      size: 20,
-                      color: AppColors.primaryAccent,
+                  final hasInput =
+                      accountNameController.text.isNotEmpty ||
+                      balanceController.text.isNotEmpty;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    decoration: BoxDecoration(
+                      boxShadow: isValid
+                          ? [
+                              BoxShadow(
+                                color: AppColors.primaryAccent.withValues(
+                                  alpha: 0.1,
+                                ),
+                                blurRadius: 20,
+                                spreadRadius: 2,
+                              ),
+                            ]
+                          : hasInput
+                          ? [
+                              BoxShadow(
+                                color: AppColors.danger.withValues(alpha: 0.25),
+                                blurRadius: 20,
+                                spreadRadius: 2,
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: IconButton(
+                      onPressed: isValid ? _saveAccount : null,
+                      icon: Icon(
+                        PhosphorIconsRegular.check,
+                        size: 20,
+                        color: !hasInput
+                            ? Colors.white
+                            : AppColors.primaryAccent,
+                      ),
                     ),
                   );
                 },
