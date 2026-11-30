@@ -106,6 +106,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<String?> _phoneError = ValueNotifier(null);
   final ValueNotifier<String?> _goldWeightError = ValueNotifier(null);
   final ValueNotifier<String?> _goldPriceError = ValueNotifier(null);
+  final ValueNotifier<bool> _ibanValid = ValueNotifier(false);
+  final ValueNotifier<String?> _ibanError = ValueNotifier(null);
 
   Timer? _accountNameTimer;
   Timer? _balanceTimer;
@@ -117,6 +119,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   Timer? _phoneTimer;
   Timer? _goldWeightTimer;
   Timer? _goldPriceTimer;
+  Timer? _ibanTimer;
 
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
@@ -162,6 +165,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _paymentDueDayController.addListener(_onPaymentDueDayChanged);
     cardFullNumberController.addListener(_onCardNumberChanged);
     phoneNumberController.addListener(_onPhoneChanged);
+    bankAccountNumberController.addListener(_onIbanChanged);
     weightController.addListener(_onGoldWeightChanged);
     currentPriceController.addListener(_onGoldPriceChanged);
     purchasePriceController.addListener(_updateFormValidity);
@@ -252,6 +256,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _phoneTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
   }
 
+  void _onIbanChanged() {
+    _ibanTimer?.cancel();
+    _ibanTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
+  }
+
   void _onGoldWeightChanged() {
     _goldWeightTimer?.cancel();
     _goldWeightTimer = Timer(
@@ -324,6 +333,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _phoneTimer?.cancel();
     _goldWeightTimer?.cancel();
     _goldPriceTimer?.cancel();
+    _ibanTimer?.cancel();
     _accountNameValid.dispose();
     _currencyValid.dispose();
     _balanceValid.dispose();
@@ -346,6 +356,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _phoneError.dispose();
     _goldWeightError.dispose();
     _goldPriceError.dispose();
+    _ibanValid.dispose();
+    _ibanError.dispose();
     _isFormValid.dispose();
     super.dispose();
   }
@@ -568,6 +580,24 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     } else {
       _goldPriceValid.value = true;
       _goldPriceError.value = null;
+    }
+
+    // IBAN validation (only for cards with bank account)
+    if (isCard && _hasBankAccount.value) {
+      final iban = bankAccountNumberController.text.trim();
+      if (iban.isEmpty) {
+        _ibanValid.value = false;
+        _ibanError.value = 'IBAN is required';
+      } else if (!RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$').hasMatch(iban)) {
+        _ibanValid.value = false;
+        _ibanError.value = 'Invalid IBAN format';
+      } else {
+        _ibanValid.value = true;
+        _ibanError.value = null;
+      }
+    } else {
+      _ibanValid.value = true;
+      _ibanError.value = null;
     }
 
     // Overall form validity
@@ -860,6 +890,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                   CustomTextField(
                     controller: bankAccountNumberController,
                     hintText: 'EG 380019xxxxxxxxxx002',
+                    errorText: _ibanError.value,
+                    isValid: _ibanValid.value,
                   ),
                 ],
               );
