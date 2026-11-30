@@ -19,6 +19,7 @@ import 'package:budget_wise/shared/widgets/balance_input_with_currency.dart';
 import 'package:budget_wise/shared/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -105,6 +106,17 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<String?> _goldWeightError = ValueNotifier(null);
   final ValueNotifier<String?> _goldPriceError = ValueNotifier(null);
 
+  Timer? _accountNameTimer;
+  Timer? _balanceTimer;
+  Timer? _currencyTimer;
+  Timer? _cardNumberTimer;
+  Timer? _expiryTimer;
+  Timer? _creditLimitTimer;
+  Timer? _paymentDueDayTimer;
+  Timer? _phoneTimer;
+  Timer? _goldWeightTimer;
+  Timer? _goldPriceTimer;
+
   bool get isCard => _selectedAccount.value == AccountType.card;
   bool get isCredit => _selectedCardSubtype.value == 'credit';
   bool get isPrepaid => _selectedCardSubtype.value == 'prepaid';
@@ -140,17 +152,17 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     currentPriceController.addListener(_onGoldInputChanged);
     purchasePriceController.addListener(_onGoldInputChanged);
 
-    accountNameController.addListener(_updateFormValidity);
-    balanceController.addListener(_updateFormValidity);
+    accountNameController.addListener(_onAccountNameChanged);
+    balanceController.addListener(_onBalanceChanged);
     expiryController.addListener(_onExpiryChanged);
-    creditLimitController.addListener(_updateFormValidity);
+    creditLimitController.addListener(_onCreditLimitChanged);
     creditLimitController.addListener(_updateUtilization);
     balanceController.addListener(_updateUtilization);
-    _paymentDueDayController.addListener(_updateFormValidity);
-    cardFullNumberController.addListener(_updateFormValidity);
-    phoneNumberController.addListener(_updateFormValidity);
-    weightController.addListener(_updateFormValidity);
-    currentPriceController.addListener(_updateFormValidity);
+    _paymentDueDayController.addListener(_onPaymentDueDayChanged);
+    cardFullNumberController.addListener(_onCardNumberChanged);
+    phoneNumberController.addListener(_onPhoneChanged);
+    weightController.addListener(_onGoldWeightChanged);
+    currentPriceController.addListener(_onGoldPriceChanged);
     purchasePriceController.addListener(_updateFormValidity);
   }
 
@@ -164,7 +176,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
   void _onExpiryChanged() {
     _validateExpiryDate(expiryController.text);
-    _updateFormValidity();
+    _expiryTimer?.cancel();
+    _expiryTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
   }
 
   void _validateExpiryDate(String value) {
@@ -188,6 +204,67 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     final expiryYear = 2000 + year;
     final expiryDate = DateTime(expiryYear, month + 1, 0); // last day of month
     _isExpiryValid.value = expiryDate.isAfter(now);
+  }
+
+  void _onAccountNameChanged() {
+    _accountNameTimer?.cancel();
+    _accountNameTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
+  }
+
+  void _onBalanceChanged() {
+    _balanceTimer?.cancel();
+    _balanceTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
+  }
+
+  void _onCardNumberChanged() {
+    _cardNumberTimer?.cancel();
+    _cardNumberTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
+  }
+
+  void _onCreditLimitChanged() {
+    _creditLimitTimer?.cancel();
+    _creditLimitTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
+  }
+
+  void _onPaymentDueDayChanged() {
+    _paymentDueDayTimer?.cancel();
+    _paymentDueDayTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
+  }
+
+  void _onPhoneChanged() {
+    _phoneTimer?.cancel();
+    _phoneTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
+  }
+
+  void _onGoldWeightChanged() {
+    _goldWeightTimer?.cancel();
+    _goldWeightTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
+  }
+
+  void _onGoldPriceChanged() {
+    _goldPriceTimer?.cancel();
+    _goldPriceTimer = Timer(
+      const Duration(milliseconds: 300),
+      _updateFormValidity,
+    );
   }
 
   void _updateUtilization() {
@@ -236,6 +313,16 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _currencyTitleNotifier.dispose();
     _currencyIconNotifier.dispose();
     _currencyIsSelectedNotifier.dispose();
+    _accountNameTimer?.cancel();
+    _balanceTimer?.cancel();
+    _currencyTimer?.cancel();
+    _cardNumberTimer?.cancel();
+    _expiryTimer?.cancel();
+    _creditLimitTimer?.cancel();
+    _paymentDueDayTimer?.cancel();
+    _phoneTimer?.cancel();
+    _goldWeightTimer?.cancel();
+    _goldPriceTimer?.cancel();
     _accountNameValid.dispose();
     _currencyValid.dispose();
     _balanceValid.dispose();
@@ -1049,11 +1136,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       builder: (context, clamped, child) {
         Color barColor;
         if (clamped < 0.3) {
-          barColor = AppColors.income;
+          barColor = AppColors.danger;
         } else if (clamped < 0.7) {
           barColor = AppColors.categoryYellow;
         } else {
-          barColor = AppColors.expense;
+          barColor = AppColors.primaryAccent;
         }
 
         final percentText = '${(clamped * 100).toStringAsFixed(0)}% utilized';
