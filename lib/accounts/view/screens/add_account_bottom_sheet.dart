@@ -7,6 +7,7 @@ import 'package:budget_wise/accounts/view/widgets/account_wallet_provider_field.
 import 'package:budget_wise/accounts/data/models/card_brand.dart';
 import 'package:budget_wise/accounts/view/widgets/karat_picker.dart';
 import 'package:budget_wise/accounts/view/widgets/labeled_toggle.dart';
+import 'package:budget_wise/shared/widgets/card_number_formatter.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
@@ -399,15 +400,19 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       if (fullNumber.isEmpty) {
         _cardNumberValid.value = false;
         _cardNumberError.value = 'Card number is required';
-      } else if (fullNumber.length < 4) {
-        _cardNumberValid.value = false;
-        _cardNumberError.value = 'Card number must be at least 4 digits';
-      } else if (!RegExp(r'^\d+$').hasMatch(fullNumber)) {
-        _cardNumberValid.value = false;
-        _cardNumberError.value = 'Card number must contain only digits';
       } else {
-        _cardNumberValid.value = true;
-        _cardNumberError.value = null;
+        final digitsOnly = fullNumber.replaceAll(RegExp(r'\D'), '');
+        if (digitsOnly.length != 16) {
+          _cardNumberValid.value = false;
+          _cardNumberError.value =
+              'Card number must be 16 digits (currently ${digitsOnly.length})';
+        } else if (!RegExp(r'^\d+$').hasMatch(digitsOnly)) {
+          _cardNumberValid.value = false;
+          _cardNumberError.value = 'Card number must contain only digits';
+        } else {
+          _cardNumberValid.value = true;
+          _cardNumberError.value = null;
+        }
       }
     } else {
       _cardNumberValid.value = true;
@@ -813,10 +818,11 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         _buildSectionLabel('Card Number *'),
         CustomTextField(
           controller: cardFullNumberController,
-          hintText: '1234567890123456',
+          hintText: '1234 5678 9012 3456',
           inputFormatters: [
             FilteringTextInputFormatter.digitsOnly,
             LengthLimitingTextInputFormatter(16),
+            CardNumberFormatter(),
           ],
           onChanged: (_) {
             setState(() {});
