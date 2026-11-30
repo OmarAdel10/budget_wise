@@ -92,8 +92,14 @@ class _CustomTextFieldState extends State<CustomTextField> {
                   border: Border.all(
                     color: widget.errorText != null
                         ? AppColors.danger
+                        : widget.isValid
+                        ? AppColors.primaryAccent
                         : AppColors.borderColor,
-                    width: widget.errorText != null ? 1 : 0.2,
+                    width: widget.errorText != null
+                        ? 1
+                        : widget.isValid
+                        ? 1
+                        : 0.2,
                   ),
                   boxShadow: [AppBoxShadow()],
                 ),
@@ -147,8 +153,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
                 color: AppColors.danger,
                 fontSize: 11,
               ),
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
             ),
           ),
         ),

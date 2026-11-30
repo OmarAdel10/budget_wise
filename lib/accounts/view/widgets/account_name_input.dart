@@ -10,14 +10,14 @@ class AccountNameInput extends StatelessWidget {
     super.key,
     required this.accountNameController,
     this.hasPadding = true,
-    this.errorText,
-    this.isValid = true,
+    this.errorTextNotifier,
+    this.isValidNotifier,
   });
 
   final TextEditingController accountNameController;
   final bool hasPadding;
-  final String? errorText;
-  final bool isValid;
+  final ValueNotifier<String?>? errorTextNotifier;
+  final ValueNotifier<bool>? isValidNotifier;
 
   @override
   Widget build(BuildContext context) {
@@ -35,14 +35,24 @@ class AccountNameInput extends StatelessWidget {
             ),
           ),
         ),
-        CustomTextField(
-          activeColor: AppColors.primaryAccent,
-          bgColor: AppColors.cardBackground,
-          keyboardType: TextInputType.name,
-          controller: accountNameController,
-          hintText: context.l10n.addAccountAccountNamePlaceholder,
-          errorText: errorText,
-          isValid: isValid,
+        ValueListenableBuilder<bool>(
+          valueListenable: isValidNotifier!,
+          builder: (context, isValid, child) {
+            return ValueListenableBuilder<String?>(
+              valueListenable: errorTextNotifier!,
+              builder: (context, errorText, child) {
+                return CustomTextField(
+                  activeColor: AppColors.primaryAccent,
+                  bgColor: AppColors.cardBackground,
+                  keyboardType: TextInputType.name,
+                  controller: accountNameController,
+                  hintText: context.l10n.addAccountAccountNamePlaceholder,
+                  errorText: errorText,
+                  isValid: isValid,
+                );
+              },
+            );
+          },
         ),
       ],
     );

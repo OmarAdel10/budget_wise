@@ -1321,8 +1321,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 children: [
                   AccountNameInput(
                     accountNameController: accountNameController,
-                    errorText: _accountNameError.value,
-                    isValid: _accountNameValid.value,
+                    errorTextNotifier: _accountNameError,
+                    isValidNotifier: _accountNameValid,
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AccountTypeSelection(
