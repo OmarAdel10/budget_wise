@@ -12,18 +12,25 @@ class AccountExpiryDateField extends StatelessWidget {
   const AccountExpiryDateField({
     super.key,
     required this.expiryController,
-    required this.isExpiryValid,
-    required this.onValidateExpiryDate,
+    this.isExpiryValid,
+    this.onValidateExpiryDate,
+    this.onChanged,
+    this.errorText,
+    this.isValid = true,
     this.hasPadding = true,
   });
 
   final TextEditingController expiryController;
-  final ValueNotifier<bool> isExpiryValid;
-  final Function(String) onValidateExpiryDate;
+  final ValueNotifier<bool>? isExpiryValid;
+  final ValueChanged<String>? onValidateExpiryDate;
+  final ValueChanged<String>? onChanged;
+  final String? errorText;
+  final bool isValid;
   final bool hasPadding;
 
   @override
   Widget build(BuildContext context) {
+    final expiryValidity = isExpiryValid;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -37,27 +44,33 @@ class AccountExpiryDateField extends StatelessWidget {
             LengthLimitingTextInputFormatter(4),
             CardExpirationFormatter(),
           ],
-          suffixIcon: ValueListenableBuilder<bool>(
-            valueListenable: isExpiryValid,
-            builder: (context, expiryValid, child) {
-              return ValidationIcon(
-                isValid: expiryValid,
-                text: expiryController.text,
-              );
-            },
-          ),
+          errorText: errorText,
+          isValid: isValid,
+          suffixIcon: expiryValidity == null
+              ? null
+              : ValueListenableBuilder<bool>(
+                  valueListenable: expiryValidity,
+                  builder: (context, expiryValid, child) {
+                    return ValidationIcon(
+                      isValid: expiryValid,
+                      text: expiryController.text,
+                    );
+                  },
+                ),
           hintText: 'MM/YY',
           keyboardType: TextInputType.number,
-          onChanged: onValidateExpiryDate,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return context.l10n.expiryDateCantLeftEmpty;
-            }
-            if (isExpiryValid.value == false) {
-              return context.l10n.youShouldEnterAValidExpiryDate;
-            }
-            return null;
-          },
+          onChanged: onChanged ?? onValidateExpiryDate,
+          validator: expiryValidity == null
+              ? null
+              : (value) {
+                  if (value == null || value.isEmpty) {
+                    return context.l10n.expiryDateCantLeftEmpty;
+                  }
+                  if (!expiryValidity.value) {
+                    return context.l10n.youShouldEnterAValidExpiryDate;
+                  }
+                  return null;
+                },
         ),
       ],
     );
