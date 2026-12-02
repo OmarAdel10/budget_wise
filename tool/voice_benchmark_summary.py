@@ -43,13 +43,22 @@ def main():
     report = json.loads(args.report.read_text())
     all_rows = report["samples"]
     rows = [row for row in all_rows if "scores" in row]
+    comparisons = [row["financialComparison"] for row in rows if "financialComparison" in row]
+    financial = {
+        metric: {
+            "eligible": sum(c.get(metric) is not None for c in comparisons),
+            "matched": sum(c.get(metric) is True for c in comparisons),
+        }
+        for metric in ("amounts_match", "currencies_match", "transaction_types_match")
+    }
     summary = {
         **{key: report[key] for key in ("model", "revision", "runtime")},
         "samples": len(all_rows),
         "scored": len(rows),
         "errors": [{"id": row["id"], "error": row.get("error")} for row in all_rows if "scores" not in row],
-        "empty": sum(not row["text"].strip() for row in rows),
-        "three_consecutive_trigrams": sum(has_repeated_trigram(row["normalizedTranscript"]) for row in rows),
+        "empty": sum(row.get("empty", not row.get("text", "").strip()) for row in rows),
+        "three_consecutive_trigrams": sum(row.get("repeatedTrigram", has_repeated_trigram(row.get("normalizedTranscript", ""))) for row in rows),
+        "financial_parser_agreement": financial,
         "first_initialization_ms": rows[0]["initMs"] if rows else None,
         "inference_ms": timing(rows, "inferenceMs"),
         "bridge_wall_ms": timing(rows, "wallMs"),

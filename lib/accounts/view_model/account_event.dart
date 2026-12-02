@@ -1,3 +1,4 @@
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:async';
 
 import 'package:budget_wise/accounts/data/models/account_model.dart';
@@ -77,11 +78,13 @@ class AccountEventUpdateBalance extends AccountEvent {
   final String accountId;
   final double amountDelta;
   final Completer<void>? localApplied;
+  final VoiceTrace? trace;
   final ({String id, String userId, String currency})? voice;
   const AccountEventUpdateBalance({
     required this.accountId,
     required this.amountDelta,
     this.localApplied,
+    this.trace,
     this.voice,
   });
 

@@ -1,3 +1,4 @@
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:async';
 import 'dart:developer';
 import 'package:budget_wise/accounts/data/models/account_model.dart';
@@ -54,7 +55,20 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       final completion = event.localCompletion;
       final voice = completion != null;
       final transactionId = event.transaction.id;
+      final trace = event.trace;
+      final started = trace?.elapsedMs;
+      var checkpoint = 'validation';
+      void record(
+        String name, {
+        String component = 'Persistence',
+        VoiceLogFields Function()? fields,
+      }) {
+        trace?.event(component, name, operation: transactionId, fields: fields);
+      }
+
+      record('create.received');
       if (voice && !_voiceSavesInFlight.add(transactionId)) {
+        record('duplicate.prevented');
         completion.completeError(StateError('Transaction is already saving'));
         return;
       }
@@ -67,11 +81,20 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             : null;
         final pending = _pendingVoiceTransactions[transactionId];
         final previous = pending ?? existing;
+        record(
+          'existing.lookup',
+          component: 'Recovery',
+          fields: () => {
+            'visible': existing != null,
+            'prepared': pending != null,
+          },
+        );
         if (voice) {
           _validateVoiceTransaction(
             event.transaction,
             userId,
             checkCategory: previous == null,
+            trace: trace,
           );
           if (previous != null) {
             final submitted = event.transaction.toMap();
@@ -80,10 +103,12 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
                   entry.key != 'isSynced' &&
                   submitted[entry.key] != entry.value,
             )) {
+              record('duplicate.payload_mismatch', component: 'Recovery');
               throw StateError('Transaction ID is already in use');
             }
           }
           if (pending == null && existing != null) {
+            record('duplicate.acknowledged_existing', component: 'Recovery');
             completion.complete();
             return;
           }
@@ -98,8 +123,23 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         if (voice) {
           // Keep the prepared transaction outside the visible list until its
           // account delta has been durably recorded.
+          checkpoint = 'prepare_transaction';
+          record(
+            'prepare.started',
+            component: 'Recovery',
+            fields: () => {'retry': pending != null},
+          );
+          final prepareStarted = trace?.elapsedMs;
           _pendingVoiceTransactions[transactionId] = newTransaction;
           await HydratedBloc.storage.write(storageToken, toJson(state));
+          record(
+            'prepare.persisted',
+            component: 'Recovery',
+            fields: () => {
+              if (prepareStarted != null)
+                'duration_ms': trace!.elapsedMs! - prepareStarted,
+            },
+          );
         } else {
           _insertCreatedTransaction(newTransaction, emit);
         }
@@ -125,6 +165,8 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           }
         } else if (newTransaction.accountId.isNotEmpty) {
           final applied = voice ? Completer<void>() : null;
+          checkpoint = 'apply_balance';
+          record('balance.requested');
           accountBloc.add(
             AccountEventUpdateBalance(
               accountId: newTransaction.accountId,
@@ -132,6 +174,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
                   ? amount
                   : -amount,
               localApplied: applied,
+              trace: trace,
               voice: !voice
                   ? null
                   : (
@@ -143,29 +186,60 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           );
           if (applied != null) {
             await applied.future;
+            record('balance.state_acknowledged');
           }
         }
 
         if (voice) {
           // HydratedBloc emits synchronously, but its auto-write is asynchronous.
           // Await ordered writes to the existing store before reporting completion.
+          checkpoint = 'persist_balance';
+          final balanceWriteStarted = trace?.elapsedMs;
+          record('balance.snapshot_started');
           await accountBloc.confirmLocalBalanceSnapshot();
+          record(
+            'balance.snapshot_persisted',
+            fields: () => {
+              if (balanceWriteStarted != null)
+                'duration_ms': trace!.elapsedMs! - balanceWriteStarted,
+            },
+          );
+          checkpoint = 'publish_transaction';
           _pendingVoiceTransactions.remove(transactionId);
           try {
             if (existing == null) {
               _insertCreatedTransaction(newTransaction, emit);
+              record('transaction.visible_categories_queued');
             }
+            final writeStarted = trace?.elapsedMs;
+            record('transaction.snapshot_started');
             await HydratedBloc.storage.write(storageToken, toJson(state));
+            record(
+              'transaction.snapshot_persisted',
+              fields: () => {
+                if (writeStarted != null)
+                  'duration_ms': trace!.elapsedMs! - writeStarted,
+              },
+            );
           } catch (_) {
             _pendingVoiceTransactions[transactionId] = newTransaction;
+            record('checkpoint.retained', component: 'Recovery');
             rethrow;
           }
           accountBloc.forgetConfirmedVoiceBalance(transactionId);
+          record('checkpoint.cleared', component: 'Recovery');
           completion.complete();
+          record(
+            'local_save.acknowledged',
+            fields: () => {
+              if (started != null) 'duration_ms': trace!.elapsedMs! - started,
+            },
+          );
         }
 
         if (existing == null || voice && !newTransaction.isSynced) {
-          _syncCreatedTransaction(newTransaction);
+          _syncCreatedTransaction(newTransaction, trace: trace);
+          record('budget.check_requested');
           _checkBudgetLimit(
             transaction: newTransaction,
             updatedList: state.transactionsList,
@@ -173,6 +247,21 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           );
         }
       } catch (error, stackTrace) {
+        trace?.event(
+          'Persistence',
+          'create.failed',
+          level: VoiceLogLevel.error,
+          operation: transactionId,
+          reason: checkpoint,
+          error: error,
+          stack: stackTrace,
+          fields: () => {
+            'recovery_pending': _pendingVoiceTransactions.containsKey(
+              transactionId,
+            ),
+            'recoverable': checkpoint != 'validation',
+          },
+        );
         if (completion != null && !completion.isCompleted) {
           completion.completeError(error, stackTrace);
         } else if (!voice) {
@@ -834,11 +923,38 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     for (final transaction in _pendingVoiceTransactions.values.where(
       (tx) => !_voiceSavesInFlight.contains(tx.id) && tx.userId == userId,
     )) {
+      final trace = VoiceDiagnostics.session('recovery')
+        ?..suppressAllFinancialDetails = true;
+      trace?.event(
+        'Recovery',
+        'interrupted_save.detected',
+        operation: transaction.id,
+        reason: 'prepared_transaction_for_current_session',
+      );
       unawaited(
         confirmVoiceTransaction(
-          transaction,
-          onBudgetExceeded: () {},
-        ).catchError((Object _) {}),
+              transaction,
+              trace: trace,
+              onBudgetExceeded: () {},
+            )
+            .then((_) {
+              trace?.event(
+                'Recovery',
+                'retry.completed',
+                operation: transaction.id,
+              );
+            })
+            .catchError((Object error, StackTrace stack) {
+              trace?.event(
+                'Recovery',
+                'retry.failed',
+                operation: transaction.id,
+                level: VoiceLogLevel.error,
+                error: error,
+                stack: stack,
+                reason: 'interrupted_confirmation_still_pending',
+              );
+            }),
       );
     }
   }
@@ -914,12 +1030,14 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
   Future<void> confirmVoiceTransaction(
     TransactionModel transaction, {
     required VoidCallback onBudgetExceeded,
+    VoiceTrace? trace,
   }) {
     final completion = Completer<void>();
     add(
       TransactionEventCreateTransaction(
         transaction,
         localCompletion: completion,
+        trace: trace,
         toastCallback: onBudgetExceeded,
       ),
     );
@@ -930,6 +1048,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     TransactionModel transaction,
     String userId, {
     required bool checkCategory,
+    VoiceTrace? trace,
   }) {
     final account = accountBloc.state.accountsList
         .where((a) => a.id == transaction.accountId)
@@ -937,6 +1056,19 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     final category = categoryBloc.state.categoriesList
         .where((c) => c.id == transaction.categoryId)
         .firstOrNull;
+    trace?.event(
+      'Persistence',
+      'validation.started',
+      operation: transaction.id,
+      fields: () => {
+        'account_exists': account != null,
+        'category_exists': category != null,
+        'currency_matches':
+            account?.currency == transaction.transactionCurrency,
+        'type': transaction.type.name,
+        'check_category': checkCategory,
+      },
+    );
     if (transaction.userId != userId ||
         transaction.id.isEmpty ||
         transaction.type == TransactionType.transfer ||
@@ -958,13 +1090,32 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         transaction.transactionDate.isAfter(DateTime.now())) {
       throw StateError('Invalid voice transaction');
     }
+    trace?.event(
+      'Persistence',
+      'validation.accepted',
+      operation: transaction.id,
+    );
   }
 
-  void _syncCreatedTransaction(TransactionModel transaction) {
+  void _syncCreatedTransaction(
+    TransactionModel transaction, {
+    VoiceTrace? trace,
+  }) {
     if (!settingsBloc.state.model.hasLoggedIn ||
         authRepository.currentUser?.uid != transaction.userId) {
+      trace?.event(
+        'Persistence',
+        'remote_sync.deferred',
+        operation: transaction.id,
+        reason: 'no_current_authenticated_owner',
+      );
       return;
     }
+    trace?.event(
+      'Persistence',
+      'remote_sync.pending',
+      operation: transaction.id,
+    );
     unawaited(
       transactionRepository
           .addTransaction(transaction)
@@ -972,10 +1123,23 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             if (!isClosed &&
                 authRepository.currentUser?.uid == transaction.userId) {
               add(TransactionEventMarkSynced(transactionId: transaction.id));
+              trace?.event(
+                'Persistence',
+                'remote_sync.acknowledged',
+                operation: transaction.id,
+              );
             }
           })
-          .catchError((Object _) {
-            // Leave the locally saved transaction pending for normal sync.
+          .catchError((Object error, StackTrace stack) {
+            trace?.event(
+              'Persistence',
+              'remote_sync.failed',
+              operation: transaction.id,
+              level: VoiceLogLevel.warning,
+              error: error,
+              stack: stack,
+              reason: 'retry_via_normal_sync',
+            );
           }),
     );
   }

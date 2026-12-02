@@ -1,3 +1,4 @@
+import '../diagnostics/voice_diagnostics.dart';
 import '../../../shared/utils/sms_text_normalizer.dart';
 import 'voice_amount.dart';
 
@@ -119,8 +120,50 @@ const _dateWords = {
 VoiceParseResult parseVoiceTransactions(
   String transcript, {
   required DateTime now,
+  VoiceTrace? trace,
 }) {
+  final watch = trace != null && VoiceDiagnostics.performance
+      ? (Stopwatch()..start())
+      : null;
+  final speechAllowed =
+      trace != null &&
+      (VoiceDiagnostics.transcripts || VoiceDiagnostics.finances) &&
+      VoiceDiagnostics.permitsSpeech(transcript);
+  final verbose = VoiceDiagnostics.verbose ? trace : null;
+  trace?.event(
+    'Parser',
+    'parsing.started',
+    fields: () => {'characters': transcript.length},
+  );
   final tokens = _tokenize(transcript);
+  verbose?.event(
+    'Parser',
+    'tokens.created',
+    level: VoiceLogLevel.trace,
+    fields: () => {
+      'tokens': tokens.length,
+      if (speechAllowed && VoiceDiagnostics.transcripts)
+        'sequence': VoiceDiagnostics.safeSpeech(
+          tokens.map((token) => token.word).join(' '),
+          includeAmounts: VoiceDiagnostics.finances,
+        ),
+    },
+  );
+  if (VoiceDiagnostics.transcripts) {
+    trace?.event(
+      'Parser',
+      'transcript.normalized',
+      level: VoiceLogLevel.debug,
+      fields: () => {
+        'normalized': speechAllowed
+            ? VoiceDiagnostics.safeSpeech(
+                normalizeVoiceText(transcript),
+                includeAmounts: VoiceDiagnostics.finances,
+              )
+            : '[redacted]',
+      },
+    );
+  }
   final drafts = <VoiceDraft>[];
   final warnings = <VoiceWarning>{};
   final today = DateTime(now.year, now.month, now.day);
@@ -128,11 +171,14 @@ VoiceParseResult parseVoiceTransactions(
   String? sharedCurrency;
 
   var start = 0;
+  var clauseCount = 0;
+  var rejectedCount = 0;
   while (start < tokens.length) {
     var end = start + 1;
     while (end < tokens.length && !_boundary(tokens, start, end)) {
       end++;
     }
+    final clause = ++clauseCount;
     final part = tokens.sublist(start, end);
     final words = part.map((t) => t.word).toList();
     final action = words.indexWhere(
@@ -162,28 +208,77 @@ VoiceParseResult parseVoiceTransactions(
                 words.any(
                   {'للمحفظه', 'لحسابي', 'بين', 'حسابي', 'حساباتي'}.contains,
                 ));
-    final rejected =
-        words.any(_question.contains) ||
-        words.any(_future.contains) ||
-        words.any(
-          (word) => _negation.contains(word) || _isNegatedAction(word),
-        ) ||
-        words.any(
-          {
-            'عايز',
-            'عاوزه',
-            'ناوي',
-            'مكنتش',
-            'ماكنتش',
-            'ماكانش',
-            'لو',
-            'لوكنت',
-          }.contains,
-        );
+    final question = words.any(_question.contains);
+    final future = words.any(_future.contains);
+    final negated = words.any(
+      (word) => _negation.contains(word) || _isNegatedAction(word),
+    );
+    final hypothetical = words.any(
+      {
+        'عايز',
+        'عاوزه',
+        'ناوي',
+        'مكنتش',
+        'ماكنتش',
+        'ماكانش',
+        'لو',
+        'لوكنت',
+      }.contains,
+    );
+    final rejected = question || future || negated || hypothetical;
+    verbose?.event(
+      'Parser',
+      'clause.detected',
+      level: VoiceLogLevel.trace,
+      fields: () => {
+        'clause': clause,
+        'start_token': start,
+        'end_token': end,
+        'source_start': part.first.start,
+        'source_end': part.last.end,
+        'cue_index': cueIndex,
+        'intent': hasAction ? (income ? 'income' : 'expense') : null,
+        'movement': movement,
+        'question': question,
+        'negation': negated,
+        'future': future,
+        'hypothetical': hypothetical,
+        'date_expressions': dates.length,
+        'shared_date': dates.isEmpty || dates.first.start < cueIndex,
+        if (speechAllowed && VoiceDiagnostics.finances)
+          'date_matches': dates
+              .map((match) => match.value?.toIso8601String())
+              .toList(),
+      },
+    );
     if (movement) {
+      rejectedCount++;
+      trace?.event(
+        'Parser',
+        'clause.rejected',
+        level: VoiceLogLevel.debug,
+        reason: 'unsupported_internal_transfer_or_account_movement',
+        fields: () => {'clause': clause},
+      );
       warnings.add(VoiceWarning.unsupportedAccountMovement);
     } else if (rejected || !hasAction) {
       if (words.any((word) => !_punctuation.contains(word))) {
+        rejectedCount++;
+        trace?.event(
+          'Parser',
+          'clause.rejected',
+          level: VoiceLogLevel.debug,
+          reason: question
+              ? 'question'
+              : future
+              ? 'future'
+              : negated
+              ? 'negated'
+              : hypothetical
+              ? 'hypothetical'
+              : 'no_transaction_cue',
+          fields: () => {'clause': clause},
+        );
         warnings.add(VoiceWarning.unsupported);
       }
     } else {
@@ -199,6 +294,50 @@ VoiceParseResult parseVoiceTransactions(
             )
             .toSet(),
       );
+      verbose?.event(
+        'Parser',
+        'amount.candidates',
+        level: VoiceLogLevel.trace,
+        fields: () => {
+          'clause': clause,
+          'count': found.length,
+          'spans': found.map((a) => [a.start, a.end]).toList(),
+        },
+      );
+      if (verbose != null) {
+        for (final amount in found) {
+          verbose.event(
+            'Parser',
+            'amount.normalized',
+            level: VoiceLogLevel.trace,
+            fields: () => {
+              'clause': clause,
+              'start_token': amount.start,
+              'end_token': amount.end,
+              'rule': amount.end - amount.start > 1
+                  ? 'compound_numeric_expression'
+                  : 'single_numeric_expression',
+              'valid': amount.value != null,
+              'warning': amount.warning?.name,
+              if (speechAllowed && VoiceDiagnostics.finances) ...{
+                if (VoiceDiagnostics.transcripts)
+                  'raw': VoiceDiagnostics.safeSpeech(
+                    transcript.substring(
+                      part[amount.start].start,
+                      part[amount.end - 1].end,
+                    ),
+                    includeAmounts: true,
+                  ),
+                'coefficient': amount.value == null
+                    ? null
+                    : VoiceDiagnostics.safeMoney(amount.value!.coefficient),
+                'scale': amount.value?.decimals,
+                'currency': amount.currency,
+              },
+            },
+          );
+        }
+      }
       final correction = words.indexWhere({'قصدي', 'اقصد'}.contains);
       final before = found
           .where((a) => correction < 0 || a.start < correction)
@@ -230,6 +369,27 @@ VoiceParseResult parseVoiceTransactions(
           correctionAmbiguous = true;
         }
       }
+      if (correction >= 0) {
+        trace?.event(
+          'Parser',
+          correctionAmbiguous ? 'correction.ambiguous' : 'correction.applied',
+          level: VoiceLogLevel.debug,
+          fields: () => {
+            'clause': clause,
+            'cue_index': correction,
+            if (speechAllowed && VoiceDiagnostics.finances) ...{
+              'previous_amount': VoiceDiagnostics.safeMoney(
+                before.firstOrNull?.value?.coefficient ?? double.nan,
+              ),
+              'previous_scale': before.firstOrNull?.value?.decimals,
+              'corrected_amount': VoiceDiagnostics.safeMoney(
+                after.firstOrNull?.value?.coefficient ?? double.nan,
+              ),
+              'corrected_scale': after.firstOrNull?.value?.decimals,
+            },
+          },
+        );
+      }
       final currencies = amounts.map((a) => a.currency).nonNulls.toSet();
       final inheritedCurrency = currencies.length == 1
           ? currencies.single
@@ -256,6 +416,23 @@ VoiceParseResult parseVoiceTransactions(
       }
       final ambiguous =
           amounts.length > 1 && splits.length != amounts.length - 1;
+      verbose?.event(
+        'Parser',
+        'segmentation.decided',
+        level: VoiceLogLevel.trace,
+        reason: ambiguous
+            ? 'unresolved_amount_association'
+            : splits.isNotEmpty
+            ? 'joined_amount_after_context'
+            : 'single_expression_or_compound_number',
+        fields: () => {
+          'clause': clause,
+          'boundaries': splits,
+          'amounts': amounts.length,
+          'shared_currency_available': inheritedCurrency != null,
+          'shared_date_available': !dateAmbiguous,
+        },
+      );
       final draftCount = ambiguous || correctionAmbiguous
           ? 1
           : amounts.length.clamp(1, 20);
@@ -295,29 +472,75 @@ VoiceParseResult parseVoiceTransactions(
             description.add(transcript.substring(token.start, token.end));
           }
         }
-        drafts.add(
-          VoiceDraft(
-            income: income,
-            source: transcript.substring(part[from].start, part[to - 1].end),
-            description: description.join(' '),
-            date: draftDate,
-            warnings: issues.toList(),
-            amount: ambiguous || correctionAmbiguous ? null : chosen?.value,
-            amountPhrase: chosen == null
-                ? null
-                : transcript.substring(
-                    part[chosen.start].start,
-                    part[chosen.end - 1].end,
-                  ),
-            currency: chosen?.warning == VoiceWarning.ambiguousCurrency
-                ? null
-                : chosen?.currency ?? inheritedCurrency,
-          ),
+        final draft = VoiceDraft(
+          income: income,
+          source: transcript.substring(part[from].start, part[to - 1].end),
+          description: description.join(' '),
+          date: draftDate,
+          warnings: issues.toList(),
+          amount: ambiguous || correctionAmbiguous ? null : chosen?.value,
+          amountPhrase: chosen == null
+              ? null
+              : transcript.substring(
+                  part[chosen.start].start,
+                  part[chosen.end - 1].end,
+                ),
+          currency: chosen?.warning == VoiceWarning.ambiguousCurrency
+              ? null
+              : chosen?.currency ?? inheritedCurrency,
+        );
+        drafts.add(draft);
+        trace?.event(
+          'Parser',
+          'draft.derived',
+          level: VoiceLogLevel.debug,
+          fields: () => {
+            'clause': clause,
+            'draft_index': drafts.length - 1,
+            'inherited_verb': index > 0,
+            'type': income ? 'income' : 'expense',
+            'has_amount': draft.amount != null,
+            'warnings': draft.warnings.map((w) => w.name).toList(),
+            'source_start': part[from].start,
+            'source_end': part[to - 1].end,
+            if (speechAllowed && VoiceDiagnostics.finances) ...{
+              if (VoiceDiagnostics.transcripts)
+                'source': VoiceDiagnostics.safeSpeech(
+                  draft.source,
+                  includeAmounts: true,
+                ),
+              if (VoiceDiagnostics.transcripts)
+                'description': VoiceDiagnostics.safeSpeech(draft.description),
+              if (VoiceDiagnostics.transcripts)
+                'amount_expression': VoiceDiagnostics.safeSpeech(
+                  draft.amountPhrase ?? '',
+                  includeAmounts: true,
+                ),
+              'amount_coefficient': draft.amount == null
+                  ? null
+                  : VoiceDiagnostics.safeMoney(draft.amount!.coefficient),
+              'amount_scale': draft.amount?.decimals,
+              'currency': draft.currency,
+              'date': draft.date.toIso8601String(),
+            },
+          },
         );
       }
     }
     start = end;
   }
+  if (trace != null) trace.rejectedClauses = rejectedCount;
+  trace?.event(
+    'Parser',
+    'parsing.completed',
+    fields: () => {
+      'clauses': clauseCount,
+      'rejected_clauses': rejectedCount,
+      'drafts': drafts.length,
+      'warnings': warnings.map((warning) => warning.name).toList(),
+      if (watch != null) 'duration_us': watch.elapsedMicroseconds,
+    },
+  );
   return (
     transcript: transcript,
     drafts: List.unmodifiable(drafts),

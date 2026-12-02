@@ -1,3 +1,4 @@
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:ui';
 import 'package:budget_wise/transaction/data/models/sms_draft_model.dart';
 import 'dart:async';
@@ -14,6 +15,7 @@ class TransactionEventCreateTransaction extends TransactionEvent {
   final double? convertedAmount;
   final bool skipBalanceUpdate;
   final Completer<void>? localCompletion;
+  final VoiceTrace? trace;
   final VoidCallback toastCallback;
 
   const TransactionEventCreateTransaction(
@@ -21,6 +23,7 @@ class TransactionEventCreateTransaction extends TransactionEvent {
     this.convertedAmount,
     this.skipBalanceUpdate = false,
     this.localCompletion,
+    this.trace,
     required this.toastCallback,
   });
 

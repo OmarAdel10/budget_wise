@@ -5,6 +5,7 @@ import 'package:budget_wise/l10n/app_localizations.dart';
 import 'package:budget_wise/main_navigation/view/screens/main_screen.dart';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/routes/routes.dart';
+import 'package:budget_wise/sst/data/service/voice_input.dart';
 import 'package:budget_wise/settings/view_model/settings_state.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/shared/app_providers.dart';
@@ -53,6 +54,7 @@ class _AppBootstrapperState extends State<AppBootstrapper> {
       // 1. MethodChannel (Milestone 1)
       const platform = MethodChannel('com.budget_wise/init');
       await platform.invokeMethod('onFlutterReady');
+      await VoiceInput.initializeDiagnostics();
       _progressNotifier.value = 0.2;
       _statusNotifier.value = "Securing your financial vault...";
 

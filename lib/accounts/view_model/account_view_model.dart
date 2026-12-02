@@ -1,3 +1,4 @@
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:developer';
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/data/repositories/account_repository.dart';
@@ -392,6 +393,9 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
 
     on<AccountEventUpdateBalance>((event, emit) {
       final voice = event.voice;
+      final trace = event.trace;
+      final operation = voice?.id;
+      final started = trace?.elapsedMs;
       try {
         final oldAccount = state.accountsList.firstWhere(
           (account) => account.id == event.accountId,
@@ -406,6 +410,12 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
             throw StateError('Account changed during voice confirmation');
           }
           if (_appliedVoiceIds.contains(voice.id)) {
+            trace?.event(
+              'Recovery',
+              'balance.duplicate_prevented',
+              operation: operation,
+              reason: 'applied_operation_marker_exists',
+            );
             event.localApplied?.complete();
             return;
           }
@@ -453,28 +463,82 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           ),
         );
         event.localApplied?.complete();
+        trace?.event(
+          'Persistence',
+          'balance.applied',
+          operation: operation,
+          fields: () {
+            final observed = state.accountsList
+                .where((account) => account.id == event.accountId)
+                .firstOrNull
+                ?.balance;
+            final expected = oldAccount.balance + event.amountDelta;
+            return {
+              'matches_expected': observed == expected,
+              if (started != null) 'duration_ms': trace.elapsedMs! - started,
+              if (trace.allowsFinancialDetails(operation)) ...{
+                'before': VoiceDiagnostics.safeMoney(oldAccount.balance),
+                'delta': VoiceDiagnostics.safeMoney(event.amountDelta),
+                'expected': VoiceDiagnostics.safeMoney(expected),
+                'after': observed == null
+                    ? null
+                    : VoiceDiagnostics.safeMoney(observed),
+                'currency': VoiceDiagnostics.safeCurrency(
+                  updatedAccount.currency,
+                ),
+              },
+            };
+          },
+        );
         _syncToSharedPreferences(updatedList);
 
         if (settingsBloc.state.model.hasLoggedIn) {
+          trace?.event(
+            'Persistence',
+            'balance.remote_sync_pending',
+            operation: operation,
+          );
           accountRepo
               .updateAccountBalance(
                 updatedAccount.id,
                 updatedAccount.balance,
                 updatedAccount.updatedAt,
               )
-              .then(
-                (_) => add(
+              .then((_) {
+                trace?.event(
+                  'Persistence',
+                  'balance.remote_sync_acknowledged',
+                  operation: operation,
+                );
+                add(
                   AccountEventMarkSynced(
                     accountId: updatedAccount.id,
                     expectedUpdatedAt: updatedAccount.updatedAt,
                   ),
-                ),
-              )
-              .catchError((Object _) {
-                // The local balance is already updated. Cloud acknowledgement is separate.
+                );
+              })
+              .catchError((Object error, StackTrace stack) {
+                trace?.event(
+                  'Persistence',
+                  'balance.remote_sync_failed',
+                  operation: operation,
+                  level: VoiceLogLevel.warning,
+                  error: error,
+                  stack: stack,
+                  reason: 'normal_sync_retry',
+                );
               });
         }
       } catch (e, stackTrace) {
+        trace?.event(
+          'Persistence',
+          'balance.failed',
+          operation: operation,
+          level: VoiceLogLevel.error,
+          error: e,
+          stack: stackTrace,
+          reason: 'balance_apply_failed',
+        );
         final completion = event.localApplied;
         if (completion != null && !completion.isCompleted) {
           completion.completeError(e, stackTrace);

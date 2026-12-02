@@ -12,6 +12,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../data/diagnostics/voice_diagnostics.dart';
 import '../../data/parser/voice_amount.dart';
 import '../../data/parser/voice_parser.dart';
 import '../../data/service/voice_draft_resolution.dart';
@@ -46,6 +47,7 @@ class _EditableDraft {
   String? accountId;
   String? categoryId;
   String? currency;
+  final loggedTextEdits = <String>{};
   bool dateReviewed = false;
   bool saved = false;
   TransactionModel? submitted;
@@ -69,6 +71,87 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   bool _openSettings = false;
   String? _message;
   String? _sessionUserId;
+  VoiceTrace? _trace;
+  int? _phaseStartedMs;
+  bool _summarySent = false;
+  VoiceLogFields _recordingMetrics = {};
+
+  void _transition(_Phase next, String trigger) {
+    final previous = _phase;
+    final now = _trace?.elapsedMs;
+    _trace?.event(
+      'Voice',
+      'state.changed',
+      fields: () => {
+        'previous': previous.name,
+        'next': next.name,
+        'trigger': trigger,
+        if (_phaseStartedMs != null && now != null)
+          'previous_state_ms': now - _phaseStartedMs!,
+      },
+    );
+    _phase = next;
+    _phaseStartedMs = now;
+  }
+
+  void _finishSession(String outcome) {
+    final trace = _trace;
+    if (_summarySent || trace == null) return;
+    _summarySent = true;
+    trace.event(
+      'Voice',
+      'session.summary',
+      fields: () => {
+        ..._recordingMetrics,
+        'outcome': outcome,
+        'drafts': _drafts.length,
+        'persisted': _savedCount,
+        'confirmed_attempts': _drafts
+            .where((draft) => draft.submitted != null)
+            .length,
+        'rejected_clauses': trace.rejectedClauses,
+        'errors': trace.errors,
+        'warnings':
+            (_parsed?.warnings.length ?? 0) +
+            _drafts.fold(
+              0,
+              (total, draft) => total + draft.original.warnings.length,
+            ),
+        'pending_unacknowledged': _drafts
+            .where((draft) => draft.submitted != null && !draft.saved)
+            .length,
+        'balance_status': _savedCount == 0
+            ? 'no_acknowledged_balance_write'
+            : 'acknowledged_for_saved_drafts',
+      },
+    );
+  }
+
+  void _cancelNative(VoiceTrace? trace) {
+    unawaited(
+      VoiceInput.cancel(trace).catchError((Object error, StackTrace stack) {
+        trace?.event(
+          'Audio',
+          'cancel.failed',
+          level: VoiceLogLevel.error,
+          error: error,
+          stack: stack,
+          reason: 'native_cancel_failed',
+        );
+      }),
+    );
+  }
+
+  void _edited(_EditableDraft draft, String field, {bool text = false}) {
+    if (_trace == null || text && !draft.loggedTextEdits.add(field)) return;
+    _trace?.event(
+      'Draft',
+      'draft.edited',
+      operation: draft.id,
+      level: VoiceLogLevel.debug,
+      fields: () => {'field': field},
+    );
+  }
 
   bool get _hasSubmitted => _drafts.any((d) => d.submitted != null);
   int get _savedCount => _drafts.where((d) => d.saved).length;
@@ -81,35 +164,61 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _trace?.event(
+      'Voice',
+      'app.lifecycle',
+      level: VoiceLogLevel.debug,
+      fields: () => {'state': state.name, 'phase': _phase.name},
+    );
     if (state == AppLifecycleState.resumed ||
         state == AppLifecycleState.inactive) {
       return;
     }
     if (_phase == _Phase.recording || _phase == _Phase.processing) {
-      _cancelCapture(context.l10n.voiceInterrupted);
+      _cancelCapture(context.l10n.voiceInterrupted, 'app_interrupted');
     }
   }
 
-  void _cancelCapture(String message) {
+  void _cancelCapture(
+    String message,
+    String reason, {
+    String outcome = 'CANCELLED',
+  }) {
     _request++;
     _levelTimer?.cancel();
     _elapsed.stop();
-    unawaited(VoiceInput.cancel().catchError((Object _) {}));
+    _cancelNative(_trace);
+    _recordingMetrics['recording_ui_ms'] = VoiceDiagnostics.performance
+        ? _elapsed.elapsedMilliseconds
+        : null;
     setState(() {
-      _phase = _Phase.idle;
+      _transition(_Phase.idle, reason);
       _message = message;
     });
+    _finishSession(outcome);
   }
 
   @override
   void dispose() {
+    _trace?.event(
+      'Voice',
+      'review.dismissed',
+      fields: () => {'phase': _phase.name},
+    );
+    _finishSession(
+      _savedCount > 0
+          ? 'PARTIAL_SUCCESS'
+          : _hasSubmitted
+          ? 'RECOVERY_PENDING'
+          : 'CANCELLED',
+    );
     WidgetsBinding.instance.removeObserver(this);
     _request++;
     _levelTimer?.cancel();
     if (_phase == _Phase.recording ||
         _phase == _Phase.requesting ||
         _phase == _Phase.processing) {
-      unawaited(VoiceInput.cancel().catchError((Object _) {}));
+      _cancelNative(_trace);
     }
     for (final draft in _drafts) {
       draft.dispose();
@@ -119,6 +228,19 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
 
   Future<void> _start() async {
     if (_phase != _Phase.idle && _phase != _Phase.review) return;
+    _finishSession('CANCELLED');
+    final trace = VoiceDiagnostics.enabled
+        ? VoiceDiagnostics.session(const Uuid().v4())
+        : null;
+    _trace = trace;
+    _summarySent = false;
+    _recordingMetrics = {};
+    _phaseStartedMs = trace?.elapsedMs;
+    trace?.event(
+      'Voice',
+      'session.started',
+      fields: () => {'retry': _phase == _Phase.review},
+    );
     final request = ++_request;
     final l10n = context.l10n;
     setState(() {
@@ -127,42 +249,82 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       }
       _drafts.clear();
       _parsed = null;
-      _phase = _Phase.requesting;
+      _transition(_Phase.requesting, 'record_requested');
       _message = null;
       _openSettings = false;
     });
     try {
+      if (trace != null) {
+        try {
+          final previousPermission = await Permission.microphone.status;
+          trace.event(
+            'Audio',
+            'permission.checked',
+            fields: () => {'status': previousPermission.name},
+          );
+        } on Object catch (error, stack) {
+          trace.event(
+            'Audio',
+            'permission.check_failed',
+            level: VoiceLogLevel.warning,
+            error: error,
+            stack: stack,
+            reason: 'request_continues',
+          );
+        }
+        if (!mounted || request != _request) return;
+      }
+      trace?.event('Audio', 'permission.requested');
       final permission = await Permission.microphone.request();
+      trace?.event(
+        'Audio',
+        'permission.result',
+        fields: () => {'status': permission.name},
+      );
       if (!mounted || request != _request) return;
       if (!permission.isGranted) {
         setState(() {
-          _phase = _Phase.idle;
+          _transition(_Phase.idle, 'permission_denied');
           _openSettings = permission.isPermanentlyDenied;
           _message = _openSettings
               ? l10n.voicePermissionSettings
               : l10n.voicePermission;
         });
+        _finishSession('PERMISSION_DENIED');
         return;
       }
-      await VoiceInput.start();
+      await VoiceInput.start(trace);
       if (!mounted || request != _request) {
-        await VoiceInput.cancel();
+        trace?.event('Audio', 'start.result_stale');
+        await VoiceInput.cancel(trace);
         return;
       }
       _elapsed
         ..reset()
         ..start();
       setState(() {
-        _phase = _Phase.recording;
+        _transition(_Phase.recording, 'recorder_started');
         _level = 0;
       });
       _levelTimer = Timer.periodic(
         const Duration(milliseconds: 120),
         (_) => _readLevel(request),
       );
-    } on PlatformException catch (error) {
+    } on PlatformException catch (error, stack) {
+      trace?.event(
+        'Audio',
+        'start.failed',
+        level: VoiceLogLevel.error,
+        error: error,
+        stack: stack,
+        reason: _platformReason(error.code),
+      );
       if (mounted && request == _request) {
-        _cancelCapture(_recordingError(error.code));
+        _cancelCapture(
+          _recordingError(error.code),
+          'start_failed',
+          outcome: 'RECORDING_ERROR',
+        );
       }
     }
   }
@@ -174,14 +336,27 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       return;
     }
     _polling = true;
+    final trace = _trace;
     try {
       final level = await VoiceInput.level();
       if (mounted && request == _request && _phase == _Phase.recording) {
         setState(() => _level = level.clamp(0, 1));
       }
-    } on PlatformException catch (error) {
+    } on PlatformException catch (error, stack) {
+      trace?.event(
+        'Audio',
+        'level.failed',
+        level: VoiceLogLevel.warning,
+        error: error,
+        stack: stack,
+        reason: _platformReason(error.code),
+      );
       if (mounted && request == _request && _phase == _Phase.recording) {
-        _cancelCapture(_recordingError(error.code));
+        _cancelCapture(
+          _recordingError(error.code),
+          'capture_interrupted',
+          outcome: 'RECORDING_ERROR',
+        );
       }
     } finally {
       _polling = false;
@@ -191,13 +366,85 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   Future<void> _stop() async {
     if (_phase != _Phase.recording) return;
     final request = _request;
+    final trace = _trace;
+    final stopStarted = trace?.elapsedMs;
+    trace?.event('Audio', 'stop.requested');
     _levelTimer?.cancel();
     _elapsed.stop();
-    setState(() => _phase = _Phase.processing);
+    setState(() => _transition(_Phase.processing, 'recording_stopped'));
     try {
-      final transcript = await VoiceInput.stop();
-      if (!mounted || request != _request) return;
-      final parsed = parseVoiceTransactions(transcript, now: DateTime.now());
+      final result = await VoiceInput.stop(trace);
+      if (!mounted || request != _request) {
+        trace?.event(
+          'STT',
+          'result.stale',
+          reason: 'session_replaced_or_closed',
+        );
+        return;
+      }
+      final transcript = result['text'] as String? ?? '';
+      if (trace != null) {
+        _recordingMetrics = {
+          'device': result['device'],
+          'api': result['api'],
+          'abi': result['abi'],
+          'model': 'moonshine-ar-v1',
+          'runtime': 'moonshine-voice:0.1.6',
+          'audio': result['audio'],
+          'samples': result['samples'],
+          if (VoiceDiagnostics.performance) ...{
+            'model_initialization_ms': result['modelInitializationMs'],
+            'inference_ms': result['recognitionMs'],
+            'preprocess_ms': result['preprocessMs'],
+            'stop_to_transcript_ms': trace.elapsedMs! - stopStarted!,
+          },
+        };
+        if (VoiceDiagnostics.transcripts) {
+          final raw = result['rawText'] as String?;
+          if (raw != null) {
+            trace.event(
+              'STT',
+              'transcript.raw',
+              level: VoiceLogLevel.debug,
+              fields: () => {
+                'text': VoiceDiagnostics.safeSpeech(
+                  raw,
+                  includeAmounts: VoiceDiagnostics.finances,
+                ),
+              },
+            );
+          }
+        }
+      }
+      final parserStarted = trace?.elapsedMs;
+      trace?.event('Voice', 'stage.parsing');
+      late final VoiceParseResult parsed;
+      try {
+        parsed = parseVoiceTransactions(
+          transcript,
+          now: DateTime.now(),
+          trace: trace,
+        );
+      } on Object catch (error, stack) {
+        trace?.event(
+          'Parser',
+          'parsing.failed',
+          level: VoiceLogLevel.error,
+          error: error,
+          stack: stack,
+          reason: 'transcript_parse_failed',
+        );
+        _cancelCapture(
+          context.l10n.voiceInferenceError,
+          'parsing_failed',
+          outcome: 'PARSER_ERROR',
+        );
+        return;
+      }
+      final resolutionStarted = trace?.elapsedMs;
+      if (parserStarted != null) {
+        _recordingMetrics['parser_ms'] = resolutionStarted! - parserStarted;
+      }
       final userId =
           context.read<TransactionBloc>().authRepository.currentUser?.uid ?? '';
       final accounts = voiceAccounts(
@@ -210,21 +457,111 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         _parsed = parsed;
         for (final original in parsed.drafts) {
           final draft = _EditableDraft(original);
-          draft.accountId = suggestVoiceAccount(original, accounts)?.id;
+          draft.accountId = suggestVoiceAccount(
+            original,
+            accounts,
+            trace: trace,
+            operation: draft.id,
+          )?.id;
           draft.categoryId = suggestVoiceCategory(
             original,
             voiceCategories(categories, userId, draft.type),
+            trace: trace,
+            operation: draft.id,
           )?.id;
           _drafts.add(draft);
         }
-        _phase = _Phase.review;
+        _transition(_Phase.review, 'drafts_prepared');
       });
-    } on PlatformException catch (error) {
+      if (trace != null) {
+        final complete = _drafts
+            .where((draft) => _issue(draft, trace: trace) == null)
+            .length;
+        _recordingMetrics.addAll({
+          'initial_complete_drafts': complete,
+          'initial_incomplete_drafts': _drafts.length - complete,
+          if (stopStarted != null)
+            'stop_to_review_state_ms': trace.elapsedMs! - stopStarted,
+          if (resolutionStarted != null)
+            'resolution_ms': trace.elapsedMs! - resolutionStarted,
+        });
+        trace.event(
+          'Draft',
+          'review.ready',
+          fields: () => {
+            ..._recordingMetrics,
+            'drafts': _drafts.length,
+            'rejected_clauses': trace.rejectedClauses,
+          },
+        );
+        if (parserStarted != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && request == _request && _phase == _Phase.review) {
+              trace.event(
+                'Performance',
+                'review.frame_completed',
+                fields: () => {
+                  'transcript_to_review_frame_ms':
+                      trace.elapsedMs! - parserStarted,
+                  'stop_to_review_frame_ms': trace.elapsedMs! - stopStarted!,
+                },
+              );
+            }
+          });
+        }
+      }
+      if (transcript.isEmpty) _finishSession('NO_SPEECH');
+    } on PlatformException catch (error, stack) {
+      trace?.event(
+        'STT',
+        'stop.failed',
+        level: VoiceLogLevel.error,
+        error: error,
+        stack: stack,
+        reason: _platformReason(error.code),
+      );
       if (mounted && request == _request) {
-        _cancelCapture(_recordingError(error.code));
+        _cancelCapture(
+          _recordingError(error.code),
+          'recognition_failed',
+          outcome: error.code == 'model'
+              ? 'MODEL_ERROR'
+              : error.code == 'cancelled'
+              ? 'CANCELLED'
+              : 'RECOGNITION_ERROR',
+        );
+      }
+    } on Object catch (error, stack) {
+      trace?.event(
+        'Resolver',
+        'review.preparation_failed',
+        level: VoiceLogLevel.error,
+        error: error,
+        stack: stack,
+        reason: 'draft_preparation_failed',
+      );
+      if (mounted && request == _request) {
+        _cancelCapture(
+          context.l10n.voiceInferenceError,
+          'review_preparation_failed',
+          outcome: 'REVIEW_ERROR',
+        );
       }
     }
   }
+
+  String _platformReason(String code) =>
+      const {
+        'permission',
+        'tooShort',
+        'model',
+        'inference',
+        'busy',
+        'cancelled',
+        'recording',
+      }.contains(code)
+      ? code
+      : 'unexpected_platform_failure';
 
   String _recordingError(String code) {
     final l10n = context.l10n;
@@ -239,27 +576,47 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     };
   }
 
-  String? _issue(_EditableDraft draft) {
+  String? _issue(_EditableDraft draft, {VoiceTrace? trace}) {
+    final started = trace?.elapsedMs;
+    String? report([String? reason, String? message]) {
+      trace?.event(
+        'Draft',
+        'validation.completed',
+        operation: draft.id,
+        level: VoiceLogLevel.debug,
+        reason: reason,
+        fields: () => {
+          'valid': reason == null,
+          if (started != null) 'duration_ms': trace.elapsedMs! - started,
+        },
+      );
+      return message;
+    }
+
     final l10n = context.l10n;
-    if (draft.submitted != null) return null;
+    if (draft.submitted != null) return report();
     final user = _sessionUserId ?? '';
     final accounts = voiceAccounts(
       context.read<AccountBloc>().state.accountsList,
       user,
     );
     final account = accounts.where((a) => a.id == draft.accountId).firstOrNull;
-    if (account == null) return l10n.selectAccountLabel;
+    if (account == null) {
+      return report('account_missing_or_invalid', l10n.selectAccountLabel);
+    }
     final currency = draft.currency ?? account.currency;
     if (draft.original.warnings.contains(VoiceWarning.ambiguousCurrency) &&
         draft.currency == null) {
-      return l10n.voiceCheckCurrency;
+      return report('ambiguous_currency', l10n.voiceCheckCurrency);
     }
-    if (currency != account.currency) return l10n.voiceCurrencyMismatch;
+    if (currency != account.currency) {
+      return report('currency_mismatch', l10n.voiceCurrencyMismatch);
+    }
     final amount = readVoiceDecimal(draft.amount.text);
     final precision =
         NumberFormat.simpleCurrency(name: currency).decimalDigits ?? 2;
     if (amount == null || amount.decimals > precision) {
-      return l10n.voiceCheckAmount;
+      return report('invalid_amount_or_precision', l10n.voiceCheckAmount);
     }
     final categories = voiceCategories(
       context.read<CategoryBloc>().state.categoriesList,
@@ -267,31 +624,62 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       draft.type,
     );
     if (!categories.any((c) => c.id == draft.categoryId)) {
-      return l10n.voiceCheckCategory;
+      return report(
+        'missing_or_incompatible_category',
+        l10n.voiceCheckCategory,
+      );
     }
     if (draft.original.warnings.contains(VoiceWarning.ambiguousDate) &&
         !draft.dateReviewed) {
-      return l10n.voiceCheckDate;
+      return report('ambiguous_date', l10n.voiceCheckDate);
     }
-    return null;
+    return report();
   }
 
   Future<void> _save() async {
-    if (_phase != _Phase.review || _drafts.isEmpty) return;
+    final trace = _trace;
+    final started = trace?.elapsedMs;
+    if (_phase != _Phase.review || _drafts.isEmpty) {
+      trace?.event(
+        'Persistence',
+        'confirmation.rejected',
+        reason: 'already_saving_or_no_drafts',
+      );
+      return;
+    }
+    trace?.event(
+      'Persistence',
+      'confirmation.requested',
+      fields: () => {'drafts': _drafts.length, 'previously_saved': _savedCount},
+    );
     final transactionBloc = context.read<TransactionBloc>();
     final accountBloc = context.read<AccountBloc>();
     final l10n = context.l10n;
     final userId = _sessionUserId;
     if (userId == null ||
         (transactionBloc.authRepository.currentUser?.uid ?? '') != userId) {
+      trace?.event(
+        'Persistence',
+        'confirmation.rejected',
+        level: VoiceLogLevel.warning,
+        reason: 'application_session_changed',
+      );
       setState(() => _message = l10n.voiceSessionChanged);
       return;
     }
     final unsaved = _drafts.where((d) => !d.saved).toList();
-    if (unsaved.any((d) => _issue(d) != null)) return;
+    if (unsaved.any((d) => _issue(d, trace: trace) != null)) {
+      trace?.event(
+        'Persistence',
+        'confirmation.rejected',
+        level: VoiceLogLevel.warning,
+        reason: 'draft_validation_failed',
+      );
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
-      _phase = _Phase.saving;
+      _transition(_Phase.saving, 'confirmation_accepted');
       _message = null;
     });
     for (final draft in unsaved) {
@@ -317,9 +705,37 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             updatedAt: now,
           );
         }
+        if (trace != null &&
+            VoiceDiagnostics.finances &&
+            (draft.loggedTextEdits.contains('amount') ||
+                !VoiceDiagnostics.permitsSpeech(draft.original.source))) {
+          trace.withholdFinancialDetails(draft.id);
+        }
+        trace?.event(
+          'Persistence',
+          'transaction.requested',
+          operation: draft.id,
+          fields: () => {
+            'type': draft.type.name,
+            if (trace.allowsFinancialDetails(draft.id)) ...{
+              'amount': VoiceDiagnostics.safeMoney(
+                draft.submitted!.transactionAmount,
+              ),
+              'currency': VoiceDiagnostics.safeCurrency(
+                draft.submitted!.transactionCurrency,
+              ),
+            },
+          },
+        );
         await transactionBloc.confirmVoiceTransaction(
           draft.submitted!,
+          trace: trace,
           onBudgetExceeded: () {
+            trace?.event(
+              'Persistence',
+              'budget.threshold_callback',
+              operation: draft.id,
+            );
             if (mounted) {
               ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                 SnackBar(content: Text(l10n.budgetLimitExceeded)),
@@ -327,21 +743,48 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             }
           },
         );
+        trace?.event('Persistence', 'draft.acknowledged', operation: draft.id);
         if (!mounted) return;
         setState(() => draft.saved = true);
-      } on Object {
+      } on Object catch (error, stack) {
+        trace?.event(
+          'Persistence',
+          'confirmation.failed',
+          operation: draft.id,
+          level: VoiceLogLevel.error,
+          error: error,
+          stack: stack,
+          reason: 'local_acknowledgement_failed',
+          fields: () => {
+            'persisted': _savedCount,
+            'selected': unsaved.length,
+            'recovery_pending': transactionBloc.hasPendingVoiceTransaction(
+              draft.id,
+            ),
+            if (started != null) 'duration_ms': trace.elapsedMs! - started,
+          },
+        );
         if (!mounted) return;
         // Keep an emitted transaction's immutable payload for an idempotent retry.
         if (!transactionBloc.hasPendingVoiceTransaction(draft.id)) {
           draft.submitted = null;
         }
         setState(() {
-          _phase = _Phase.review;
+          _transition(_Phase.review, 'save_failed_retry_available');
           _message = l10n.voiceSaveError;
         });
         return;
       }
     }
+    trace?.event(
+      'Persistence',
+      'confirmation.completed',
+      fields: () => {
+        'persisted': _savedCount,
+        if (started != null) 'duration_ms': trace.elapsedMs! - started,
+      },
+    );
+    _finishSession('SUCCESS');
     if (mounted) Navigator.of(context).pop(_savedCount);
   }
 
@@ -356,6 +799,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       setState(() {
         draft.date = date;
         draft.dateReviewed = true;
+        _edited(draft, 'date');
       });
     }
   }
@@ -489,7 +933,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                         ),
                       if (recording || _phase == _Phase.processing)
                         TextButton(
-                          onPressed: () => _cancelCapture(l10n.voiceCancelled),
+                          onPressed: () => _cancelCapture(
+                            l10n.voiceCancelled,
+                            'user_cancelled',
+                          ),
                           child: Text(l10n.cancel),
                         ),
                       if (_phase == _Phase.review) ...[
@@ -583,6 +1030,11 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                     tooltip: l10n.voiceRemove,
                     icon: const Icon(Icons.remove_circle_outline),
                     onPressed: () => setState(() {
+                      _trace?.event(
+                        'Draft',
+                        'draft.removed',
+                        operation: draft.id,
+                      );
                       _drafts.remove(draft);
                       WidgetsBinding.instance.addPostFrameCallback(
                         (_) => draft.dispose(),
@@ -610,6 +1062,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                   ? (type) => setState(() {
                       draft.type = type;
                       draft.categoryId = null;
+                      _edited(draft, 'type');
                     })
                   : null,
             ),
@@ -624,7 +1077,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                 labelText: l10n.amount,
                 suffixText: currency,
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) {
+                _edited(draft, 'amount', text: true);
+                setState(() {});
+              },
             ),
             if (currency != null)
               Padding(
@@ -643,8 +1099,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                         ) &&
                         draft.currency == null))
               TextButton(
-                onPressed: () =>
-                    setState(() => draft.currency = account.currency),
+                onPressed: () => setState(() {
+                  draft.currency = account.currency;
+                  _edited(draft, 'currency');
+                }),
                 child: Text(l10n.voiceUseAccountCurrency(account.currency)),
               ),
             _dropdown<String>(
@@ -654,7 +1112,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                 for (final a in accounts) a.id: '${a.title} · ${a.currency}',
               },
               onChanged: editable
-                  ? (id) => setState(() => draft.accountId = id)
+                  ? (id) => setState(() {
+                      draft.accountId = id;
+                      _edited(draft, 'account');
+                    })
                   : null,
             ),
             _dropdown<String>(
@@ -662,13 +1123,17 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               value: draft.categoryId,
               options: {for (final c in categories) c.id: c.categoryTitle},
               onChanged: editable
-                  ? (id) => setState(() => draft.categoryId = id)
+                  ? (id) => setState(() {
+                      draft.categoryId = id;
+                      _edited(draft, 'category');
+                    })
                   : null,
             ),
             TextField(
               controller: draft.description,
               enabled: editable,
               maxLength: 120,
+              onChanged: (_) => _edited(draft, 'description', text: true),
               decoration: InputDecoration(
                 labelText: l10n.description,
                 counterText: '',

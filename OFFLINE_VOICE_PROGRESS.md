@@ -19,3 +19,11 @@ Started from local and remote `development` at `1e2f431450def4d3dbd1f6d31bd7f8f5
 - The independent source reviews are complete. CodeRabbit is excluded by the no-external-upload restriction. Flutter application tests remain disabled.
 
 Heavy operations use `/tmp/budgetwise-voice-io.lock`. Licensed recordings and machine-readable reports are in `/mnt/ALL/datasets/runs/budgetwise-voice-fleurs/`. There was no DVC restoration or upload. See `OFFLINE_VOICE.md` for the model manifest, commands and reviewer checklist.
+
+## Diagnostic logging follow-up
+
+- Started from `193ed7e` on the existing feature branch. Added opt-in Dart and native Android diagnostics, shared recording/operation IDs, one-second audio quality summaries, model and inference timing, parser/resolver tracing, local acknowledgement and recovery checkpoints, and referenced benchmark scoring.
+- Default diagnostics are off. The instrumented APK explicitly enables the redacted development configuration. Both sensitive categories require independent opt-ins and remain gated by debug build mode.
+- See the logging commands, capture examples, and runtime limitations in `OFFLINE_VOICE.md`. Android microphone, Logcat, and physical-device persistence remain to be observed on a connected disposable target.
+- Strict analyzer and formatting passed. Six standalone diagnostic configurations preserved all 46 parser cases. The opt-in scopes, synthetic credential redaction, and zero-event profile and product configurations were checked. ADB listed no Android target.
+- Final redacted APK built for ARM64 and x86-64 at `build/app/outputs/flutter-apk/budgetwise-voice-diagnostics.apk`. The embedded model hashes match the original manifest.
