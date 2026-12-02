@@ -12,12 +12,14 @@ class AccountNameInput extends StatelessWidget {
     this.hasPadding = true,
     this.errorTextNotifier,
     this.isValidNotifier,
+    this.touchedNotifier,
   });
 
   final TextEditingController accountNameController;
   final bool hasPadding;
   final ValueNotifier<String?>? errorTextNotifier;
   final ValueNotifier<bool>? isValidNotifier;
+  final ValueNotifier<bool>? touchedNotifier;
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +43,20 @@ class AccountNameInput extends StatelessWidget {
             return ValueListenableBuilder<String?>(
               valueListenable: errorTextNotifier!,
               builder: (context, errorText, child) {
+                final showError = touchedNotifier != null
+                    ? touchedNotifier!.value && errorText != null
+                    : errorText != null;
+                final effectiveIsValid = touchedNotifier != null
+                    ? (!touchedNotifier!.value || isValid)
+                    : isValid;
                 return CustomTextField(
                   activeColor: AppColors.primaryAccent,
                   bgColor: AppColors.cardBackground,
                   keyboardType: TextInputType.name,
                   controller: accountNameController,
                   hintText: context.l10n.addAccountAccountNamePlaceholder,
-                  errorText: errorText,
-                  isValid: isValid,
+                  errorText: showError ? errorText : null,
+                  isValid: effectiveIsValid,
                 );
               },
             );

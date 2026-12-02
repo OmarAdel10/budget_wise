@@ -95,6 +95,19 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _phoneValid = ValueNotifier(false);
   final ValueNotifier<bool> _goldWeightValid = ValueNotifier(false);
   final ValueNotifier<bool> _goldPriceValid = ValueNotifier(false);
+
+  // Tracked once the user first interacts with a field; errors only display
+  // after a field has been touched so untouched required fields show neutral.
+  final ValueNotifier<bool> _accountNameTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _balanceTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _cardNumberTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _creditLimitTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _paymentDueDayTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _phoneTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _ibanTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _goldWeightTouched = ValueNotifier(false);
+  final ValueNotifier<bool> _goldPriceTouched = ValueNotifier(false);
+
   final ValueNotifier<String?> _accountNameError = ValueNotifier(null);
   final ValueNotifier<String?> _currencyError = ValueNotifier(null);
   final ValueNotifier<String?> _balanceError = ValueNotifier(null);
@@ -212,6 +225,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onAccountNameChanged() {
+    if (!_accountNameTouched.value) _accountNameTouched.value = true;
     _accountNameTimer?.cancel();
     _accountNameTimer = Timer(
       const Duration(milliseconds: 300),
@@ -220,6 +234,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onBalanceChanged() {
+    if (!_balanceTouched.value) _balanceTouched.value = true;
     _balanceTimer?.cancel();
     _balanceTimer = Timer(
       const Duration(milliseconds: 300),
@@ -228,6 +243,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onCardNumberChanged() {
+    if (!_cardNumberTouched.value) _cardNumberTouched.value = true;
     _cardNumberTimer?.cancel();
     _cardNumberTimer = Timer(
       const Duration(milliseconds: 300),
@@ -236,6 +252,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onCreditLimitChanged() {
+    if (!_creditLimitTouched.value) _creditLimitTouched.value = true;
     _creditLimitTimer?.cancel();
     _creditLimitTimer = Timer(
       const Duration(milliseconds: 300),
@@ -244,6 +261,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onPaymentDueDayChanged() {
+    if (!_paymentDueDayTouched.value) _paymentDueDayTouched.value = true;
     _paymentDueDayTimer?.cancel();
     _paymentDueDayTimer = Timer(
       const Duration(milliseconds: 300),
@@ -252,16 +270,19 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onPhoneChanged() {
+    if (!_phoneTouched.value) _phoneTouched.value = true;
     _phoneTimer?.cancel();
     _phoneTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
   }
 
   void _onIbanChanged() {
+    if (!_ibanTouched.value) _ibanTouched.value = true;
     _ibanTimer?.cancel();
     _ibanTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
   }
 
   void _onGoldWeightChanged() {
+    if (!_goldWeightTouched.value) _goldWeightTouched.value = true;
     _goldWeightTimer?.cancel();
     _goldWeightTimer = Timer(
       const Duration(milliseconds: 300),
@@ -270,6 +291,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   }
 
   void _onGoldPriceChanged() {
+    if (!_goldPriceTouched.value) _goldPriceTouched.value = true;
     _goldPriceTimer?.cancel();
     _goldPriceTimer = Timer(
       const Duration(milliseconds: 300),
@@ -323,6 +345,15 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _currencyTitleNotifier.dispose();
     _currencyIconNotifier.dispose();
     _currencyIsSelectedNotifier.dispose();
+    _accountNameTouched.dispose();
+    _balanceTouched.dispose();
+    _cardNumberTouched.dispose();
+    _creditLimitTouched.dispose();
+    _paymentDueDayTouched.dispose();
+    _phoneTouched.dispose();
+    _ibanTouched.dispose();
+    _goldWeightTouched.dispose();
+    _goldPriceTouched.dispose();
     _accountNameTimer?.cancel();
     _balanceTimer?.cancel();
     _currencyTimer?.cancel();
@@ -820,8 +851,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           currencyIconNotifier: _currencyIconNotifier,
           currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
           currencyIconBackgroundColor: AppColors.primaryAccent,
-          errorText: _balanceError.value,
-          isValid: _balanceValid.value,
+          errorText: _balanceTouched.value ? _balanceError.value : null,
+          isValid: _balanceTouched.value ? _balanceValid.value : true,
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -859,8 +890,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
             _updateFormValidity();
           },
           suffixText: _detectedCardBrandLabel,
-          errorText: _cardNumberError.value,
-          isValid: _cardNumberValid.value,
+          errorText: _cardNumberTouched.value ? _cardNumberError.value : null,
+          isValid: _cardNumberTouched.value ? _cardNumberValid.value : true,
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Card Expiry *'),
@@ -890,8 +921,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                   CustomTextField(
                     controller: bankAccountNumberController,
                     hintText: 'EG 380019xxxxxxxxxx002',
-                    errorText: _ibanError.value,
-                    isValid: _ibanValid.value,
+                    errorText: _ibanTouched.value ? _ibanError.value : null,
+                    isValid: _ibanTouched.value ? _ibanValid.value : true,
                   ),
                 ],
               );
@@ -911,8 +942,10 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
             currencyIconNotifier: _currencyIconNotifier,
             currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
             currencyIconBackgroundColor: AppColors.primaryAccent,
-            errorText: _creditLimitError.value,
-            isValid: _creditLimitValid.value,
+            errorText: _creditLimitTouched.value
+                ? _creditLimitError.value
+                : null,
+            isValid: _creditLimitTouched.value ? _creditLimitValid.value : true,
           ),
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Available Balance *'),
@@ -940,8 +973,12 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
               FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(2),
             ],
-            errorText: _paymentDueDayError.value,
-            isValid: _paymentDueDayValid.value,
+            errorText: _paymentDueDayTouched.value
+                ? _paymentDueDayError.value
+                : null,
+            isValid: _paymentDueDayTouched.value
+                ? _paymentDueDayValid.value
+                : true,
           ),
         ],
         if (!isCredit) ...[
@@ -992,8 +1029,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           controller: phoneNumberController,
           hintText: '01xxxxxxxxx',
           keyboardType: TextInputType.phone,
-          errorText: _phoneError.value,
-          isValid: _phoneValid.value,
+          errorText: _phoneTouched.value ? _phoneError.value : null,
+          isValid: _phoneTouched.value ? _phoneValid.value : true,
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Available Balance *'),
@@ -1007,8 +1044,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           currencyIconNotifier: _currencyIconNotifier,
           currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
           currencyIconBackgroundColor: AppColors.primaryAccent,
-          errorText: _balanceError.value,
-          isValid: _balanceValid.value,
+          errorText: _balanceTouched.value ? _balanceError.value : null,
+          isValid: _balanceTouched.value ? _balanceValid.value : true,
         ),
       ],
     );
@@ -1024,8 +1061,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           hintText: '0.0',
           label: '',
           keyboardType: TextInputType.number,
-          errorText: _goldWeightError.value,
-          isValid: _goldWeightValid.value,
+          errorText: _goldWeightTouched.value ? _goldWeightError.value : null,
+          isValid: _goldWeightTouched.value ? _goldWeightValid.value : true,
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Karat *'),
@@ -1050,8 +1087,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           hintText: '80.00',
           label: '',
           keyboardType: TextInputType.number,
-          errorText: _goldPriceError.value,
-          isValid: _goldPriceValid.value,
+          errorText: _goldPriceTouched.value ? _goldPriceError.value : null,
+          isValid: _goldPriceTouched.value ? _goldPriceValid.value : true,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -1067,8 +1104,8 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           hintText: '70.00',
           label: '',
           keyboardType: TextInputType.number,
-          errorText: _goldPriceError.value,
-          isValid: _goldPriceValid.value,
+          errorText: _goldPriceTouched.value ? _goldPriceError.value : null,
+          isValid: _goldPriceTouched.value ? _goldPriceValid.value : true,
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -1355,6 +1392,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                     accountNameController: accountNameController,
                     errorTextNotifier: _accountNameError,
                     isValidNotifier: _accountNameValid,
+                    touchedNotifier: _accountNameTouched,
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AccountTypeSelection(
