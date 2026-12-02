@@ -1,15 +1,10 @@
 name: Flutter CI
 
 on:
-  push:
-    branches:
-      - development
-      - feature/*
-      - new-design
   pull_request:
     branches:
       - development
-      - feature/*
+      - feature/**
       - new-design
 
 permissions:
