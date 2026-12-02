@@ -226,3 +226,248 @@ Confirmation traces separately identify the prepared checkpoint, in-memory balan
 - ADB listed no Android targets during this follow-up. Native Android logging and the microphone, save and recovery paths await device observation. The app source uses the same transaction write order and existing recovery markers.
 - CodeRabbit was excluded under the no-external-upload constraint. Independent source reviews covered the sensitive-field gates and Android log delivery.
 - The final redacted debug APK built successfully for ARM64 and x86-64. All eight embedded model checksums passed. Compiled Kotlin bytecode calls `android.util.Log.println` for both native and forwarded records.
+
+## Independent review remediation
+
+The remediation starts at `fb1b72c09e05481dd71b7b4a2a8fc05304061b0c` on
+`feature/offline-arabic-voice-entry`. See `OFFLINE_VOICE_PROGRESS.md` for the
+code commit, verification state, and changed paths.
+
+### Local save and recovery
+
+1. Validate the owner, account, currency, category, and amount. Hold the
+   account against publication and persist the prepared transaction under its
+   original ID in HydratedStorage.
+2. Apply the signed balance delta once. Persist the account snapshot and its
+   receipt together. The receipt binds the transaction ID to the account,
+   owner, currency, delta, and account revision.
+3. Move the transaction into the visible list after the account write. Await the
+   transaction snapshot write, then persist receipt cleanup. A failed
+   transaction snapshot write restores the prepared record and keeps sync
+   blocked. A failed receipt cleanup keeps the hold for a later retry.
+4. Acknowledge local completion without waiting on Firestore. Once committed,
+   the absolute account snapshot and the transaction document at its stable ID
+   become eligible for sync. Account acknowledgements compare the uploaded
+   revision. Transaction acknowledgements from recovery, periodic, and login
+   sync compare the uploaded revision and owner.
+
+Automatic hydration queues each state write with a snapshot. Explicit
+checkpoint writes use the same synchronized storage queue. Concurrent voice
+saves hold the account until its last unfinished operation clears. Manual
+balance deltas update the latest local snapshot and keep its existing receipts.
+Remote refresh protects held and unsynced accounts and skips replacement when
+the local snapshot changed during the fetch. Account edits and deletes cannot
+replace a held balance. A stale account editor must reload before saving.
+
+An interrupted operation resumes when its owner is active. A missing or
+changed account in an otherwise available snapshot, or mismatched receipt or
+payload, requires review. Temporary failures can retry on the normal recovery
+path. Home shows a localized notice and offers an explicit retry. Legacy
+ID-only markers on pending entries cannot prove the delta is present and are
+held for reconciliation. A completed legacy transaction can retire its old
+marker without replaying the delta. A marker with no matching record blocks
+publication conservatively and surfaces a recovery notice. These decisions
+preserve the journal without automatically discarding or compensating for a
+conflict. The recovery notice opens amounts, dates, and available account names
+for the active owner. Recovery snapshots retained across logout are stored
+outside the public account and transaction lists. A signed-in session with
+outstanding guest recovery is prompted to return to the guest session. Guest
+accounts without an unfinished recovery can be claimed at first login.
+
+Firestore atomic batches were considered. The existing repositories sync
+transaction documents and absolute account snapshots independently and can
+retry them at different times, with other changes folded into each account
+snapshot. A server-side ledger or coordinated cross-device revision protocol
+would be needed for broader reconciliation guarantees. Independent cloud
+writes can be observed separately by other devices. Saving-goal contributions
+now check the current server goal and both account revisions before applying
+the two balance changes, two transaction legs, and goal progress in one online
+Firestore transaction. The shared repository excludes overlapping voice
+checkpoints until the contributed account snapshots reach local storage.
+Manual balance events wait for that update and then apply their own delta to
+the latest local balance. That savings-specific transaction does not make voice
+sync atomic.
+
+### Diagnostic APKs
+
+Use only disposable, non-sensitive data in the full debug build. Keep real
+financial details, passwords, card numbers, and authentication codes out of
+these sessions. The full build can show unexpected recognizer words and exact
+formatting. It withholds an entire credential-like transcript and emits
+`transcript.exact_withheld`. The detection is heuristic. Permitted text
+appears in `transcript.exact_chunk` records. Reassemble each session in
+`sequence` order using the `chunks` count and concatenate each JSON
+`text` value without delimiters. Dart's profile and release gates and
+Android's debug guard protect the development paths. Voice diagnostics use
+local DevTools and Logcat output.
+
+The full logs distinguish native exact chunks, scrubbed native text, trimmed
+text, normalized text, parser tokens, extracted drafts, and the editable
+draft. The redacted build has the parser and performance trace with speech
+and financial payloads disabled.
+
+```bash
+voice_common=(--debug --no-pub --target-platform android-arm64,android-x64
+  --dart-define=BW_VOICE_DIAGNOSTICS=true
+  --dart-define=BW_VOICE_PARSER=true
+  --dart-define=BW_VOICE_PERFORMANCE=true)
+voice_out=build/app/outputs/flutter-apk
+
+flutter build apk "${voice_common[@]}" \
+  --dart-define=BW_VOICE_TRANSCRIPTS=true \
+  --dart-define=BW_VOICE_FINANCIAL=true \
+  --dart-define=BW_VOICE_RAW_TRANSCRIPTS=true
+cp "$voice_out/app-debug.apk" "$voice_out/budgetwise-voice-remediation-full.apk"
+
+flutter build apk "${voice_common[@]}" \
+  --dart-define=BW_VOICE_TRANSCRIPTS=false \
+  --dart-define=BW_VOICE_FINANCIAL=false \
+  --dart-define=BW_VOICE_RAW_TRANSCRIPTS=false
+cp "$voice_out/app-debug.apk" "$voice_out/budgetwise-voice-remediation-redacted.apk"
+
+adb install -r "$voice_out/budgetwise-voice-remediation-full.apk"
+adb shell am start -n com.example.budget_wise/.MainActivity
+adb logcat -v threadtime | grep --line-buffered 'BW\.' | tee voice-session.log
+```
+
+Substitute the redacted filename to install that variant. Focus on
+`BW.Model` and `BW.STT` for runtime failures, `BW.Audio` for recorder events,
+and `BW.Persistence` and `BW.Recovery` for local save and sync checkpoints.
+The Dart DevTools Logging view includes forwarding failures if the Logcat
+bridge is unavailable. Keep captured logs out of source control.
+
+### Remediation matrix
+
+| Finding ID | Severity | Status | Root cause | Changes | Verification evidence | Commit |
+|---|---|---|---|---|---|---|
+| F1 | High | FIXED — RUNTIME VERIFICATION PENDING | Balance writes could race ahead of transaction durability | Block held account and transaction writes until local checkpoints complete | Source review, isolated storage smoke | `4c6e5da` |
+| F2 | High | FIXED — RUNTIME VERIFICATION PENDING | ID-only marker could outlive its balance snapshot | Bind receipts to revision and payload, protect local refresh, scope retained snapshots by owner | Source review, isolated storage smoke | `4c6e5da` |
+| F3 | Medium | PARTIALLY FIXED | Unretryable saves were hidden | Classify and retain conflicts, offer owner-scoped review and retry. Unverifiable legacy receipts still require manual reconciliation | Source review, localized strings, storage smoke | `4c6e5da` |
+| D1 | Medium | FIXED — RUNTIME VERIFICATION PENDING | Redaction appeared under a raw label | Separate debug exact flag, numbered chunks, explicit withholding | Synthetic exact, redacted, profile, and product gate checks | `4c6e5da` |
+| D2 | Medium | FIXED — RUNTIME VERIFICATION PENDING | Diagnostics omitted usable failure context | Curate error messages, actions, checkpoints and bounded stacks | Synthetic recovery error, Android build | `4c6e5da` |
+| D3 | Low | FIXED — RUNTIME VERIFICATION PENDING | Log forwarding swallowed delivery failures | Bound the queue, count losses and rate-limit fallback logs | Source review, Android build | `4c6e5da` |
+| S1 | Deferred | DEFERRED BY SCOPE | Batch inference on a streaming-capable checkpoint | Retain batch until phone timings justify changes | Same SDK and model | — |
+| S2 | Medium | FIXED — RUNTIME VERIFICATION PENDING | Native errors returned empty details | Preserve stable codes, add typed native detail maps | Android build, source review | `4c6e5da` |
+| P1 | Medium | FIXED AND VERIFIED | Some normalized number variants were missing or unreachable | Add valid variants and require numeric context for تمن | P1a–P1j, R1–R3 and original 46 | `4c6e5da` |
+| P2 | Medium | FIXED AND VERIFIED | Extraction began after the cue | Recognize a leading currency-qualified amount before completed pronoun cues | P2a–P2d | `4c6e5da` |
+| P3 | Medium | FIXED AND VERIFIED | Only direct financial verbs were accepted | Recognize completed cost, plus a narrow item/day/price construction | P3a–P3d | `4c6e5da` |
+| P4 | Medium | FIXED AND VERIFIED | A spoken calendar day could become an amount | Mask day tokens and resolve supported current/previous month references | P4a–P4d | `4c6e5da` |
+| P5 | Medium | FIXED AND VERIFIED | Adversative clauses could be rejected together or leak intent | Preserve a separate completed clause and keep conditional scope intact | P5a–P5h | `4c6e5da` |
+| U1 | Medium | FIXED — RUNTIME VERIFICATION PENDING | Unexpected start failures and stale capture lacked safe ownership | Catch failures, reset UI, use operational session IDs across build modes | Source review and Android build | `4c6e5da` |
+| U2 | Deferred | DEFERRED BY SCOPE | Existing category aliases have limited coverage | Retain present aliases | Outside this iteration | — |
+| U3 | Deferred | DEFERRED BY SCOPE | Voice category suggestions do not use merchant history | Retain present resolver | Outside this iteration | — |
+| U4 | Medium | FIXED AND VERIFIED | An unknown name could fall through to default or generic wallet | Resolve explicit funding references, enforce provider ambiguity and preserve currency mismatch | 13 standalone match cases including one recipient/funding conflict | `4c6e5da` |
+| U5 | Deferred | DEFERRED BY SCOPE | Stop limit is enforced without a dedicated timer | Retain the existing recorder UI | Outside this iteration | — |
+
+
+### Verification boundaries
+
+The standalone parser runs are development and remediation fixtures. The
+32 reviewer parser expectations were recorded before editing the parser. The
+baseline passed 15 of those 32 cases. Four parser follow-ups and the account
+matching cases were added during remediation. The runs measure deterministic
+parsing and selection without measuring STT recognition accuracy.
+
+HydratedStorage was exercised with isolated synthetic keys through ordered
+writes, close/reopen with an applied receipt and pending record, then
+close/reopen after publication and receipt cleanup. The seven app interruption
+points, repeated and concurrent confirmation, concurrent manual transactions,
+remote refresh, account edit/delete, device relaunch, and authentication
+changes were reviewed in source. The isolated storage smoke did not execute
+those Bloc or Android app scenarios.
+
+No Android target was present in ADB and no BudgetWise Dart VM was available.
+The remaining device checks include flight-mode capture/review and save,
+permission/start/cancel/error transitions, native exception logs, actual exact
+and redacted transcript output, each app recovery interruption, concurrent
+mutation, sign-out and guest recovery, and real Firestore reconciliation with
+disposable accounts. Full Linux evaluation was skipped because the SDK and
+model were unchanged. Flutter application tests remain disabled. The local
+independent reviewers found issues that were addressed in the final patch.
+The external CodeRabbit gate remains incomplete under the upload restriction.
+
+### Reviewer evaluation results
+
+Run both evaluators from the repository root:
+
+```bash
+dart tool/voice_parser_evaluation.dart
+dart tool/voice_reviewer_evaluation.dart
+```
+
+The original evaluator passed **46/46**. The remediation evaluator passed
+**36/36 parser cases** and **13/13 account matching cases**. The evaluator
+prints expected and actual outcomes as JSON lines.
+
+| Case | Input | Actual | Result |
+|---|---|---|---|
+| P1a | صرفت أربعمية جنيه للبقالة | expense:400 EGP | Pass |
+| P1b | صرفت اربعمية جنيه للسوبرماركت | expense:400 EGP | Pass |
+| P1c | اشتريت برُبعمية جنيه | expense:400 EGP | Pass |
+| P1d | سددت تمنمية جنيه | expense:800 EGP | Pass |
+| P1e | اشتريت بتمانمية جنيه | expense:800 EGP | Pass |
+| P1f | دفعت ثمانمئة جنيه | expense:800 EGP | Pass |
+| P1g | صرفت ثلاثمئة جنيه | expense:300 EGP | Pass |
+| P1h | دفعت مئتان جنيه | expense:200 EGP | Pass |
+| P1i | قبضت ثلاثة آلاف وثلاثمئة جنيه | income:3300 EGP | Pass |
+| P1j | قبضت تمن تلاف وخمسين جنيه | income:8050 EGP | Pass |
+| P2a | ميتين جنيه صرفتهم على الأكل | expense:200 EGP | Pass |
+| P2b | مية جنيه دفعتهم مواصلات | expense:100 EGP | Pass |
+| P2c | كان معايا ميتين جنيه دفعتهم بنزين | expense:? | Pass |
+| P2d | مية جنيه وميتين جنيه دفعتهم أكل | expense:? · ambiguousAmount | Pass |
+| P3a | البنزين كلفني تلتمية جنيه | expense:300 EGP | Pass |
+| P3b | الأكل النهارده كان بمية جنيه | expense:100 EGP | Pass |
+| P3c | الأكل ممكن يكلفني مية جنيه | No draft · unsupported | Pass |
+| P3d | سعر البنزين تلتمية جنيه | No draft · unsupported | Pass |
+| P4a | دفعت يوم خمسة الشهر ده ميتين جنيه | expense:200 EGP@12-5 | Pass |
+| P4b | صرفت يوم خمسة وعشرين الشهر اللي فات تسعين جنيه | expense:90 EGP@11-25 | Pass |
+| P4c | دفعت يوم واحد وثلاثين الشهر اللي فات سبعين جنيه | expense:70 EGP · ambiguousDate | Pass |
+| P4d | اشتريت يوم سبعة بمية جنيه | expense:100 EGP · ambiguousDate | Pass |
+| P5a | كنت هشتري حاجة بس اشتريت غيرها بمية | expense:100 · unsupported | Pass |
+| P5b | مدفعتش الإيجار بس دفعت الكهربا بمية | expense:100 · unsupported | Pass |
+| P5c | كنت ناوي أصرف ميتين لكن صرفت خمسين | expense:50 · unsupported | Pass |
+| P5d | لو صرفت مية جنيه الأكل هيكفيني | No draft · unsupported | Pass |
+| P5e | لو صرفت مية بس دفعت خمسين هيفضل كام | No draft · unsupported | Pass |
+| P5f | دفعت مية أكل لكن قبضت ألف جنيه | expense:100, income:1000 EGP | Pass |
+| P5g | اشتريت لبن بمية جنيه لا قصدي خمسة وتمانين | expense:85 EGP | Pass |
+| P5h | نقلت ستين جنيه من المحفظة لحساب البنك | No draft · unsupportedAccountMovement | Pass |
+| U4a | دفعت 40 جنيه من حساب بنك الغريب | expense:40 EGP | Pass |
+| U4b | دفعت 60 جنيه من محفظة أورنج كاش | expense:60 EGP | Pass |
+| R1 | دفعت تمن الأكل | expense:? | Pass |
+| R2 | دفعت تمن جنيه | expense:8 EGP | Pass |
+| R3 | دفعت تمن وعشرين جنيه | expense:28 EGP | Pass |
+| R4 | دفعت ميتين من حساب مش موجود | expense:200 | Pass |
+| U4-1 | صرفت مية جنيه أكل | Cash | Pass |
+| U4-2 | صرفت مية جنيه كاش | Cash | Pass |
+| U4-3 | صرفت مية جنيه من فودافون كاش | Vodafone wallet | Pass |
+| U4-4 | دفعت ميتين من حساب البنك الأهلي | Named bank | Pass |
+| U4-5 | دفعت ميتين من حساب مش موجود | Account unselected | Pass |
+| U4-6 | صرفت خمسين من المحفظة | Vodafone wallet | Pass |
+| U4-7 | صرفنا خمسين من المحفظة | Account unselected | Pass |
+| U4-8 | دفعت خمسين من محفظة أورنج كاش | Account unselected | Pass |
+| U4-9 | دفعت من فودافون كاش | Account unselected | Pass |
+| U4-10 | دفعت خمسين جنيه من حساب السفر | Travel account · currency mismatch | Pass |
+| U4-11 | دفعت خمسين من حساب البنك الغريب | Account unselected | Pass |
+| U4-12 | جبت أكل من السوبرماركت | Cash | Pass |
+| U4-13 | دفعت 50 جنيه من حساب السفر على شحن فودافون كاش | Travel account · currency mismatch | Pass |
+
+### Build and package evidence
+
+Both commands exited 0. Each APK reports Android API 26 as its minimum and
+contains both `arm64-v8a` and `x86_64` builds of the Flutter and Moonshine
+libraries. All eight embedded model checksums match the unchanged repository
+manifest and no PCM, WAV, or FLAC audio files were packaged. Compiled
+`VoiceLog` bytecode checks `BuildConfig.DEBUG` and writes the documented
+`BW.*` tags through `android.util.Log.println`.
+
+| APK under `build/app/outputs/flutter-apk/` | Bytes | SHA-256 |
+|---|---:|---|
+| `budgetwise-voice-remediation-full.apk` | 244713601 | `8e5a6a331752973edfe46a91ce231058a27f7c2ed856c5db02ecdc74693c57b6` |
+| `budgetwise-voice-remediation-redacted.apk` | 244713725 | `8adc199d7411b8467a35ed9345b4451dab1312355c31d5b689f83651776a8ddb` |
+
+The Dart privacy smoke reconstructed a multi-chunk synthetic transcript
+including whitespace, unexpected words and a numeric financial amount. It
+confirmed withholding for labeled and unlabeled codes and grouped identifiers,
+and no exact records under redacted, simulated profile, and simulated product
+defines. Strict `flutter analyze --no-pub` reported no issues and the targeted
+format check reported no changes.

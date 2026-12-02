@@ -27,3 +27,34 @@ Heavy operations use `/tmp/budgetwise-voice-io.lock`. Licensed recordings and ma
 - See the logging commands, capture examples, and runtime limitations in `OFFLINE_VOICE.md`. Android microphone, Logcat, and physical-device persistence remain to be observed on a connected disposable target.
 - Strict analyzer and formatting passed. Six standalone diagnostic configurations preserved all 46 parser cases. The opt-in scopes, synthetic credential redaction, and zero-event profile and product configurations were checked. ADB listed no Android target.
 - Final redacted APK built for ARM64 and x86-64 at `build/app/outputs/flutter-apk/budgetwise-voice-diagnostics.apk`. The embedded model hashes match the original manifest.
+
+## Independent review remediation
+
+- Branch `feature/offline-arabic-voice-entry` started at `fb1b72c`. Changes
+  are in `4c6e5da`. This documentation commit records the final evidence.
+  Inspect exact changed paths with `git diff --name-only fb1b72c..4c6e5da`.
+- The local transaction journal, account receipts, owner-scoped recovery
+  snapshots, remote sync guards, savings contribution coordination, and Home
+  recovery notice were updated. Voice account and transaction writes remain
+  independent remotely. A legacy receipt with insufficient evidence remains
+  held for manual reconciliation.
+- The voice bridge now accepts operational session IDs in every build mode.
+  Full diagnostics add explicit exact text, withholding and chunking. Native
+  failures return stable codes and structured safe context.
+- Targeted formatting and `flutter analyze --no-pub` passed. The original
+  evaluator passed 46/46, the reviewer evaluator passed 36/36, and the standalone
+  account matcher passed 13/13. The original 32 reviewer cases passed 15/32
+  before the parser edit. The report contains all case outcomes.
+- Disposable HydratedStorage close/reopen checks and synthetic privacy gating
+  passed. The app checkpoint, permission, capture and live Firestore scenarios
+  are pending a disposable Android target. ADB listed no device and there was
+  no active BudgetWise Dart VM. CodeRabbit was excluded under the
+  no-external-upload restriction.
+- No dependency, runtime version, or model changes. See `OFFLINE_VOICE.md`
+  for both debug build configurations, the Realme 6 Pro verification commands,
+  and the finding matrix.
+- Full and redacted APKs built in `build/app/outputs/flutter-apk/` as
+  `budgetwise-voice-remediation-full.apk` and
+  `budgetwise-voice-remediation-redacted.apk`. Each passed all eight embedded
+  hash checks and the ARM64 and x86-64 package inspection. APK hashes are in
+  the verification report.
