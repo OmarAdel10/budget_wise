@@ -1,12 +1,4 @@
 class SttConstants {
-  static const String modelBaseUrl =
-      'https://github.com/OmarAdel10/moon_shine_tiny_ar_mobile_optimizated/releases/download/v1.0.1';
-  static const String encoderFile = 'encoder.ort';
-  static const String decoderFile = 'decoder.ort';
-  static const String tokensFile = 'tokens.txt';
-
-  static const String prefModelReady = 'stt_model_ready';
-
   static const List<String> hotwords = [
     'جنيه',
     'اتنين جنيه',

@@ -12,6 +12,8 @@ class BackgroundTasks {
 
   static void initialize() {
     Workmanager().initialize(callbackDispatcher);
+    // Retire the job name used by the old, network-provisioned voice model.
+    Workmanager().cancelByUniqueName("stt_download_unique");
   }
 
   static void scheduleTasks() {

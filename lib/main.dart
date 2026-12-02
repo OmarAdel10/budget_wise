@@ -18,7 +18,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toastification/toastification.dart';
 
@@ -76,8 +75,6 @@ class _AppBootstrapperState extends State<AppBootstrapper> {
       // 3. Feature Init (Milestone 3 & 4)
       final bool isNotificationGranted =
           await NotificationRepository.isPermissionGranted();
-      final bool isMicrophonePermissionGranted =
-          await Permission.microphone.isGranted;
 
       final SmsService smsService = SmsService();
       await smsService.requestPermissions();
@@ -88,9 +85,6 @@ class _AppBootstrapperState extends State<AppBootstrapper> {
       await NotificationRepository.notificationInit();
       if (!isNotificationGranted) {
         await NotificationRepository.requestPermissions();
-      }
-      if (!isMicrophonePermissionGranted) {
-        await Permission.microphone.request();
       }
 
       BackgroundTasks.initialize();

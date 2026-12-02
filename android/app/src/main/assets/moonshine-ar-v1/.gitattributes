@@ -1,0 +1,5 @@
+*.ort binary
+tokenizer.bin binary
+streaming_config.json -text
+SHA256SUMS text eol=lf
+LICENSE text eol=lf
