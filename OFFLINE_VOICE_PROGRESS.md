@@ -58,3 +58,20 @@ Heavy operations use `/tmp/budgetwise-voice-io.lock`. Licensed recordings and ma
   `budgetwise-voice-remediation-redacted.apk`. Each passed all eight embedded
   hash checks and the ARM64 and x86-64 package inspection. APK hashes are in
   the verification report.
+
+## Realme startup follow-up
+
+- Reproduced a native startup crash on RMX2061 in Android 11 dark mode.
+  The APK already on the phone matched the current debug APK. The AndroidX
+  splash view could not resolve `splashScreenIconSize` because the dark
+  launch style replaced the shared splash theme.
+- Removed the dark launch override so Android selects the existing launch
+  theme by API level. The dark post-launch theme remains available.
+- The redacted ARM64 build passed Flutter analysis and packaged-resource
+  inspection. `adb install -r` updated BudgetWise in place and Android
+  reported the same app data directory inode. A dark-mode cold launch
+  reached `MainActivity` and logged `BW.Voice startup.ready` and
+  `bridge.ready` on the Realme. An Android permission prompt was visible.
+  Voice recording and persistence were outside this launch check.
+- Verified APK under `build/app/outputs/flutter-apk/`:
+  `budgetwise-voice-realme-launch-fixed.apk`.
