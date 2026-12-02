@@ -33,6 +33,7 @@ class _BenchmarkState extends State<_Benchmark> {
   bool _recording = false;
   bool _running = false;
   VoiceTrace? _microphoneTrace;
+  String? _microphoneSession;
 
   @override
   void initState() {
@@ -207,7 +208,7 @@ class _BenchmarkState extends State<_Benchmark> {
     setState(() => _running = true);
     try {
       if (_recording) {
-        final result = await VoiceInput.stop(_microphoneTrace);
+        final result = await VoiceInput.stop(_microphoneSession!);
         final transcript = result['text'] as String? ?? '';
         _microphoneTrace?.event(
           'Benchmark',
@@ -230,8 +231,10 @@ class _BenchmarkState extends State<_Benchmark> {
           if (mounted) setState(() => _status = 'Microphone denied.');
           return;
         }
-        _microphoneTrace = VoiceDiagnostics.session(const Uuid().v4());
-        await VoiceInput.start(_microphoneTrace);
+        final sessionId = const Uuid().v4();
+        _microphoneSession = sessionId;
+        _microphoneTrace = VoiceDiagnostics.session(sessionId);
+        await VoiceInput.start(sessionId);
         if (mounted) setState(() => _status = 'Recording…');
       }
       if (mounted) setState(() => _recording = !_recording);

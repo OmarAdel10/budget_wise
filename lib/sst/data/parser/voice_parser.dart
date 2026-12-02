@@ -69,6 +69,11 @@ const _expense = {
   'دفيعت',
   'اشترينا',
   'دفعنا',
+  'صرفتهم',
+  'دفعتهم',
+  'سددت',
+  'كلفني',
+  'كلفتني',
 };
 const _movements = {
   'حولت',
@@ -97,6 +102,17 @@ const _future = {
   'هقبض',
   'هجيب',
   'سوف',
+};
+const _conditional = {'لو', 'لوكنت', 'اذا', 'ان'};
+const _adversative = {'بس', 'لكن', 'ولكن'};
+const _frontedCues = {'صرفتهم', 'دفعتهم'};
+const _implicitItems = {
+  'الاكل',
+  'الغدا',
+  'العشا',
+  'الفطار',
+  'البنزين',
+  'المواصلات',
 };
 const _punctuation = {'.', '!', '؛', '،', ',', ';', '?', '؟'};
 const _dateWords = {
@@ -181,9 +197,28 @@ VoiceParseResult parseVoiceTransactions(
     final clause = ++clauseCount;
     final part = tokens.sublist(start, end);
     final words = part.map((t) => t.word).toList();
-    final action = words.indexWhere(
+    var action = words.indexWhere(
       (word) => _expense.contains(word) || _income.contains(word),
     );
+    // An explicit item, a completed day and a price marked with ب can
+    // describe a completed expense. Leave general price statements unsupported.
+    final implicitPrice =
+        action < 0 &&
+        words.length == 5 &&
+        _implicitItems.contains(words[0]) &&
+        const {
+          'النهارده',
+          'نهارده',
+          'امبارح',
+          'مبارح',
+          'امس',
+        }.contains(words[1]) &&
+        words[2] == 'كان' &&
+        _hasPricePrefix(part[3], transcript) &&
+        isVoiceCurrency(words[4]);
+    if (implicitPrice) action = 2;
+    final implicitCost =
+        action == 1 && const {'كلفني', 'كلفتني'}.contains(words[action]);
     final salary = words.indexOf('نزل');
     final income = action >= 0
         ? _income.contains(words[action])
@@ -191,7 +226,11 @@ VoiceParseResult parseVoiceTransactions(
               words
                   .skip(salary + 1)
                   .any({'المرتب', 'راتبي', 'الراتب'}.contains);
-    final hasAction = action >= 0 || income;
+    final hasAction =
+        (action >= 0 &&
+            (!const {'كلفني', 'كلفتني'}.contains(words[action]) ||
+                implicitCost)) ||
+        income;
     final dates = _dates(words, today);
     final cueIndex = action >= 0 ? action : salary;
     final date = dates.firstOrNull?.value ?? sharedDate;
@@ -210,9 +249,18 @@ VoiceParseResult parseVoiceTransactions(
                 ));
     final question = words.any(_question.contains);
     final future = words.any(_future.contains);
-    final negated = words.any(
-      (word) => _negation.contains(word) || _isNegatedAction(word),
-    );
+    final negated = words.indexed.any((entry) {
+      final (index, word) = entry;
+      final missingAccountReference =
+          index > cueIndex &&
+          index >= 2 &&
+          word == 'مش' &&
+          words[index - 2] == 'من' &&
+          words[index - 1] == 'حساب' &&
+          words.elementAtOrNull(index + 1) == 'موجود';
+      return !missingAccountReference &&
+          (_negation.contains(word) || _isNegatedAction(word));
+    });
     final hypothetical = words.any(
       {
         'عايز',
@@ -221,8 +269,9 @@ VoiceParseResult parseVoiceTransactions(
         'مكنتش',
         'ماكنتش',
         'ماكانش',
-        'لو',
-        'لوكنت',
+        'هشتري',
+        'هشتريها',
+        ..._conditional,
       }.contains,
     );
     final rejected = question || future || negated || hypothetical;
@@ -282,18 +331,33 @@ VoiceParseResult parseVoiceTransactions(
         warnings.add(VoiceWarning.unsupported);
       }
     } else {
-      final found = _findAmounts(
-        part,
-        cueIndex + 1,
-        dates
-            .expand(
-              (date) => Iterable<int>.generate(
-                date.end - date.start,
-                (i) => i + date.start,
-              ),
-            )
-            .toSet(),
-      );
+      final dateIndices = {
+        for (final date in dates)
+          for (var index = date.start; index < date.end; index++) index,
+      };
+      final found = _findAmounts(part, cueIndex + 1, dateIndices);
+      var frontedAmbiguous = false;
+      if (_frontedCues.contains(words[cueIndex]) && cueIndex > 0) {
+        final leadingStart = dates.firstOrNull?.start == 0
+            ? dates.first.end
+            : 0;
+        if (leadingStart < cueIndex && isVoiceNumber(words[leadingStart])) {
+          final leading = _findAmounts(
+            part.sublist(0, cueIndex),
+            leadingStart,
+            dateIndices,
+          );
+          if (leading.length == 1 &&
+              leading.single.start == leadingStart &&
+              leading.single.end == cueIndex &&
+              leading.single.currency != null &&
+              found.isEmpty) {
+            found.add(leading.single);
+          } else {
+            frontedAmbiguous = leading.isNotEmpty;
+          }
+        }
+      }
       verbose?.event(
         'Parser',
         'amount.candidates',
@@ -415,6 +479,7 @@ VoiceParseResult parseVoiceTransactions(
         }
       }
       final ambiguous =
+          frontedAmbiguous ||
           amounts.length > 1 && splits.length != amounts.length - 1;
       verbose?.event(
         'Parser',
@@ -456,7 +521,10 @@ VoiceParseResult parseVoiceTransactions(
         final description = <String>[];
         for (var i = from; i < to; i++) {
           final token = part[i];
-          if (i <= cueIndex ||
+          if ((i == cueIndex ||
+                  i < cueIndex && !implicitPrice && !implicitCost) ||
+              _adversative.contains(token.word) ||
+              (token.word == 'بعدها' && i == to - 1) ||
               (correction >= 0 &&
                   i >=
                       correction -
@@ -568,6 +636,8 @@ List<_Token> _tokenize(String transcript) {
           _expense.contains(rest) ||
           _movements.contains(rest) ||
           _future.contains(rest) ||
+          _adversative.contains(rest) ||
+          _conditional.contains(rest) ||
           _isNegatedAction(rest) ||
           _dateWords.contains(rest) ||
           rest == 'نزل') {
@@ -614,38 +684,40 @@ bool _isNegatedAction(String word) {
       ].any(stem.startsWith);
 }
 
+bool _hasPricePrefix(_Token token, String transcript) =>
+    isVoiceNumber(token.word) &&
+    normalizeVoiceText(
+      transcript.substring(token.start, token.end),
+    ).startsWith('ب');
+
 bool _boundary(List<_Token> tokens, int start, int index) {
   final word = tokens[index].word;
   final previous = tokens[index - 1].word;
   if (const {'.', '!', ';', '؛', '?', '؟'}.contains(previous)) return true;
-  if (_question.contains(word)) return false;
-  if (_income.contains(word) ||
-      _expense.contains(word) ||
-      word == 'نزل' ||
+  final prefix = tokens.getRange(start, index);
+  if (prefix.any((token) => _conditional.contains(token.word))) return false;
+
+  bool completed(String value) =>
+      _income.contains(value) || _expense.contains(value) || value == 'نزل';
+  if (_adversative.contains(word)) {
+    return index + 1 < tokens.length &&
+        completed(tokens[index + 1].word) &&
+        prefix.any((token) => !_punctuation.contains(token.word));
+  }
+  if (completed(word) ||
       _movements.contains(word) ||
       _isNegatedAction(word) ||
       _future.contains(word) && word != 'بكره') {
-    final afterEarlierAction = tokens
-        .getRange(start, index)
-        .any(
-          (token) =>
-              _income.contains(token.word) ||
-              _expense.contains(token.word) ||
-              _movements.contains(token.word) ||
-              _future.contains(token.word) ||
-              _isNegatedAction(token.word) ||
-              token.word == 'نزل',
-        );
+    final afterEarlierAction = prefix.any(
+      (token) =>
+          completed(token.word) ||
+          _movements.contains(token.word) ||
+          _future.contains(token.word) ||
+          _isNegatedAction(token.word),
+    );
     return afterEarlierAction &&
         !_negation.contains(previous) &&
-        !const {
-          'لو',
-          'قصدي',
-          'اقصد',
-          'عايز',
-          'عاوزه',
-          'سوف',
-        }.contains(previous);
+        !const {'قصدي', 'اقصد', 'عايز', 'عاوزه', 'سوف'}.contains(previous);
   }
   return false;
 }
@@ -696,6 +768,41 @@ List<_DateMatch> _dates(List<String> words, DateTime today) {
       } else if (today.weekday == weekdays[word]) {
         result = today;
       }
+    } else if (word == 'يوم' && end < words.length) {
+      final first = voiceNumberWords[words[end]] ?? int.tryParse(words[end]);
+      if (first == null || first < 1) continue;
+      var day = first;
+      end++;
+      if (first < 10 && end < words.length) {
+        final tensAt = words[end] == 'و' ? end + 1 : end;
+        final tens = voiceNumberWords[words.elementAtOrNull(tensAt)];
+        if (tens == 20 ||
+            tens == 30 ||
+            (tens == 10 && tensAt == end && words[end] == 'عشر')) {
+          day += tens!;
+          end = tensAt + 1;
+        }
+      }
+      if (words.elementAtOrNull(end) == 'الشهر') {
+        end++;
+        final qualifier = words.elementAtOrNull(end);
+        final offset = switch (qualifier) {
+          'ده' || 'الحالي' => 0,
+          'الفات' || 'الماضي' => -1,
+          'اللي' when words.elementAtOrNull(end + 1) == 'فات' => -1,
+          _ => null,
+        };
+        if (offset != null) {
+          end += qualifier == 'اللي' ? 2 : 1;
+          if (day <= 31) {
+            final month = DateTime(today.year, today.month + offset);
+            final candidate = DateTime(month.year, month.month, day);
+            if (candidate.month == month.month && !candidate.isAfter(today)) {
+              result = candidate;
+            }
+          }
+        }
+      }
     } else if (RegExp(r'^\d{1,4}[/\-]\d{1,2}([/\-]\d{2,4})?$').hasMatch(word)) {
       final parts = word.split(RegExp('[/\\-]')).map(int.parse).toList();
       final iso = word.startsWith(RegExp(r'^\d{4}-')) && parts.length == 3;
@@ -725,6 +832,24 @@ List<_Amount> _findAmounts(List<_Token> tokens, int start, Set<int> dates) {
     if (dates.contains(i) || !isVoiceNumber(tokens[i].word)) {
       i++;
       continue;
+    }
+    // تمن can mean either eight or the price of an item.
+    if (tokens[i].word == 'تمن') {
+      final following = tokens.elementAtOrNull(i + 1)?.word;
+      final numericContinuation = tokens.elementAtOrNull(
+        following == 'و' ? i + 2 : i + 1,
+      );
+      final tens = voiceNumberWords[numericContinuation?.word];
+      if (!voiceScales.containsKey(following) &&
+          (following == null || !isVoiceCurrency(following)) &&
+          (tens == null ||
+              tens < 20 ||
+              tens > 90 ||
+              tens % 10 != 0 ||
+              numericContinuation?.joined != true)) {
+        i++;
+        continue;
+      }
     }
     final amount = _readAmount(tokens, i, dates);
     results.add(amount);

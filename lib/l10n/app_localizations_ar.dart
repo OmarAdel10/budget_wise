@@ -1875,4 +1875,20 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get voiceSessionChanged =>
       'جلسة الدخول اتغيّرت. اقفل المراجعة وابدأ تاني.';
+
+  @override
+  String get voiceRecoveryConflict =>
+      'في معاملة صوتية تحتاج مراجعة الحساب. سجل الاستعادة محفوظ.';
+
+  @override
+  String get voiceRecoveryPending =>
+      'في معاملة صوتية مستنية الاستعادة المحلية.';
+
+  @override
+  String get voiceRecoveryGuest =>
+      'في معاملة صوتية للضيف مستنية الاستعادة. سجّل خروج وافتح وضع الضيف علشان تراجعها.';
+
+  @override
+  String get voiceRecoveryInstructions =>
+      'راجع المبالغ دي مع الحساب الأصلي. لو الحساب مش متاح، استعده قبل إعادة المحاولة.';
 }

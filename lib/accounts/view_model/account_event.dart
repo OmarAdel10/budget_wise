@@ -28,10 +28,14 @@ class AccountEventCreateAccount extends AccountEvent {
 
 class AccountEventEditAccount extends AccountEvent {
   final AccountModel model;
-  const AccountEventEditAccount({required this.model});
+  final DateTime expectedUpdatedAt;
+  const AccountEventEditAccount({
+    required this.model,
+    required this.expectedUpdatedAt,
+  });
 
   @override
-  List<Object> get props => [model];
+  List<Object> get props => [model, expectedUpdatedAt];
 }
 
 class AccountEventUpdateUpdatedAtField extends AccountEvent {
@@ -124,4 +128,16 @@ class AccountEventUpdateExpiry extends AccountEvent {
 
   @override
   List<Object> get props => [accountId, newExpiry];
+}
+
+class AccountEventActivateVoiceOwner extends AccountEvent {
+  const AccountEventActivateVoiceOwner(this.owner, this.completed);
+  final String owner;
+  final Completer<void> completed;
+}
+
+class AccountEventApplyContribution extends AccountEvent {
+  const AccountEventApplyContribution(this.accounts, this.completed);
+  final List<AccountModel> accounts;
+  final Completer<void> completed;
 }

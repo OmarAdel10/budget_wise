@@ -5,10 +5,37 @@ import org.json.JSONObject
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
+internal enum class VoiceFailure(val code: String, val checkpoint: String, val message: String,
+    val recoverable: Boolean = true, val action: String = "retry_recording") {
+    AUDIO_INIT("audio_init", "capture", "Android could not initialize or start AudioRecord."),
+    ASSET_MISSING("asset_missing", "model", "A required bundled model asset could not be opened.", false, "rebuild_apk"),
+    CONFIG_INVALID("configuration_invalid", "model", "The bundled model configuration is invalid.", false, "rebuild_apk"),
+    CHECKSUM("checksum_mismatch", "model", "An extracted model asset did not match its checksum.", false, "rebuild_apk"),
+    STORAGE("storage_unavailable", "model", "Private model storage is unavailable or has insufficient space.", true, "check_device_storage"),
+    LINKAGE("runtime_linkage", "model", "The Moonshine native library could not be linked.", false, "check_apk_abi"),
+    LOAD("runtime_initialization", "model", "The Moonshine runtime could not initialize the verified model.", false, "check_runtime_and_model"),
+    INFERENCE("native_inference", "inference", "Moonshine could not decode PCM or returned no transcript.");
+
+    fun details(session: String?) = mapOf(
+        "native_code" to code, "checkpoint" to checkpoint, "session" to session,
+        "recoverable" to recoverable, "recovery_action" to action, "error_message" to message,
+    )
+}
+
+internal class VoiceStageException(val failure: VoiceFailure, cause: Throwable? = null) :
+    IllegalStateException(failure.message, cause)
+
+internal fun voiceFailure(error: Throwable, fallback: VoiceFailure): VoiceFailure = when (error) {
+    is VoiceStageException -> error.failure
+    is LinkageError -> VoiceFailure.LINKAGE
+    else -> fallback
+}
+
 internal class VoiceLog {
     @Volatile var enabled = false
     @Volatile var performance = false
     @Volatile var transcripts = false
+    @Volatile var rawTranscripts = false
 
     fun event(
         component: String,
@@ -35,7 +62,14 @@ internal class VoiceLog {
                 .put("session", session ?: "startup")
             fields().forEach { (key, value) -> row.put(key, value ?: JSONObject.NULL) }
             if (error != null) {
-                row.put("error_type", error.javaClass.simpleName)
+                row.put("error_type", (error.cause ?: error).javaClass.simpleName)
+                val safe = when (component) {
+                    "Audio" -> voiceFailure(error, VoiceFailure.AUDIO_INIT)
+                    "Model" -> voiceFailure(error, VoiceFailure.LOAD)
+                    "STT" -> voiceFailure(error, VoiceFailure.INFERENCE)
+                    else -> null
+                }
+                safe?.details(session)?.forEach { (key, value) -> row.put(key, value ?: JSONObject.NULL) }
                 row.put("stack", org.json.JSONArray(error.stackTrace.take(8).map {
                     "${it.className}.${it.methodName}:${it.lineNumber}"
                 }))

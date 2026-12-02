@@ -5,6 +5,7 @@ import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 
 import '../diagnostics/voice_diagnostics.dart';
 import '../parser/voice_parser.dart';
+import 'voice_account_match.dart';
 
 bool _containsPhrase(String text, String phrase) {
   final normalized = normalizeVoiceText(phrase);
@@ -16,7 +17,7 @@ List<AccountModel> voiceAccounts(List<AccountModel> accounts, String userId) =>
         .where(
           (account) =>
               account.id.isNotEmpty &&
-              (account.userId.isEmpty || account.userId == userId) &&
+              account.userId == userId &&
               account.accountType != AccountType.gold &&
               RegExp(r'^[A-Z]{3}$').hasMatch(account.currency),
         )
@@ -77,66 +78,23 @@ AccountModel? suggestVoiceAccount(
     return result;
   }
 
-  final text = normalizeVoiceText(draft.description);
-  final named = accounts
-      .where(
-        (account) => [
-          account.title,
-          if (account.cardBankName != null) account.cardBankName!,
-          if (account.walletProvider != null) account.walletProvider!,
-        ].any((name) => _containsPhrase(text, name)),
-      )
-      .toList();
-  if (named.isNotEmpty) {
-    return report(
-      'exact_account_phrase',
-      named.length,
-      named.length == 1 ? named.single : null,
-    );
-  }
-  final types = <AccountType>{
-    if (['كاش', 'نقدي', 'نقدا'].any((word) => _containsPhrase(text, word)))
-      AccountType.cash,
-    if ([
-      'البنك',
-      'الفيزا',
-      'فيزا',
-      'ميزة',
-      'الكارت',
-    ].any((word) => _containsPhrase(text, word)))
-      AccountType.card,
-    if ([
-      'المحفظة',
-      'فودافون كاش',
-      'اتصالات كاش',
-      'اورنج كاش',
-    ].any((word) => _containsPhrase(text, word)))
-      AccountType.wallet,
-  };
-  if (types.isNotEmpty) {
-    if (types.contains(AccountType.wallet)) types.remove(AccountType.cash);
-    final matches = accounts
-        .where((account) => types.contains(account.accountType))
-        .toList();
-    return report(
-      'account_type_alias',
-      matches.length,
-      matches.length == 1 ? matches.single : null,
-    );
-  }
-  final eligible = accounts
-      .where((a) => draft.currency == null || a.currency == draft.currency)
-      .toList();
-  final defaults = eligible.where((a) => a.isDefault).toList();
-  return report(
-    defaults.length == 1 ? 'default_account' : 'only_currency_eligible_account',
-    eligible.length,
-    defaults.length == 1
-        ? defaults.single
-        : eligible.length == 1
-        ? eligible.single
-        : null,
+  final match = matchVoiceAccount(
+    text: draft.source,
+    currency: draft.currency,
+    candidates: [
+      for (final account in accounts)
+        (
+          account: account,
+          title: account.title,
+          kind: account.accountType.name,
+          currency: account.currency,
+          isDefault: account.isDefault,
+          bank: account.cardBankName,
+          walletProvider: account.walletProvider,
+        ),
+    ],
   );
+  return report(match.strategy, match.matches, match.account);
 }
 
 CategoryModel? suggestVoiceCategory(

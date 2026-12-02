@@ -150,7 +150,10 @@ class _EditAccountScreenState extends State<EditAccountScreen>
       );
 
       context.read<AccountBloc>().add(
-        AccountEventEditAccount(model: updatedAccount),
+        AccountEventEditAccount(
+          model: updatedAccount,
+          expectedUpdatedAt: widget.account.updatedAt,
+        ),
       );
       Navigator.of(context).pop(updatedAccount);
     }

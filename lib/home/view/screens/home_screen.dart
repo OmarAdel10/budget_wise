@@ -1,3 +1,4 @@
+import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/home/view/widgets/home_recent_transactions_header.dart';
 import 'package:budget_wise/home/view/widgets/home_static_header.dart';
 import 'package:budget_wise/shared/data/services/search_service.dart';
@@ -116,6 +117,95 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         body: Column(
           children: [
+            StreamBuilder<void>(
+              stream: context.read<TransactionBloc>().voiceRecoveryUpdates,
+              builder: (context, _) {
+                final bloc = context.read<TransactionBloc>();
+                final guestPending = bloc.guestVoiceRecoveryPending;
+                if (bloc.voiceRecoveryPending == 0 &&
+                    bloc.voiceRecoveryConflicts == 0 &&
+                    !guestPending) {
+                  return const SizedBox.shrink();
+                }
+                return ListTile(
+                  leading: const Icon(Icons.sync_problem),
+                  title: Text(
+                    bloc.voiceRecoveryConflicts > 0
+                        ? context.l10n.voiceRecoveryConflict
+                        : bloc.voiceRecoveryPending > 0
+                        ? context.l10n.voiceRecoveryPending
+                        : context.l10n.voiceRecoveryGuest,
+                  ),
+                  onTap: bloc.voiceRecoveryRecords.isEmpty
+                      ? null
+                      : () {
+                          final records = bloc.voiceRecoveryRecords;
+                          final accounts = context
+                              .read<AccountBloc>()
+                              .state
+                              .accountsList;
+                          showDialog<void>(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              title: Text(context.l10n.voiceRecoveryConflict),
+                              content: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      context.l10n.voiceRecoveryInstructions,
+                                    ),
+                                    for (final record in records)
+                                      ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(
+                                          '${record.transactionAmount} ${record.transactionCurrency}',
+                                        ),
+                                        subtitle: Text(
+                                          [
+                                            MaterialLocalizations.of(
+                                              context,
+                                            ).formatShortDate(
+                                              record.transactionDate,
+                                            ),
+                                            if (accounts
+                                                    .where(
+                                                      (a) =>
+                                                          a.id ==
+                                                          record.accountId,
+                                                    )
+                                                    .firstOrNull
+                                                case final account?)
+                                              account.title,
+                                          ].join(' · '),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  child: Text(
+                                    MaterialLocalizations.of(
+                                      context,
+                                    ).closeButtonLabel,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                  trailing: bloc.voiceRecoveryPending == 0
+                      ? null
+                      : TextButton(
+                          onPressed: bloc.retryVoiceRecovery,
+                          child: Text(context.l10n.retry),
+                        ),
+                );
+              },
+            ),
             ValueListenableBuilder<DateTime>(
               valueListenable: _selectedMonthNotifier,
               builder: (context, date, _) {

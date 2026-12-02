@@ -71,6 +71,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   bool _openSettings = false;
   String? _message;
   String? _sessionUserId;
+  String? _recordingSessionId;
   VoiceTrace? _trace;
   int? _phaseStartedMs;
   bool _summarySent = false;
@@ -127,9 +128,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     );
   }
 
-  void _cancelNative(VoiceTrace? trace) {
+  void _cancelNative(String sessionId, VoiceTrace? trace) {
     unawaited(
-      VoiceInput.cancel(trace).catchError((Object error, StackTrace stack) {
+      VoiceInput.cancel(sessionId).catchError((Object error, StackTrace stack) {
         trace?.event(
           'Audio',
           'cancel.failed',
@@ -174,7 +175,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         state == AppLifecycleState.inactive) {
       return;
     }
-    if (_phase == _Phase.recording || _phase == _Phase.processing) {
+    if (_phase == _Phase.requesting ||
+        _phase == _Phase.recording ||
+        _phase == _Phase.processing) {
       _cancelCapture(context.l10n.voiceInterrupted, 'app_interrupted');
     }
   }
@@ -187,7 +190,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     _request++;
     _levelTimer?.cancel();
     _elapsed.stop();
-    _cancelNative(_trace);
+    final sessionId = _recordingSessionId;
+    _recordingSessionId = null;
+    if (sessionId != null) _cancelNative(sessionId, _trace);
     _recordingMetrics['recording_ui_ms'] = VoiceDiagnostics.performance
         ? _elapsed.elapsedMilliseconds
         : null;
@@ -215,11 +220,8 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     WidgetsBinding.instance.removeObserver(this);
     _request++;
     _levelTimer?.cancel();
-    if (_phase == _Phase.recording ||
-        _phase == _Phase.requesting ||
-        _phase == _Phase.processing) {
-      _cancelNative(_trace);
-    }
+    final sessionId = _recordingSessionId;
+    if (sessionId != null) _cancelNative(sessionId, _trace);
     for (final draft in _drafts) {
       draft.dispose();
     }
@@ -229,9 +231,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   Future<void> _start() async {
     if (_phase != _Phase.idle && _phase != _Phase.review) return;
     _finishSession('CANCELLED');
-    final trace = VoiceDiagnostics.enabled
-        ? VoiceDiagnostics.session(const Uuid().v4())
-        : null;
+    final sessionId = const Uuid().v4();
+    _recordingSessionId = sessionId;
+    final trace = VoiceDiagnostics.session(sessionId);
     _trace = trace;
     _summarySent = false;
     _recordingMetrics = {};
@@ -283,6 +285,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       );
       if (!mounted || request != _request) return;
       if (!permission.isGranted) {
+        _recordingSessionId = null;
         setState(() {
           _transition(_Phase.idle, 'permission_denied');
           _openSettings = permission.isPermanentlyDenied;
@@ -293,10 +296,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         _finishSession('PERMISSION_DENIED');
         return;
       }
-      await VoiceInput.start(trace);
+      await VoiceInput.start(sessionId);
       if (!mounted || request != _request) {
         trace?.event('Audio', 'start.result_stale');
-        await VoiceInput.cancel(trace);
+        _cancelNative(sessionId, trace);
         return;
       }
       _elapsed
@@ -310,18 +313,19 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         const Duration(milliseconds: 120),
         (_) => _readLevel(request),
       );
-    } on PlatformException catch (error, stack) {
+    } on Object catch (error, stack) {
+      final code = error is PlatformException ? error.code : 'recording';
       trace?.event(
         'Audio',
         'start.failed',
         level: VoiceLogLevel.error,
         error: error,
         stack: stack,
-        reason: _platformReason(error.code),
+        reason: _platformReason(code),
       );
       if (mounted && request == _request) {
         _cancelCapture(
-          _recordingError(error.code),
+          _recordingError(code),
           'start_failed',
           outcome: 'RECORDING_ERROR',
         );
@@ -364,7 +368,8 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   }
 
   Future<void> _stop() async {
-    if (_phase != _Phase.recording) return;
+    final sessionId = _recordingSessionId;
+    if (_phase != _Phase.recording || sessionId == null) return;
     final request = _request;
     final trace = _trace;
     final stopStarted = trace?.elapsedMs;
@@ -373,7 +378,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     _elapsed.stop();
     setState(() => _transition(_Phase.processing, 'recording_stopped'));
     try {
-      final result = await VoiceInput.stop(trace);
+      final result = await VoiceInput.stop(sessionId);
       if (!mounted || request != _request) {
         trace?.event(
           'STT',
@@ -382,6 +387,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         );
         return;
       }
+      _recordingSessionId = null;
       final transcript = result['text'] as String? ?? '';
       if (trace != null) {
         _recordingMetrics = {
@@ -399,13 +405,13 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             'stop_to_transcript_ms': trace.elapsedMs! - stopStarted!,
           },
         };
+        final raw = result['rawText'] as String?;
+        if (raw != null) trace.exactTranscript(raw);
         if (VoiceDiagnostics.transcripts) {
-          final raw = result['rawText'] as String?;
           if (raw != null) {
             trace.event(
               'STT',
-              'transcript.raw',
-              level: VoiceLogLevel.debug,
+              'transcript.native_redacted',
               fields: () => {
                 'text': VoiceDiagnostics.safeSpeech(
                   raw,
@@ -414,6 +420,16 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               },
             );
           }
+          trace.event(
+            'STT',
+            'transcript.trimmed',
+            fields: () => {
+              'text': VoiceDiagnostics.safeSpeech(
+                transcript,
+                includeAmounts: VoiceDiagnostics.finances,
+              ),
+            },
+          );
         }
       }
       final parserStarted = trace?.elapsedMs;
@@ -470,6 +486,32 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             operation: draft.id,
           )?.id;
           _drafts.add(draft);
+          trace?.event(
+            'Draft',
+            'draft.editable',
+            operation: draft.id,
+            fields: () => {
+              'type': draft.type.name,
+              'has_amount': original.amount != null,
+              'has_account': draft.accountId != null,
+              'has_category': draft.categoryId != null,
+              'warnings': original.warnings
+                  .map((warning) => warning.name)
+                  .toList(),
+              if (VoiceDiagnostics.finances &&
+                  VoiceDiagnostics.permitsSpeech(original.source)) ...{
+                'amount': original.amount == null
+                    ? null
+                    : formatVoiceAmount(original.amount!),
+                'currency': VoiceDiagnostics.safeCurrency(original.currency),
+                'date': original.date.toIso8601String(),
+                if (VoiceDiagnostics.transcripts)
+                  'description': VoiceDiagnostics.safeSpeech(
+                    original.description,
+                  ),
+              },
+            },
+          );
         }
         _transition(_Phase.review, 'drafts_prepared');
       });

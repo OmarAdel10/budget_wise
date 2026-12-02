@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,11 @@ abstract final class VoiceInput {
   static const _channel = MethodChannel('com.budget_wise/voice');
   static final _pendingLogs = <Map<String, Object>>[];
   static Timer? _flushTimer;
+  static bool _forwarding = false;
+  static int _failedBatches = 0;
+  static int _droppedEvents = 0;
+  static final _forwardingClock = Stopwatch()..start();
+  static int? _lastForwardingReport;
 
   static Future<void> initializeDiagnostics() async {
     if (!VoiceDiagnostics.enabled) return;
@@ -30,6 +36,7 @@ abstract final class VoiceInput {
       await _channel.invokeMethod<void>('configureDiagnostics', {
         'performance': VoiceDiagnostics.performance,
         'transcripts': VoiceDiagnostics.transcripts,
+        'raw_transcripts': VoiceDiagnostics.rawTranscripts,
         'financial': VoiceDiagnostics.finances,
         'verbose_parser': VoiceDiagnostics.verbose,
       });
@@ -61,6 +68,10 @@ abstract final class VoiceInput {
         'operation': original['operation'],
       });
     }
+    if (_pendingLogs.length >= 128) {
+      _reportDrop('forwarding_queue_full', events: 1);
+      return;
+    }
     _pendingLogs.add({'tag': tag, 'level': level, 'line': bounded});
     if (_pendingLogs.length >= 64) {
       _flushLogs();
@@ -72,25 +83,60 @@ abstract final class VoiceInput {
   static void _flushLogs() {
     _flushTimer?.cancel();
     _flushTimer = null;
+    if (_forwarding || _pendingLogs.isEmpty) return;
     final batch = List.of(_pendingLogs);
     _pendingLogs.clear();
-    unawaited(
-      _channel
+    _forwarding = true;
+    unawaited(_forward(batch));
+  }
+
+  static Future<void> _forward(List<Map<String, Object>> batch) async {
+    try {
+      await _channel
           .invokeMethod<void>('diagnosticLogs', batch)
-          .catchError((Object _) {}),
+          .timeout(const Duration(seconds: 2));
+    } on Object catch (error) {
+      _failedBatches++;
+      _reportDrop(
+        error is TimeoutException
+            ? 'forwarding_timeout'
+            : 'platform_delivery_failed',
+        events: batch.length,
+      );
+    } finally {
+      _forwarding = false;
+      _flushLogs();
+    }
+  }
+
+  static void _reportDrop(String reason, {required int events}) {
+    _droppedEvents += events;
+    final elapsed = _forwardingClock.elapsedMilliseconds;
+    final previous = _lastForwardingReport;
+    if (previous != null && elapsed - previous < 10000) return;
+    _lastForwardingReport = elapsed;
+    developer.log(
+      jsonEncode({
+        'event': 'diagnostic.forwarding_failed',
+        'reason': reason,
+        'failed_batches': _failedBatches,
+        'dropped_events': _droppedEvents,
+      }),
+      name: 'BW.Voice',
+      level: 900,
     );
   }
 
-  static Future<void> start([VoiceTrace? trace]) =>
-      _channel.invokeMethod<void>('start', trace?.id);
-  static Future<void> cancel([VoiceTrace? trace]) =>
-      _channel.invokeMethod<void>('cancel', trace?.id);
+  static Future<void> start(String sessionId) =>
+      _channel.invokeMethod<void>('start', sessionId);
+  static Future<void> cancel(String sessionId) =>
+      _channel.invokeMethod<void>('cancel', sessionId);
 
   static Future<double> level() async =>
       (await _channel.invokeMethod<double>('level')) ?? 0;
 
-  static Future<Map<String, Object?>> stop([VoiceTrace? trace]) async =>
-      (await _channel.invokeMapMethod<String, Object?>('stop', trace?.id)) ??
+  static Future<Map<String, Object?>> stop(String sessionId) async =>
+      (await _channel.invokeMapMethod<String, Object?>('stop', sessionId)) ??
       const {};
 
   static Future<Map<String, Object?>> evaluatePcm(

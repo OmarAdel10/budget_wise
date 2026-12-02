@@ -785,5 +785,9 @@
     }
   },
   "voiceSaveError": "Could not confirm the local save. Check the drafts and retry the remaining ones.",
-  "voiceSessionChanged": "Your session changed. Close this review and start again."
+  "voiceSessionChanged": "Your session changed. Close this review and start again.",
+  "voiceRecoveryConflict": "A voice transaction needs reconciliation. Its recovery record is kept.",
+  "voiceRecoveryPending": "A voice transaction is awaiting local recovery.",
+  "voiceRecoveryGuest": "A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.",
+  "voiceRecoveryInstructions": "Compare these amounts with the original account. If the account is unavailable, restore it before retrying."
 }

@@ -51,6 +51,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                     if (BuildConfig.DEBUG) {
                         diagnostics.performance = call.argument<Boolean>("performance") == true
                         diagnostics.transcripts = call.argument<Boolean>("transcripts") == true
+                        diagnostics.rawTranscripts = call.argument<Boolean>("raw_transcripts") == true
                         diagnostics.enabled = true
                         diagnostics.event("Voice", "startup.ready") {
                             mapOf("version" to BuildConfig.VERSION_NAME, "build_mode" to "debug",
@@ -60,7 +61,8 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                                     PackageManager.PERMISSION_GRANTED), "runtime" to RUNTIME,
                                 "verbose_parser" to call.argument<Boolean>("verbose_parser"),
                                 "financial" to call.argument<Boolean>("financial"),
-                                "transcripts" to diagnostics.transcripts, "performance" to diagnostics.performance)
+                                "transcripts" to diagnostics.transcripts, "raw_transcripts" to diagnostics.rawTranscripts,
+                                "performance" to diagnostics.performance)
                         }
                     }
                     result.success(null)
@@ -69,7 +71,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                     diagnostics.forward(call.arguments as? List<*>)
                     result.success(null)
                 }
-                "start" -> start(result, id)
+                "start" -> if (id == null) result.error("recording", null, null) else start(result, id)
                 "level" -> {
                     val session = capture
                     if (session == null || session.failed) {
@@ -80,7 +82,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                 }
                 "stop" -> finishCapture(result, id)
                 "cancel" -> {
-                    cancel("dart_request", id)
+                    if (id != null) cancel("dart_request", id)
                     result.success(null)
                 }
                 // The diagnostic entry point uses the same preprocessing and native inference.
@@ -203,7 +205,8 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
             diagnostics.event("Audio", "recorder.initialization_failed", id, Log.ERROR, failure) {
                 mapOf("reason" to "audio_record_initialization", "recoverable" to true)
             }
-            result.error("recording", null, null)
+            val detail = voiceFailure(failure, VoiceFailure.AUDIO_INIT)
+            result.error("recording", detail.message, detail.details(id))
         }
     }
 
@@ -268,7 +271,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
 
     private fun finishCapture(result: MethodChannel.Result, id: String?) {
         val session = capture
-        if (session == null) {
+        if (session == null || id == null || session.id != id) {
             diagnostics.event("Audio", "stop.rejected", id, Log.WARN) { mapOf("reason" to "no_active_capture") }
             result.error("recording", null, null)
             return
@@ -302,6 +305,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
         }
         inferenceWorker.execute {
             var code = "model"
+            var detail: VoiceFailure? = null
             var value: Map<String, Any?>? = null
             try {
                 if (!request.cancelled) {
@@ -331,7 +335,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                         }
                         value = mapOf(
                             "text" to text,
-                            "rawText" to raw.takeIf { BuildConfig.DEBUG && diagnostics.transcripts },
+                            "rawText" to raw.takeIf { BuildConfig.DEBUG && (diagnostics.transcripts || diagnostics.rawTranscripts) },
                             "modelInitializationMs" to initializationMs.takeIf { diagnostics.performance },
                             "audio" to audio,
                             "preprocessMs" to (inferenceStart - ready).takeIf { diagnostics.performance },
@@ -346,24 +350,23 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                     }
                 }
             } catch (failure: Exception) {
+                detail = voiceFailure(failure, if (code == "model") VoiceFailure.LOAD else VoiceFailure.INFERENCE)
                 diagnostics.event(if (code == "model") "Model" else "STT", "recognition.failed",
-                    request.id, Log.ERROR, failure) {
-                    mapOf("reason" to code, "recoverable" to true)
-                }
+                    request.id, Log.ERROR, failure) { mapOf("reason" to code) }
             } catch (failure: LinkageError) {
                 code = "model"
-                diagnostics.event("Model", "native.linkage_failed", request.id, Log.ASSERT, failure) {
-                    mapOf("reason" to "runtime_linkage", "recoverable" to false)
-                }
+                detail = VoiceFailure.LINKAGE
+                diagnostics.event("Model", "native.linkage_failed", request.id, Log.ASSERT, failure)
             } finally {
                 pcm.fill(0)
                 diagnostics.event("Audio", "buffer.cleared", request.id, Log.DEBUG)
             }
-            main.post { complete(request, code, value) }
+            main.post { complete(request, code, value, detail) }
         }
     }
 
-    private fun complete(request: Inference, code: String, value: Map<String, Any?>? = null) {
+    private fun complete(request: Inference, code: String, value: Map<String, Any?>? = null,
+        detail: VoiceFailure? = null) {
         processing = null
         if (request.cancelled) {
             diagnostics.event("STT", "result.discarded", request.id) { mapOf("reason" to "cancelled") }
@@ -372,7 +375,7 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
         }
         when {
             request.cancelled -> request.result.error("cancelled", null, null)
-            value == null -> request.result.error(code, null, null)
+            value == null -> request.result.error(code, detail?.message, detail?.details(request.id))
             else -> request.result.success(value)
         }
     }
@@ -389,7 +392,8 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
     }
 
     private fun cancel(reason: String, id: String? = null) {
-        val activeId = capture?.id ?: processing?.id ?: id
+        val activeId = capture?.id ?: processing?.id
+        if (id != null && activeId != id) return
         if (activeId != null) diagnostics.event("Audio", "recording.cancelled", activeId) {
             mapOf("reason" to reason, "inference_pending" to (processing != null))
         }
@@ -437,14 +441,24 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
         }
         val root = File(context.noBackupFilesDir, MODEL)
         val staging = File(context.noBackupFilesDir, "$MODEL.tmp")
-        val entries = context.assets.open("$MODEL/SHA256SUMS").bufferedReader().useLines { lines ->
-            lines.associate {
-                val (sha, name) = it.trim().split(Regex("\\s+"), limit = 2)
-                require(sha.matches(Regex("[0-9a-f]{64}")) && name.matches(Regex("[a-z_.]+")))
-                name to sha
-            }
+        fun openAsset(name: String): InputStream = try {
+            context.assets.open("$MODEL/$name")
+        } catch (failure: java.io.IOException) {
+            throw VoiceStageException(VoiceFailure.ASSET_MISSING, failure)
         }
-        check(entries.isNotEmpty())
+        val entries = try {
+            openAsset("SHA256SUMS").bufferedReader().useLines { lines ->
+                lines.associate {
+                    val (sha, name) = it.trim().split(Regex("\\s+"), limit = 2)
+                    require(sha.matches(Regex("[0-9a-f]{64}")) && name in ASSET_BYTES)
+                    name to sha
+                }.also { require(it.keys == ASSET_BYTES.keys) }
+            }
+        } catch (failure: VoiceStageException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw VoiceStageException(VoiceFailure.CONFIG_INVALID, failure)
+        }
         fun valid(directory: File, phase: String): Boolean {
             var allValid = true
             for ((name, digest) in entries) {
@@ -469,22 +483,27 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
                 mapOf("expected_files" to org.json.JSONArray(entries.keys), "reason" to "missing_or_checksum_mismatch")
             }
             staging.deleteRecursively()
-            check(staging.mkdirs())
+            if (context.noBackupFilesDir.usableSpace < ASSET_BYTES.values.sum() || !staging.mkdirs()) {
+                throw VoiceStageException(VoiceFailure.STORAGE)
+            }
             try {
                 for (name in entries.keys) {
                     try {
-                        context.assets.open("$MODEL/$name").use { source ->
+                        openAsset(name).use { source ->
                             File(staging, name).outputStream().use { source.copyTo(it) }
                         }
                     } catch (error: Exception) {
                         diagnostics.event("Model", "asset.extraction_failed", id, Log.ERROR, error) {
                             mapOf("name" to name, "reason" to "bundled_asset_read_or_private_write_failed")
                         }
-                        throw error
+                        if (error is VoiceStageException) throw error
+                        throw VoiceStageException(VoiceFailure.STORAGE, error)
                     }
                 }
-                check(valid(staging, "extracted"))
-                check(root.deleteRecursively() && staging.renameTo(root))
+                if (!valid(staging, "extracted")) throw VoiceStageException(VoiceFailure.CHECKSUM)
+                if (!root.deleteRecursively() || !staging.renameTo(root)) {
+                    throw VoiceStageException(VoiceFailure.STORAGE)
+                }
                 diagnostics.event("Model", "extraction.completed", id) {
                     mapOf("duration_ms" to (SystemClock.elapsedRealtime() - extractionStarted).takeIf { diagnostics.performance })
                 }
@@ -501,8 +520,8 @@ internal class VoiceInputChannel(private val context: Context, messenger: Binary
             engine.loadFromFiles(root.absolutePath, JNI.MOONSHINE_MODEL_ARCH_TINY_STREAMING)
             check(engine.isLoaded)
         } catch (failure: Exception) {
-            engine.close()
-            throw failure
+            runCatching { engine.close() }
+            throw VoiceStageException(VoiceFailure.LOAD, failure)
         }
         initializationMs = SystemClock.elapsedRealtime() - loadStarted
         recognizer = engine

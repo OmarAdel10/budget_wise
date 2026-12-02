@@ -1,3 +1,5 @@
+import 'package:budget_wise/accounts/view_model/account_state.dart';
+import 'package:budget_wise/sst/data/service/voice_recovery_conflict.dart';
 import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:async';
 import 'dart:developer';
@@ -28,8 +30,48 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
   final AuthRepository authRepository;
 
   // Persisted beside the transaction to recover an interrupted balance update.
+  final _retainedVoiceTransactions = <String, TransactionModel>{};
   final _pendingVoiceTransactions = <String, TransactionModel>{};
   final _voiceSavesInFlight = <String>{};
+  final _voiceConflicts = <String, String>{};
+  final _voiceRecoveryUpdates = StreamController<void>.broadcast();
+  late final StreamSubscription<dynamic> _voiceAuthSubscription;
+
+  Stream<void> get voiceRecoveryUpdates => _voiceRecoveryUpdates.stream;
+  Iterable<TransactionModel> get _ownedRecoveryTransactions sync* {
+    final owner = authRepository.currentUser?.uid ?? '';
+    yield* _pendingVoiceTransactions.values.where((tx) => tx.userId == owner);
+    yield* state.transactionsList.where(
+      (tx) =>
+          tx.userId == owner &&
+          !_pendingVoiceTransactions.containsKey(tx.id) &&
+          accountBloc.hasVoiceBalance(tx.id),
+    );
+  }
+
+  int get voiceRecoveryPending => _ownedRecoveryTransactions.length;
+  int get voiceRecoveryConflicts =>
+      _ownedRecoveryTransactions
+          .where((tx) => _voiceConflicts.containsKey(tx.id))
+          .length +
+      (accountBloc.hasUnboundLegacyVoiceBalance ? 1 : 0);
+
+  bool get guestVoiceRecoveryPending =>
+      authRepository.currentUser != null &&
+      (_pendingVoiceTransactions.values.any((tx) => tx.userId.isEmpty) ||
+          _retainedVoiceTransactions.values.any((tx) => tx.userId.isEmpty));
+
+  List<TransactionModel> get voiceRecoveryRecords =>
+      _ownedRecoveryTransactions.toList();
+
+  bool _canSyncTransaction(TransactionModel tx) =>
+      !_pendingVoiceTransactions.containsKey(tx.id) &&
+      !_voiceSavesInFlight.contains(tx.id) &&
+      !accountBloc.hasVoiceBalance(tx.id);
+
+  void _notifyRecovery() {
+    if (!_voiceRecoveryUpdates.isClosed) _voiceRecoveryUpdates.add(null);
+  }
 
   TransactionBloc({
     required this.settingsBloc,
@@ -44,12 +86,43 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       );
     }
 
-    authRepository.authStateChanges.listen((user) {
-      if (isClosed) return;
-      _resumeVoiceSaves(user?.uid ?? '');
-      if (user != null && settingsBloc.state.model.hasLoggedIn) {
+    for (final tx in _pendingVoiceTransactions.values) {
+      accountBloc.holdPreparedVoiceBalance(tx);
+    }
+    accountBloc.bindLegacyVoiceBalances([
+      ..._pendingVoiceTransactions.values,
+      ...state.transactionsList,
+      ..._retainedVoiceTransactions.values,
+    ]);
+    on<TransactionEventActivateVoiceOwner>((event, emit) async {
+      await accountBloc.activateVoiceOwner(event.owner);
+      if ((authRepository.currentUser?.uid ?? '') != event.owner) return;
+      final transactions = <String, TransactionModel>{};
+      for (final tx in state.transactionsList) {
+        if (tx.userId == event.owner ||
+            tx.userId.isEmpty && !accountBloc.hasVoiceBalance(tx.id)) {
+          transactions[tx.id] = tx;
+        } else if (accountBloc.hasVoiceBalance(tx.id)) {
+          _retainedVoiceTransactions[tx.id] = tx;
+        }
+      }
+      for (final tx in _retainedVoiceTransactions.values.toList()) {
+        if (tx.userId == event.owner) {
+          transactions.putIfAbsent(tx.id, () => tx);
+          _retainedVoiceTransactions.remove(tx.id);
+        }
+      }
+      final list = transactions.values.toList();
+      _emitUpdatedState(emit, state.copyWith(transactionsList: list));
+      categoryBloc.add(CategoryEventRefreshTotals(transactions: list));
+      _notifyRecovery();
+      _resumeVoiceSaves(event.owner);
+      if (event.owner.isNotEmpty && settingsBloc.state.model.hasLoggedIn) {
         add(const TransactionEventFetchAll());
       }
+    });
+    _voiceAuthSubscription = authRepository.authStateChanges.listen((user) {
+      if (!isClosed) add(TransactionEventActivateVoiceOwner(user?.uid ?? ''));
     });
     on<TransactionEventCreateTransaction>((event, emit) async {
       final completion = event.localCompletion;
@@ -90,12 +163,26 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           },
         );
         if (voice) {
-          _validateVoiceTransaction(
-            event.transaction,
-            userId,
-            checkCategory: previous == null,
-            trace: trace,
-          );
+          if (event.transaction.userId != userId) {
+            throw const VoiceRecoveryConflict(
+              'authentication_changed',
+              temporary: true,
+            );
+          }
+          if (pending != null &&
+              accountBloc.hasLegacyVoiceBalance(transactionId)) {
+            throw const VoiceRecoveryConflict(
+              'legacy_balance_snapshot_unverified',
+            );
+          }
+          if (pending != null || existing == null) {
+            _validateVoiceTransaction(
+              event.transaction,
+              userId,
+              checkCategory: previous == null,
+              trace: trace,
+            );
+          }
           if (previous != null) {
             final submitted = event.transaction.toMap();
             if (previous.toMap().entries.any(
@@ -104,11 +191,14 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
                   submitted[entry.key] != entry.value,
             )) {
               record('duplicate.payload_mismatch', component: 'Recovery');
-              throw StateError('Transaction ID is already in use');
+              throw const VoiceRecoveryConflict(
+                'conflicting_transaction_payload',
+              );
             }
           }
           if (pending == null && existing != null) {
             record('duplicate.acknowledged_existing', component: 'Recovery');
+            await _releasePublishedBalance(existing, trace);
             completion.complete();
             return;
           }
@@ -131,6 +221,8 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           );
           final prepareStarted = trace?.elapsedMs;
           _pendingVoiceTransactions[transactionId] = newTransaction;
+          accountBloc.holdPreparedVoiceBalance(newTransaction);
+          _notifyRecovery();
           await HydratedBloc.storage.write(storageToken, toJson(state));
           record(
             'prepare.persisted',
@@ -197,6 +289,12 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           final balanceWriteStarted = trace?.elapsedMs;
           record('balance.snapshot_started');
           await accountBloc.confirmLocalBalanceSnapshot();
+          if ((authRepository.currentUser?.uid ?? '') != userId) {
+            throw const VoiceRecoveryConflict(
+              'authentication_changed',
+              temporary: true,
+            );
+          }
           record(
             'balance.snapshot_persisted',
             fields: () => {
@@ -206,6 +304,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           );
           checkpoint = 'publish_transaction';
           _pendingVoiceTransactions.remove(transactionId);
+          final conflict = _voiceConflicts.remove(transactionId);
           try {
             if (existing == null) {
               _insertCreatedTransaction(newTransaction, emit);
@@ -223,11 +322,13 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             );
           } catch (_) {
             _pendingVoiceTransactions[transactionId] = newTransaction;
+            if (conflict != null) _voiceConflicts[transactionId] = conflict;
             record('checkpoint.retained', component: 'Recovery');
             rethrow;
           }
-          accountBloc.forgetConfirmedVoiceBalance(transactionId);
-          record('checkpoint.cleared', component: 'Recovery');
+          accountBloc.releasePreparedVoiceBalance(transactionId);
+          await _releasePublishedBalance(newTransaction, trace);
+          _notifyRecovery();
           completion.complete();
           record(
             'local_save.acknowledged',
@@ -238,6 +339,9 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         }
 
         if (existing == null || voice && !newTransaction.isSynced) {
+          // The local write has acknowledged. Remove the transient hold
+          // immediately before dispatching an independent remote set.
+          if (voice) _voiceSavesInFlight.remove(transactionId);
           _syncCreatedTransaction(newTransaction, trace: trace);
           record('budget.check_requested');
           _checkBudgetLimit(
@@ -247,19 +351,39 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           );
         }
       } catch (error, stackTrace) {
+        if (voice && _pendingVoiceTransactions.containsKey(transactionId)) {
+          if (error is VoiceRecoveryConflict && !error.temporary) {
+            _voiceConflicts[transactionId] = error.code;
+            try {
+              await HydratedBloc.storage.write(storageToken, toJson(state));
+            } on Object catch (storageError, storageStack) {
+              trace?.event(
+                'Recovery',
+                'conflict.persistence_failed',
+                operation: transactionId,
+                level: VoiceLogLevel.error,
+                error: storageError,
+                stack: storageStack,
+              );
+            }
+          }
+          _notifyRecovery();
+        }
         trace?.event(
           'Persistence',
           'create.failed',
           level: VoiceLogLevel.error,
           operation: transactionId,
-          reason: checkpoint,
+          reason: error is VoiceRecoveryConflict ? error.code : checkpoint,
           error: error,
           stack: stackTrace,
           fields: () => {
             'recovery_pending': _pendingVoiceTransactions.containsKey(
               transactionId,
             ),
-            'recoverable': checkpoint != 'validation',
+            'recoverable': error is VoiceRecoveryConflict
+                ? error.temporary
+                : checkpoint != 'validation',
           },
         );
         if (completion != null && !completion.isCompleted) {
@@ -365,7 +489,8 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
     on<TransactionEventUpdateTransaction>((event, emit) async {
       if (_voiceSavesInFlight.contains(event.transaction.id) ||
-          _pendingVoiceTransactions.containsKey(event.transaction.id)) {
+          _pendingVoiceTransactions.containsKey(event.transaction.id) ||
+          accountBloc.hasVoiceBalance(event.transaction.id)) {
         return;
       }
       try {
@@ -503,8 +628,16 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     on<TransactionEventMarkSynced>((event, emit) async {
       try {
         final updatedList = state.transactionsList.map((transaction) {
-          if (transaction.id == event.transactionId) {
-            return transaction.copyWith(isSynced: true);
+          if (transaction.id == event.transactionId &&
+              _canSyncTransaction(transaction) &&
+              (event.expectedUpdatedAt == null ||
+                  transaction.updatedAt == event.expectedUpdatedAt) &&
+              (event.owner == null ||
+                  authRepository.currentUser?.uid == event.owner)) {
+            return transaction.copyWith(
+              isSynced: true,
+              userId: transaction.userId.isEmpty ? event.owner : null,
+            );
           }
           return transaction;
         }).toList();
@@ -524,8 +657,11 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
     on<TransactionEventFetchAll>((event, emit) async {
       try {
+        final owner = authRepository.currentUser?.uid;
+        final baseline = {for (final tx in state.transactionsList) tx.id: tx};
         final remoteTransactions = await transactionRepository
             .fetchAllTransactions();
+        if (authRepository.currentUser?.uid != owner) return;
 
         final localTransactionsMap = {
           for (final t in state.transactionsList) t.id: t,
@@ -533,13 +669,19 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
         final updatedList = <TransactionModel>[];
 
-        for (final remoteItem in remoteTransactions) {
+        for (final remote in remoteTransactions) {
+          final remoteItem = remote.copyWith(isSynced: true);
           final localItem = localTransactionsMap[remoteItem.id];
+          if (!_canSyncTransaction(remoteItem)) continue;
 
           if (localItem == null) {
-            updatedList.add(remoteItem);
+            if (!baseline.containsKey(remoteItem.id)) {
+              updatedList.add(remoteItem);
+            }
           } else {
-            if (remoteItem.updatedAt.isAfter(localItem.updatedAt)) {
+            if (localItem.isSynced &&
+                identical(baseline[localItem.id], localItem) &&
+                remoteItem.updatedAt.isAfter(localItem.updatedAt)) {
               updatedList.add(remoteItem);
             } else {
               updatedList.add(localItem);
@@ -569,7 +711,8 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
     on<TransactionEventDeleteTransaction>((event, emit) async {
       if (_voiceSavesInFlight.contains(event.transactionId) ||
-          _pendingVoiceTransactions.containsKey(event.transactionId)) {
+          _pendingVoiceTransactions.containsKey(event.transactionId) ||
+          accountBloc.hasVoiceBalance(event.transactionId)) {
         return;
       }
       try {
@@ -669,21 +812,29 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             .where(
               (transaction) =>
                   transaction.isSynced == false &&
-                  !_pendingVoiceTransactions.containsKey(transaction.id) &&
+                  _canSyncTransaction(transaction) &&
+                  (transaction.userId.isEmpty ||
+                      transaction.userId == authRepository.currentUser?.uid) &&
                   authRepository.currentUser != null,
             )
             .toList();
         if (pendingTransactions.isEmpty) return;
+        final owner = authRepository.currentUser?.uid;
         for (final transaction in pendingTransactions) {
-          final transactionWithUserId = transaction.copyWith(
-            userId: authRepository.currentUser!.uid,
-          );
+          if (owner == null || authRepository.currentUser?.uid != owner) return;
+          if (!_canSyncTransaction(transaction) ||
+              !state.transactionsList.any((tx) => identical(tx, transaction))) {
+            continue;
+          }
+          final transactionWithUserId = transaction.copyWith(userId: owner);
           await transactionRepository
               .addTransaction(transactionWithUserId)
               .then(
                 (_) => add(
                   TransactionEventMarkSynced(
                     transactionId: transactionWithUserId.id,
+                    expectedUpdatedAt: transactionWithUserId.updatedAt,
+                    owner: owner,
                   ),
                 ),
               )
@@ -701,6 +852,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     });
 
     on<TransactionEventCheckAndSyncPending>((event, emit) async {
+      _resumeVoiceSaves(authRepository.currentUser?.uid ?? '');
       try {
         if (authRepository.currentUser == null) return;
 
@@ -708,16 +860,26 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             .where(
               (t) =>
                   t.isSynced == false &&
-                  !_pendingVoiceTransactions.containsKey(t.id),
+                  _canSyncTransaction(t) &&
+                  t.userId == authRepository.currentUser?.uid,
             )
             .toList();
         if (pendingTransactions.isEmpty) return;
-        for (var transaction in pendingTransactions) {
+        for (final transaction in pendingTransactions) {
+          if (authRepository.currentUser?.uid != transaction.userId ||
+              !_canSyncTransaction(transaction) ||
+              !state.transactionsList.any((tx) => identical(tx, transaction))) {
+            continue;
+          }
           await transactionRepository
               .addTransaction(transaction)
               .then(
                 (_) => add(
-                  TransactionEventMarkSynced(transactionId: transaction.id),
+                  TransactionEventMarkSynced(
+                    transactionId: transaction.id,
+                    expectedUpdatedAt: transaction.updatedAt,
+                    owner: transaction.userId,
+                  ),
                 ),
               )
               .catchError((e) {
@@ -810,6 +972,11 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         final List<TransactionModel> newTransactions = [];
 
         for (var tx in event.transactions) {
+          if (!_canSyncTransaction(tx)) {
+            throw StateError(
+              'Transaction has an unfinished voice confirmation',
+            );
+          }
           newTransactions.add(
             tx.copyWith(
               id: tx.id.isEmpty ? const Uuid().v4() : tx.id,
@@ -853,7 +1020,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           await transactionRepository.bulkAddTransactions(syncedTransactions);
           // Mark all as synced
           final syncedIds = syncedTransactions.map((t) => t.id).toSet();
-          final listAfterSync = updatedList.map((t) {
+          final listAfterSync = state.transactionsList.map((t) {
             if (syncedIds.contains(t.id)) {
               return t.copyWith(isSynced: true);
             }
@@ -916,13 +1083,81 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         emit(state.copyWith(isProcessingBackgroundDrafts: false));
       }
     });
-    _resumeVoiceSaves(authRepository.currentUser?.uid ?? '');
   }
 
-  void _resumeVoiceSaves(String userId) {
-    for (final transaction in _pendingVoiceTransactions.values.where(
-      (tx) => !_voiceSavesInFlight.contains(tx.id) && tx.userId == userId,
-    )) {
+  void retryVoiceRecovery() =>
+      _resumeVoiceSaves(authRepository.currentUser?.uid ?? '', explicit: true);
+
+  Future<void> _releasePublishedBalance(
+    TransactionModel transaction,
+    VoiceTrace? trace,
+  ) async {
+    try {
+      await accountBloc.releasePublishedVoiceBalance(transaction, trace: trace);
+      if (_voiceConflicts.remove(transaction.id) != null) {
+        await HydratedBloc.storage.write(storageToken, toJson(state));
+      }
+      trace?.event('Recovery', 'checkpoint.cleared', operation: transaction.id);
+    } on Object catch (error, stack) {
+      if (error is VoiceRecoveryConflict && !error.temporary) {
+        _voiceConflicts[transaction.id] = error.code;
+        try {
+          await HydratedBloc.storage.write(storageToken, toJson(state));
+        } on Object catch (storageError, storageStack) {
+          trace?.event(
+            'Recovery',
+            'conflict.persistence_failed',
+            operation: transaction.id,
+            error: storageError,
+            stack: storageStack,
+            level: VoiceLogLevel.error,
+            reason: 'publish_transaction',
+          );
+        }
+        _notifyRecovery();
+      }
+
+      trace?.event(
+        'Recovery',
+        'checkpoint.cleanup_deferred',
+        operation: transaction.id,
+        error: error,
+        stack: stack,
+        level: VoiceLogLevel.warning,
+        reason: error is VoiceRecoveryConflict
+            ? error.code
+            : 'account_snapshot_write_failed',
+      );
+    }
+  }
+
+  void _resumeVoiceSaves(String userId, {bool explicit = false}) {
+    final readyForCleanup = state.transactionsList.where(
+      (tx) =>
+          tx.userId == userId &&
+          !_pendingVoiceTransactions.containsKey(tx.id) &&
+          !_voiceSavesInFlight.contains(tx.id) &&
+          accountBloc.hasVoiceBalance(tx.id) &&
+          (explicit || !_voiceConflicts.containsKey(tx.id)),
+    );
+    for (final tx in readyForCleanup.toList()) {
+      final trace = VoiceDiagnostics.session('recovery');
+      unawaited(
+        _releasePublishedBalance(tx, trace).then((_) {
+          _syncCreatedTransaction(tx, trace: trace);
+          _notifyRecovery();
+        }),
+      );
+    }
+    for (final transaction
+        in _pendingVoiceTransactions.values
+            .where(
+              (tx) =>
+                  !_voiceSavesInFlight.contains(tx.id) &&
+                  tx.userId == userId &&
+                  (explicit || !_voiceConflicts.containsKey(tx.id)),
+            )
+            .toList()) {
       final trace = VoiceDiagnostics.session('recovery')
         ?..suppressAllFinancialDetails = true;
       trace?.event(
@@ -1069,16 +1304,31 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         'check_category': checkCategory,
       },
     );
-    if (transaction.userId != userId ||
-        transaction.id.isEmpty ||
+    if (transaction.userId != userId) {
+      throw const VoiceRecoveryConflict(
+        'authentication_changed',
+        temporary: true,
+      );
+    }
+    if (account == null) {
+      if (accountBloc.state is AccountStateInitial) {
+        throw const VoiceRecoveryConflict(
+          'account_state_unavailable',
+          temporary: true,
+        );
+      }
+      throw const VoiceRecoveryConflict('account_missing');
+    }
+    accountBloc.verifyVoiceAccountOwner(account, userId);
+    if (account.currency != transaction.transactionCurrency) {
+      throw const VoiceRecoveryConflict('account_currency_changed');
+    }
+    if (transaction.id.isEmpty ||
         transaction.type == TransactionType.transfer ||
         transaction.toAccountId != null ||
         !transaction.transactionAmount.isFinite ||
         transaction.transactionAmount <= 0 ||
-        account == null ||
         account.accountType == AccountType.gold ||
-        (account.userId.isNotEmpty && account.userId != userId) ||
-        account.currency != transaction.transactionCurrency ||
         !RegExp(r'^[A-Z]{3}$').hasMatch(transaction.transactionCurrency) ||
         checkCategory &&
             (category == null ||
@@ -1088,7 +1338,9 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
                 SystemCategoryIds.isSystem(category.id)) ||
         transaction.transactionDate.year < 1900 ||
         transaction.transactionDate.isAfter(DateTime.now())) {
-      throw StateError('Invalid voice transaction');
+      throw const VoiceRecoveryConflict(
+        'invalid_transaction_payload_or_category',
+      );
     }
     trace?.event(
       'Persistence',
@@ -1101,13 +1353,16 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     TransactionModel transaction, {
     VoiceTrace? trace,
   }) {
-    if (!settingsBloc.state.model.hasLoggedIn ||
+    if (!_canSyncTransaction(transaction) ||
+        !settingsBloc.state.model.hasLoggedIn ||
         authRepository.currentUser?.uid != transaction.userId) {
       trace?.event(
         'Persistence',
         'remote_sync.deferred',
         operation: transaction.id,
-        reason: 'no_current_authenticated_owner',
+        reason: !_canSyncTransaction(transaction)
+            ? 'local_recovery_pending'
+            : 'no_current_authenticated_owner',
       );
       return;
     }
@@ -1122,7 +1377,13 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           .then((_) {
             if (!isClosed &&
                 authRepository.currentUser?.uid == transaction.userId) {
-              add(TransactionEventMarkSynced(transactionId: transaction.id));
+              add(
+                TransactionEventMarkSynced(
+                  transactionId: transaction.id,
+                  expectedUpdatedAt: transaction.updatedAt,
+                  owner: transaction.userId,
+                ),
+              );
               trace?.event(
                 'Persistence',
                 'remote_sync.acknowledged',
@@ -1184,6 +1445,17 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
   TransactionState? fromJson(Map<String, dynamic> json) {
     try {
       final parsed = TransactionState.fromMap(json);
+      final conflicts = json['voiceRecoveryConflicts'];
+      if (conflicts is Map) {
+        _voiceConflicts.addAll(Map<String, String>.from(conflicts));
+      }
+      final retained = json['retainedVoiceTransactions'];
+      if (retained is List) {
+        for (final item in retained.whereType<Map>()) {
+          final tx = TransactionModel.fromMap(Map<String, dynamic>.from(item));
+          _retainedVoiceTransactions[tx.id] = tx;
+        }
+      }
       final pending = json['pendingVoiceTransactions'];
       if (pending is List) {
         for (final record in pending.whereType<Map>()) {
@@ -1203,9 +1475,42 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
   }
 
   @override
+  Future<void> clear() {
+    if (_pendingVoiceTransactions.isEmpty &&
+        _retainedVoiceTransactions.isEmpty &&
+        !accountBloc.hasVoiceBalanceHolds &&
+        _voiceSavesInFlight.isEmpty) {
+      return super.clear();
+    }
+    for (final tx in state.transactionsList) {
+      if (accountBloc.hasVoiceBalance(tx.id) ||
+          _voiceSavesInFlight.contains(tx.id)) {
+        _retainedVoiceTransactions[tx.id] = tx;
+      }
+    }
+    return HydratedBloc.storage.write(
+      storageToken,
+      toJson(TransactionState.initial()),
+    );
+  }
+
+  @override
+  Future<void> close() async {
+    await _voiceAuthSubscription.cancel();
+    await super.close();
+    await _voiceRecoveryUpdates.close();
+  }
+
+  @override
   Map<String, dynamic>? toJson(TransactionState state) {
     return {
       ...state.toMap(),
+      if (_retainedVoiceTransactions.isNotEmpty)
+        'retainedVoiceTransactions': _retainedVoiceTransactions.values
+            .map((tx) => tx.toMap())
+            .toList(),
+      if (_voiceConflicts.isNotEmpty)
+        'voiceRecoveryConflicts': Map.of(_voiceConflicts),
       if (_pendingVoiceTransactions.isNotEmpty)
         'pendingVoiceTransactions': _pendingVoiceTransactions.values
             .map((transaction) => transaction.toMap())

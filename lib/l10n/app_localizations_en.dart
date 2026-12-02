@@ -1897,4 +1897,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get voiceSessionChanged =>
       'Your session changed. Close this review and start again.';
+
+  @override
+  String get voiceRecoveryConflict =>
+      'A voice transaction needs reconciliation. Its recovery record is kept.';
+
+  @override
+  String get voiceRecoveryPending =>
+      'A voice transaction is awaiting local recovery.';
+
+  @override
+  String get voiceRecoveryGuest =>
+      'A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.';
+
+  @override
+  String get voiceRecoveryInstructions =>
+      'Compare these amounts with the original account. If the account is unavailable, restore it before retrying.';
 }

@@ -3595,6 +3595,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your session changed. Close this review and start again.'**
   String get voiceSessionChanged;
+
+  /// No description provided for @voiceRecoveryConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice transaction needs reconciliation. Its recovery record is kept.'**
+  String get voiceRecoveryConflict;
+
+  /// No description provided for @voiceRecoveryPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice transaction is awaiting local recovery.'**
+  String get voiceRecoveryPending;
+
+  /// No description provided for @voiceRecoveryGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.'**
+  String get voiceRecoveryGuest;
+
+  /// No description provided for @voiceRecoveryInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare these amounts with the original account. If the account is unavailable, restore it before retrying.'**
+  String get voiceRecoveryInstructions;
 }
 
 class _AppLocalizationsDelegate

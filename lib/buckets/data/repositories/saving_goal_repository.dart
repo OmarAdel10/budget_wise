@@ -103,6 +103,7 @@ class SavingGoalRepository {
     required double amount,
     required AccountModel sourceAccount,
     required AccountModel savingAccount,
+    required Future<void> Function(List<AccountModel>) applyAccounts,
   }) async {
     final now = DateTime.now();
 
@@ -136,33 +137,83 @@ class SavingGoalRepository {
       updatedAt: now,
     );
 
-    await transactionRepo.addTransaction(expenseTrans);
-    await transactionRepo.addTransaction(incomeTrans);
-
-    // 3. Update Account Balances
-    await accountRepo.updateAccountBalance(
-      sourceAccount.id,
-      sourceAccount.balance - amount,
-      now,
-    );
-    await accountRepo.updateAccountBalance(
-      savingAccount.id,
-      savingAccount.balance + amount,
-      now,
-    );
-
-    // 4. Update Goal Progress
-    final List<int> updatedDays = List.from(goal.completedDays)..add(day);
-    final Map<int, DateTime> updatedDates = Map.from(goal.contributionDates)
-      ..[day] = now;
-
-    await updateContribution(
-      goal.id,
-      goal.currentAmount + amount,
-      updatedDays,
-      updatedDates,
-      goal.customAmounts,
-      now,
+    if (sourceAccount.id == savingAccount.id) {
+      throw StateError('The contribution requires two distinct accounts');
+    }
+    await accountRepo.coordinateContribution(
+      [sourceAccount.id, savingAccount.id],
+      () async {
+        final accounts = accountRepo.getAccountCollection();
+        final transactions = transactionRepo.getTransactionsCollection();
+        final goalRef = getSavingGoalsCollection().doc(goal.id);
+        final sourceRef = accounts.doc(sourceAccount.id);
+        final savingRef = accounts.doc(savingAccount.id);
+        final updated = await FirebaseFirestore.instance.runTransaction((
+          operation,
+        ) async {
+          final savedGoal = (await operation.get(goalRef)).data();
+          final source = (await operation.get(sourceRef)).data();
+          final destination = (await operation.get(savingRef)).data();
+          if (authRepo.currentUser?.uid != goal.userId ||
+              savedGoal == null ||
+              savedGoal.userId != goal.userId ||
+              savedGoal.sourceAccountId != sourceAccount.id ||
+              savedGoal.savingAccountId != savingAccount.id ||
+              source == null ||
+              destination == null ||
+              source.userId != goal.userId ||
+              destination.userId != goal.userId ||
+              source.currency != sourceAccount.currency ||
+              destination.currency != savingAccount.currency) {
+            throw StateError('The contribution account or owner changed');
+          }
+          if (savedGoal.completedDays.contains(day)) return <AccountModel>[];
+          if (!amount.isFinite ||
+              amount <= 0 ||
+              source.balance < amount ||
+              amount != savedGoal.getAmountForDay(day) ||
+              source.updatedAt != sourceAccount.updatedAt ||
+              destination.updatedAt != savingAccount.updatedAt) {
+            throw StateError(
+              'Refresh balances before retrying the contribution',
+            );
+          }
+          final revision = [now, source.updatedAt, destination.updatedAt]
+              .reduce((a, b) => a.isAfter(b) ? a : b)
+              .add(const Duration(microseconds: 1));
+          final debited = source.copyWith(
+            balance: source.balance - amount,
+            updatedAt: revision,
+            isSynced: true,
+          );
+          final credited = destination.copyWith(
+            balance: destination.balance + amount,
+            updatedAt: revision,
+            isSynced: true,
+          );
+          operation.set(sourceRef, debited);
+          operation.set(savingRef, credited);
+          operation.set(
+            transactions.doc(expenseTrans.id),
+            expenseTrans.copyWith(isSynced: true),
+          );
+          operation.set(
+            transactions.doc(incomeTrans.id),
+            incomeTrans.copyWith(isSynced: true),
+          );
+          operation.set(
+            goalRef,
+            savedGoal.copyWith(
+              currentAmount: savedGoal.currentAmount + amount,
+              completedDays: [...savedGoal.completedDays, day],
+              contributionDates: {...savedGoal.contributionDates, day: now},
+              updatedAt: revision,
+            ),
+          );
+          return [debited, credited];
+        });
+        if (updated.isNotEmpty) await applyAccounts(updated);
+      },
     );
   }
 

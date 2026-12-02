@@ -1,5 +1,4 @@
 import 'dart:developer';
-import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
@@ -219,8 +218,8 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
               amount: amount,
               sourceAccount: sourceAccount,
               savingAccount: savingAccount,
+              applyAccounts: accountBloc.applyContribution,
             );
-            accountBloc.add(const AccountEventFetchAll());
 
             final remoteGoals = await savingGoalRepo.fetchAllSavingGoals();
             final updatedGoal = remoteGoals.firstWhere((g) => g.id == goal.id);
