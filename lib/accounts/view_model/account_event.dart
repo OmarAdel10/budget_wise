@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:equatable/equatable.dart';
 
@@ -53,10 +55,14 @@ class AccountEventDeleteAccount extends AccountEvent {
 
 class AccountEventMarkSynced extends AccountEvent {
   final String accountId;
-  const AccountEventMarkSynced({required this.accountId});
+  final DateTime expectedUpdatedAt;
+  const AccountEventMarkSynced({
+    required this.accountId,
+    required this.expectedUpdatedAt,
+  });
 
   @override
-  List<Object> get props => [accountId];
+  List<Object> get props => [accountId, expectedUpdatedAt];
 }
 
 class AccountEventSyncUnsynced extends AccountEvent {
@@ -70,13 +76,17 @@ class AccountEventSyncUnsynced extends AccountEvent {
 class AccountEventUpdateBalance extends AccountEvent {
   final String accountId;
   final double amountDelta;
+  final Completer<void>? localApplied;
+  final ({String id, String userId, String currency})? voice;
   const AccountEventUpdateBalance({
     required this.accountId,
     required this.amountDelta,
+    this.localApplied,
+    this.voice,
   });
 
   @override
-  List<Object> get props => [accountId, amountDelta];
+  List<Object> get props => [accountId, amountDelta, ?localApplied, ?voice];
 }
 
 class AccountEventSyncPendingOnLogin extends AccountEvent {

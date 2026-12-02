@@ -214,9 +214,8 @@ class AccountModel {
   factory AccountModel.fromMap(Map<String, dynamic> map) {
     return AccountModel(
       id: map['id'] is String && map['id'].isNotEmpty ? map['id'] : Uuid().v4(),
-      userId: map['userId'] is String && map['userId'].isNotEmpty
-          ? map['userId']
-          : Uuid().v4(),
+      // Empty is the existing guest owner. Keep it stable across restarts.
+      userId: map['userId'] is String ? map['userId'] : Uuid().v4(),
       accountType: AccountType.values.firstWhere(
         (e) => e.name == map['accountType'],
         orElse: () => AccountType.cash,

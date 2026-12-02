@@ -1745,4 +1745,156 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sunday => 'Sunday';
+
+  @override
+  String get voiceTitle => 'Voice transaction';
+
+  @override
+  String get voiceOffline =>
+      'Record in Egyptian Arabic. Your audio is processed on this device.';
+
+  @override
+  String get voiceExample =>
+      'Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.';
+
+  @override
+  String get voiceStart => 'Start recording';
+
+  @override
+  String get voiceStop => 'Stop recording';
+
+  @override
+  String get voiceRecordAgain => 'Record again';
+
+  @override
+  String voiceRecording(int seconds) {
+    return 'Recording · ${seconds}s';
+  }
+
+  @override
+  String get voiceAudioLevel => 'Microphone level';
+
+  @override
+  String get voiceProcessing => 'Processing on this device…';
+
+  @override
+  String get voiceSaving => 'Saving transactions on this device…';
+
+  @override
+  String get voicePermission =>
+      'Allow microphone access to record a transaction.';
+
+  @override
+  String get voicePermissionSettings =>
+      'Allow microphone access in Android settings, then try again.';
+
+  @override
+  String get voiceOpenSettings => 'Open Android settings';
+
+  @override
+  String get voiceTooShort =>
+      'The recording was too short. Record for at least half a second.';
+
+  @override
+  String get voiceRecordingError =>
+      'Recording stopped unexpectedly. Try again.';
+
+  @override
+  String get voiceModelError =>
+      'The offline speech model could not load. Free some storage and try again.';
+
+  @override
+  String get voiceInferenceError =>
+      'Could not transcribe this recording. Try again.';
+
+  @override
+  String get voiceFinishingPrevious =>
+      'The previous recording is still processing. Try again in a moment.';
+
+  @override
+  String get voiceInterrupted =>
+      'Recording was interrupted. Start a new recording when ready.';
+
+  @override
+  String get voiceCancelled => 'Recording cancelled.';
+
+  @override
+  String get voiceTranscript => 'Transcript';
+
+  @override
+  String voiceDraftCount(int count) {
+    return 'Drafts · $count';
+  }
+
+  @override
+  String voiceSavedCount(int count) {
+    return 'Saved locally · $count';
+  }
+
+  @override
+  String get voiceNoSpeech => 'No speech was detected. Try recording again.';
+
+  @override
+  String get voiceUnsupported =>
+      'Some speech didn’t match a completed expense or income. Review any drafts below.';
+
+  @override
+  String get voiceCheckAmount =>
+      'Enter a positive amount with the currency’s allowed decimal places.';
+
+  @override
+  String get voiceCheckCategory =>
+      'Choose a category for this transaction type.';
+
+  @override
+  String get voiceCheckDate => 'Check and select the transaction date.';
+
+  @override
+  String get voiceCheckCurrency =>
+      'Confirm the currency from the selected account.';
+
+  @override
+  String get voiceCurrencyMismatch =>
+      'The amount and account use different currencies.';
+
+  @override
+  String voiceAccountCurrency(String currency) {
+    return 'Account currency · $currency';
+  }
+
+  @override
+  String voiceUseAccountCurrency(String currency) {
+    return 'Use $currency from this account';
+  }
+
+  @override
+  String voiceCurrency(String currency) {
+    return 'Currency · $currency';
+  }
+
+  @override
+  String get voiceAmbiguousAmount =>
+      'The spoken amount was unclear. Verify it against the transcript.';
+
+  @override
+  String get voiceRemove => 'Remove draft';
+
+  @override
+  String get voiceSaved => 'Saved';
+
+  @override
+  String get voiceUnconfirmed => 'Save unconfirmed';
+
+  @override
+  String voiceConfirm(int count) {
+    return 'Confirm and save · $count';
+  }
+
+  @override
+  String get voiceSaveError =>
+      'Could not confirm the local save. Check the drafts and retry the remaining ones.';
+
+  @override
+  String get voiceSessionChanged =>
+      'Your session changed. Close this review and start again.';
 }

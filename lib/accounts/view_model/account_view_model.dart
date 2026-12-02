@@ -18,6 +18,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
   final AccountRepository accountRepo;
   final AuthRepository authRepository;
   final TransactionRepository transactionRepo;
+  final _appliedVoiceIds = <String>{};
 
   AccountBloc({
     required this.settingsBloc,
@@ -112,7 +113,12 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           accountRepo
               .addAccount(newAccount)
               .then(
-                (_) => add(AccountEventMarkSynced(accountId: newAccount.id)),
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: newAccount.id,
+                    expectedUpdatedAt: newAccount.updatedAt,
+                  ),
+                ),
               )
               .catchError((e) {
                 log('Cloud sync failed(create method): ${e.toString()}');
@@ -180,8 +186,12 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           accountRepo
               .addAccount(updatedAccount)
               .then(
-                (_) =>
-                    add(AccountEventMarkSynced(accountId: updatedAccount.id)),
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: updatedAccount.id,
+                    expectedUpdatedAt: updatedAccount.updatedAt,
+                  ),
+                ),
               )
               .catchError((e) {
                 log('Cloud sync failed(update method): ${e.toString()}');
@@ -236,7 +246,12 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           accountRepo
               .updateAccountUpdatedAt(updatedAccountId, event.updateDate)
               .then(
-                (_) => add(AccountEventMarkSynced(accountId: updatedAccountId)),
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: updatedAccountId,
+                    expectedUpdatedAt: event.updateDate,
+                  ),
+                ),
               )
               .catchError((e) {
                 log('Cloud sync failed(update method): ${e.toString()}');
@@ -305,7 +320,9 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
       try {
         final updatedList = state.accountsList
             .map(
-              (account) => account.id == event.accountId
+              (account) =>
+                  account.id == event.accountId &&
+                      account.updatedAt == event.expectedUpdatedAt
                   ? account.copyWith(isSynced: true)
                   : account,
             )
@@ -342,7 +359,10 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
                   .addAccount(unSyncedAccount)
                   .then(
                     (e) => add(
-                      AccountEventMarkSynced(accountId: unSyncedAccount.id),
+                      AccountEventMarkSynced(
+                        accountId: unSyncedAccount.id,
+                        expectedUpdatedAt: unSyncedAccount.updatedAt,
+                      ),
                     ),
                   )
                   .catchError((e) {
@@ -371,16 +391,32 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     });
 
     on<AccountEventUpdateBalance>((event, emit) {
+      final voice = event.voice;
       try {
         final oldAccount = state.accountsList.firstWhere(
           (account) => account.id == event.accountId,
         );
+
+        if (voice != null) {
+          final userId = authRepository.currentUser?.uid ?? '';
+          if (voice.userId != userId ||
+              oldAccount.userId.isNotEmpty && oldAccount.userId != userId ||
+              oldAccount.currency != voice.currency ||
+              !(oldAccount.balance + event.amountDelta).isFinite) {
+            throw StateError('Account changed during voice confirmation');
+          }
+          if (_appliedVoiceIds.contains(voice.id)) {
+            event.localApplied?.complete();
+            return;
+          }
+        }
 
         final updatedList = state.accountsList.map((account) {
           if (account.id == event.accountId) {
             return account.copyWith(
               balance: account.balance + event.amountDelta,
               updatedAt: DateTime.now(),
+              isSynced: voice == null ? account.isSynced : false,
             );
           }
           return account;
@@ -409,12 +445,14 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           }
         }
 
+        if (voice != null) _appliedVoiceIds.add(voice.id);
         emit(
           AccountStateSuccess(
             accountsList: updatedList,
             netWorth: state.netWorth + event.amountDelta,
           ),
         );
+        event.localApplied?.complete();
         _syncToSharedPreferences(updatedList);
 
         if (settingsBloc.state.model.hasLoggedIn) {
@@ -425,23 +463,22 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
                 updatedAccount.updatedAt,
               )
               .then(
-                (_) =>
-                    add(AccountEventMarkSynced(accountId: updatedAccount.id)),
-              )
-              .catchError((e) {
-                log(
-                  'Cloud sync failed(update balance method): ${e.toString()}',
-                );
-                emit(
-                  AccountStateError(
-                    message: 'Cloud sync failed: ${e.toString()}',
-                    accountsList: state.accountsList,
-                    netWorth: state.netWorth,
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: updatedAccount.id,
+                    expectedUpdatedAt: updatedAccount.updatedAt,
                   ),
-                );
+                ),
+              )
+              .catchError((Object _) {
+                // The local balance is already updated. Cloud acknowledgement is separate.
               });
         }
-      } catch (e) {
+      } catch (e, stackTrace) {
+        final completion = event.localApplied;
+        if (completion != null && !completion.isCompleted) {
+          completion.completeError(e, stackTrace);
+        }
         log('Failed to update account balance: ${e.toString()}');
         emit(
           AccountStateError(
@@ -471,7 +508,10 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
               .addAccount(accountWithUserId)
               .then(
                 (_) => add(
-                  AccountEventMarkSynced(accountId: accountWithUserId.id),
+                  AccountEventMarkSynced(
+                    accountId: accountWithUserId.id,
+                    expectedUpdatedAt: accountWithUserId.updatedAt,
+                  ),
                 ),
               )
               .catchError((e) {
@@ -501,7 +541,14 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         for (var account in pendingAccounts) {
           await accountRepo
               .addAccount(account)
-              .then((_) => add(AccountEventMarkSynced(accountId: account.id)))
+              .then(
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: account.id,
+                    expectedUpdatedAt: account.updatedAt,
+                  ),
+                ),
+              )
               .catchError((e) {
                 log('Failed to sync account ${account.id}: $e');
               });
@@ -539,7 +586,12 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           accountRepo
               .addAccount(newDefault)
               .then(
-                (_) => add(AccountEventMarkSynced(accountId: newDefault.id)),
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: newDefault.id,
+                    expectedUpdatedAt: newDefault.updatedAt,
+                  ),
+                ),
               );
           // Ideally, we'd also sync the one that was previously default but is no longer.
         }
@@ -570,7 +622,14 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           );
           accountRepo
               .addAccount(updated)
-              .then((_) => add(AccountEventMarkSynced(accountId: updated.id)));
+              .then(
+                (_) => add(
+                  AccountEventMarkSynced(
+                    accountId: updated.id,
+                    expectedUpdatedAt: updated.updatedAt,
+                  ),
+                ),
+              );
         }
       } catch (e) {
         log('Failed to update expiry: ${e.toString()}');
@@ -597,6 +656,11 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
       final List<AccountModel> accountsList = list
           .map((e) => AccountModel.fromMap(e))
           .toList();
+
+      final voiceIds = json['appliedVoiceIds'];
+      if (voiceIds is List) {
+        _appliedVoiceIds.addAll(voiceIds.whereType<String>());
+      }
 
       // Ensure SharedPreferences is updated after loading from Hydrated storage
       _syncToSharedPreferences(accountsList);
@@ -640,6 +704,15 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     }
   }
 
+  /// Await the same local storage used by automatic hydration.
+  Future<void> confirmLocalBalanceSnapshot() =>
+      HydratedBloc.storage.write(storageToken, toJson(state));
+
+  /// The transaction snapshot records completion before retiring this marker.
+  void forgetConfirmedVoiceBalance(String transactionId) {
+    _appliedVoiceIds.remove(transactionId);
+  }
+
   @override
   Map<String, dynamic>? toJson(AccountState state) {
     return {
@@ -647,6 +720,8 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           .map((account) => account.toMap())
           .toList(),
       'netWorth': state.netWorth,
+      if (_appliedVoiceIds.isNotEmpty)
+        'appliedVoiceIds': _appliedVoiceIds.toList(),
     };
   }
 }

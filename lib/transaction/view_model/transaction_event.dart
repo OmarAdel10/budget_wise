@@ -13,12 +13,14 @@ class TransactionEventCreateTransaction extends TransactionEvent {
   final TransactionModel transaction;
   final double? convertedAmount;
   final bool skipBalanceUpdate;
+  final Completer<void>? localCompletion;
   final VoidCallback toastCallback;
 
   const TransactionEventCreateTransaction(
     this.transaction, {
     this.convertedAmount,
     this.skipBalanceUpdate = false,
+    this.localCompletion,
     required this.toastCallback,
   });
 
@@ -27,6 +29,7 @@ class TransactionEventCreateTransaction extends TransactionEvent {
     transaction,
     convertedAmount,
     skipBalanceUpdate,
+    localCompletion,
     toastCallback,
   ];
 }

@@ -17,6 +17,8 @@ import 'package:budget_wise/home/view_model/home_state.dart';
 import 'package:budget_wise/home/view_model/home_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/widgets/month_selector.dart';
+import 'package:budget_wise/sst/view/screens/voice_transaction_sheet.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -231,28 +233,59 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        floatingActionButton: FloatingActionButton(
-          heroTag: "home_fab",
-          tooltip: context.l10n.addTransactionTitle,
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) => const AddTransactionBottomSheet(),
-            );
-          },
-          backgroundColor: AppColors.primaryAccent,
-          elevation: 10,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadiusGeometry.circular(AppSpacing.radiusLg),
-            side: BorderSide(color: AppColors.borderColor, width: 1.5),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: const Icon(PhosphorIconsBold.plus, color: Colors.white),
+        floatingActionButton: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+              FloatingActionButton.small(
+                heroTag: "home_voice_fab",
+                tooltip: context.l10n.voiceTitle,
+                onPressed: _openVoiceEntry,
+                child: const Icon(Icons.mic_none),
+              ),
+              const SizedBox(width: 12),
+            ],
+            FloatingActionButton(
+              heroTag: "home_fab",
+              tooltip: context.l10n.addTransactionTitle,
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (context) => const AddTransactionBottomSheet(),
+                );
+              },
+              backgroundColor: AppColors.primaryAccent,
+              elevation: 10,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadiusGeometry.circular(
+                  AppSpacing.radiusLg,
+                ),
+                side: BorderSide(color: AppColors.borderColor, width: 1.5),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: const Icon(PhosphorIconsBold.plus, color: Colors.white),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Future<void> _openVoiceEntry() async {
+    final count = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      enableDrag: false,
+      isDismissible: false,
+      builder: (_) => const VoiceTransactionSheet(),
+    );
+    if (!mounted || count == null || count < 1) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.voiceSavedCount(count))),
     );
   }
 }
