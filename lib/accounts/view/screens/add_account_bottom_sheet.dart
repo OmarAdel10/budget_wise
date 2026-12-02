@@ -1069,25 +1069,24 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         ? AppColors.danger
         : Colors.white;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      decoration: BoxDecoration(
-        boxShadow: canSave || hasError
-            ? [BoxShadow(color: color.withValues(alpha: 0.08), blurRadius: 6)]
+    return IconButton(
+      tooltip: canSave
+          ? context.l10n.saveChanges
+          : context.l10n.pleaseFillRequiredFields,
+      onPressed: canSave ? _saveAccount : _showSaveBlocked,
+      style: canSave
+          ? null
+          : IconButton.styleFrom(
+              enabledMouseCursor: SystemMouseCursors.basic,
+              splashFactory: NoSplash.splashFactory,
+            ),
+      icon: Icon(
+        PhosphorIconsRegular.check,
+        size: 20,
+        color: color,
+        shadows: canSave || hasError
+            ? [Shadow(color: color.withValues(alpha: 0.4), blurRadius: 8)]
             : null,
-      ),
-      child: IconButton(
-        tooltip: canSave
-            ? context.l10n.saveChanges
-            : context.l10n.pleaseFillRequiredFields,
-        onPressed: canSave ? _saveAccount : _showSaveBlocked,
-        style: canSave
-            ? null
-            : IconButton.styleFrom(
-                enabledMouseCursor: SystemMouseCursors.basic,
-                splashFactory: NoSplash.splashFactory,
-              ),
-        icon: Icon(PhosphorIconsRegular.check, size: 20, color: color),
       ),
     );
   }
