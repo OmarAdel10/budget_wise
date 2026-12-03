@@ -1369,9 +1369,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       ),
       margin: const EdgeInsets.only(top: AppSpacing.md),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpacing.md,
           children: [
             Row(
               children: [
@@ -1417,7 +1418,6 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                 style: theme.textTheme.bodySmall,
               ),
             ),
-            const SizedBox(height: 8),
             _dropdown<TransactionType>(
               label: l10n.transactionType,
               value: draft.type,
@@ -1450,12 +1450,12 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               },
             ),
             if (currency != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  draft.currency == null
-                      ? l10n.voiceAccountCurrency(currency)
-                      : l10n.voiceCurrency(currency),
+              Text(
+                draft.currency == null
+                    ? l10n.voiceAccountCurrency(currency)
+                    : l10n.voiceCurrency(currency),
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
                 ),
               ),
             if (editable &&
@@ -1534,6 +1534,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       child: DropdownButton<T>(
         value: options.containsKey(value) ? value : null,
         isExpanded: true,
+        isDense: true,
         hint: Text(label),
         items: [
           for (final entry in options.entries)
