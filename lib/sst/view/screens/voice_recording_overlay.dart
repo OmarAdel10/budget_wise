@@ -26,10 +26,11 @@ PageRouteBuilder<int> voiceRecordingOverlay({
         const margin = 12.0;
         final bottom =
             bounds.maxHeight - math.max(inset.bottom, padding.bottom) - margin;
-        final top = math.min(padding.top + margin, bottom - 1);
+        final availableHeight = math.max(1.0, bottom - padding.top - margin);
+        final panelHeight = math.min(bounds.maxHeight / 3, availableHeight);
         final panel = Rect.fromLTRB(
           padding.left + margin,
-          top + (bottom - top) * .07,
+          bottom - panelHeight,
           bounds.maxWidth - padding.right - margin,
           bottom,
         );

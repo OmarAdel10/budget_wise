@@ -992,8 +992,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     Widget controls({required bool compact}) {
       if (compact) {
         return ListView(
+          padding: EdgeInsets.zero,
           children: [
             header,
+            if (!inReview) actions,
             Padding(
               padding: bodyPadding,
               child: Column(
@@ -1001,7 +1003,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                 children: body,
               ),
             ),
-            actions,
+            if (inReview) actions,
           ],
         );
       }
