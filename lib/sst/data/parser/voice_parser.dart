@@ -20,6 +20,8 @@ class VoiceDraft {
     this.amount,
     this.amountPhrase,
     this.currency,
+    this.detachedCashCue,
+    this.detachedCashUncertain = false,
   });
 
   final bool income;
@@ -30,6 +32,8 @@ class VoiceDraft {
   final VoiceAmount? amount;
   final String? amountPhrase;
   final String? currency;
+  final String? detachedCashCue;
+  final bool detachedCashUncertain;
 }
 
 typedef VoiceParseResult = ({
@@ -115,6 +119,9 @@ const _implicitItems = {
   'المواصلات',
 };
 const _punctuation = {'.', '!', '؛', '،', ',', ';', '?', '؟'};
+const voiceCashCues = {'كاش', 'نقدي', 'نقدا'};
+const _contextualTwoHundred = {'متين', 'ومتين', 'بمتين', 'لمتين'};
+const _amountSignWords = {'ناقص', 'سالب', 'بالسالب'};
 const _dateWords = {
   'النهارده',
   'نهارده',
@@ -195,6 +202,7 @@ VoiceParseResult parseVoiceTransactions(
       end++;
     }
     final clause = ++clauseCount;
+    var nextStart = end;
     final part = tokens.sublist(start, end);
     final words = part.map((t) => t.word).toList();
     var action = words.indexWhere(
@@ -501,6 +509,55 @@ VoiceParseResult parseVoiceTransactions(
       final draftCount = ambiguous || correctionAmbiguous
           ? 1
           : amounts.length.clamp(1, 20);
+      String? detachedCashCue;
+      var detachedCashUncertain = false;
+      if (!ambiguous &&
+          !correctionAmbiguous &&
+          amounts.singleOrNull?.value != null &&
+          part.last.word == '.') {
+        final cue = tokens.elementAtOrNull(end);
+        final terminator = tokens.elementAtOrNull(end + 1);
+        if (cue != null &&
+            voiceCashCues.contains(cue.word) &&
+            (terminator == null || terminator.word == '.')) {
+          detachedCashCue = transcript.substring(cue.start, cue.end);
+          nextStart = end + (terminator == null ? 1 : 2);
+          if (nextStart < tokens.length) {
+            var followingEnd = nextStart + 1;
+            while (followingEnd < tokens.length &&
+                !_boundary(tokens, nextStart, followingEnd)) {
+              followingEnd++;
+            }
+            detachedCashUncertain =
+                const {
+                  'لا',
+                  'او',
+                  'قصدي',
+                  'اقصد',
+                  'مش',
+                  'يمكن',
+                }.contains(tokens[nextStart].word) ||
+                !tokens
+                    .getRange(nextStart, followingEnd)
+                    .any(
+                      (token) =>
+                          _expense.contains(token.word) ||
+                          _income.contains(token.word) ||
+                          token.word == 'نزل',
+                    );
+          }
+          trace?.event(
+            'Parser',
+            'funding.detached_cash_attached',
+            fields: () => {
+              'clause': clause,
+              'source_start': cue.start,
+              'source_end': cue.end,
+              'uncertain': detachedCashUncertain,
+            },
+          );
+        }
+      }
       for (var index = 0; index < draftCount; index++) {
         final from = index == 0 ? 0 : splits[index - 1];
         final to = index == splits.length || ambiguous || correctionAmbiguous
@@ -556,6 +613,8 @@ VoiceParseResult parseVoiceTransactions(
           currency: chosen?.warning == VoiceWarning.ambiguousCurrency
               ? null
               : chosen?.currency ?? inheritedCurrency,
+          detachedCashCue: detachedCashCue,
+          detachedCashUncertain: detachedCashUncertain,
         );
         drafts.add(draft);
         trace?.event(
@@ -595,7 +654,7 @@ VoiceParseResult parseVoiceTransactions(
         );
       }
     }
-    start = end;
+    start = nextStart;
   }
   if (trace != null) trace.rejectedClauses = rejectedCount;
   trace?.event(
@@ -619,7 +678,8 @@ VoiceParseResult parseVoiceTransactions(
 List<_Token> _tokenize(String transcript) {
   final tokens = <_Token>[];
   for (final match in RegExp(
-    r'(?:[+\-−]\s*)?[0-9٠-٩۰-۹]+(?:[.,٫٬/\-][0-9٠-٩۰-۹]+)*|[\p{L}\p{M}]+|[.!,؛،;؟?]',
+    r'(?:[+\-−]\s*)?[0-9٠-٩۰-۹]+(?:[.,٫٬/\-][0-9٠-٩۰-۹]+)*'
+    r'|[\p{L}\p{M}]+|[+\-−](?=\s*[\p{L}\p{M}])|[.!,؛،;؟?]',
     unicode: true,
   ).allMatches(transcript)) {
     var word = normalizeVoiceText(match[0]!);
@@ -627,6 +687,8 @@ List<_Token> _tokenize(String transcript) {
       word = SmsTextNormalizer.normalizeDigits(match[0]!);
     } else if (_punctuation.contains(match[0])) {
       word = match[0]!;
+    } else if (const {'+', '-', '−'}.contains(match[0])) {
+      word = 'سالب';
     }
     var joined = false;
     if (word.length > 1 && word.startsWith('و')) {
@@ -659,6 +721,28 @@ List<_Token> _tokenize(String transcript) {
       end: match.end,
       joined: joined,
     ));
+  }
+  // متين can also mean sturdy. Only normalize it in a number phrase ending
+  // with a pound unit. Keep the original source span and conjunction.
+  int? poundIndex;
+  for (var i = tokens.length - 1; i >= 0; i--) {
+    final token = tokens[i];
+    if (voiceCurrencies[token.word] == 'EGP') {
+      poundIndex = i;
+    } else if (poundIndex != null &&
+        _contextualTwoHundred.contains(token.word) &&
+        (i + 1 == poundIndex ||
+            tokens[i + 1].joined ||
+            tokens[i + 1].word == 'و' && i + 2 < poundIndex)) {
+      tokens[i] = (
+        word: 'ميتين',
+        start: token.start,
+        end: token.end,
+        joined: token.joined || token.word == 'ومتين',
+      );
+    } else if (!isVoiceNumber(token.word) && token.word != 'و') {
+      poundIndex = null;
+    }
   }
   return tokens;
 }
@@ -867,8 +951,12 @@ _Amount _readAmount(List<_Token> tokens, int start, Set<int> dates) {
   var lastScale = 1;
   var previousWasScale = false;
   VoiceAmount? exact;
+  final previous = start > 0 ? tokens[start - 1].word : null;
+  final prefixIndex = previous == 'و' ? start - 2 : start - 1;
+  final unnormalizedPrefix = prefixIndex >= 0 ? tokens[prefixIndex].word : null;
   VoiceWarning? warning =
-      start > 0 && const {'ناقص', 'سالب'}.contains(tokens[start - 1].word)
+      _amountSignWords.contains(previous) ||
+          _contextualTwoHundred.contains(unnormalizedPrefix)
       ? VoiceWarning.ambiguousAmount
       : null;
   var knowsNumber = false;
@@ -929,6 +1017,9 @@ _Amount _readAmount(List<_Token> tokens, int start, Set<int> dates) {
     i++;
     final lookahead = next(i);
     final following = wordAt(lookahead);
+    if (_contextualTwoHundred.contains(following)) {
+      warning = VoiceWarning.ambiguousAmount;
+    }
     if (!isVoiceNumber(following) || voiceFractions.containsKey(following)) {
       break;
     }
@@ -1054,6 +1145,9 @@ _Amount _readAmount(List<_Token> tokens, int start, Set<int> dates) {
     }
   }
   if (i <= start) i = start + 1;
+  if (_amountSignWords.contains(wordAt(i))) {
+    warning ??= VoiceWarning.ambiguousAmount;
+  }
   if (value.coefficient <= 0 || value.coefficient >= 1000000000000) {
     warning ??= VoiceWarning.ambiguousAmount;
   }

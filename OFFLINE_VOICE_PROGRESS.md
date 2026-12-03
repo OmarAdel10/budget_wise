@@ -1,5 +1,12 @@
 # Offline voice implementation progress
 
+## Voice parser reliability follow-up
+
+- Recognize `متين جنيه` and joined amounts such as `ألف ومتين جنيه` using the existing exact amount parser. Guard against interpreting adjectives, signed amounts, and partial compounds as confirmed amounts.
+- Keep an adjacent standalone cash cue separate from the transaction text. Only compatible cash accounts preselect from this cue. Conflicting or ambiguous funding stays unresolved. Add bounded `الأكل` and `للأكل` category hints.
+- Standalone verification passed 46/46 original cases, 63/63 review parser cases, 13/13 account cases, and 19/19 incident replays. The analysis and conditional ML plan live in `docs/superpowers/plans/2026-12-03-voice-pipeline-reliability.md`.
+- Remaining device work is a three-run offline RMX2061 microphone replay using disposable data. Research contextual slot tagging if repeatable failures remain in transcripts that contain the required facts.
+
 Started from local and remote `development` at `1e2f431450def4d3dbd1f6d31bd7f8f5a953d76f`. Work is on `feature/offline-arabic-voice-entry`. The pre-existing untracked iOS and macOS directories are outside the change.
 
 ## Completed milestones

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:budget_wise/sst/data/parser/voice_amount.dart';
 import 'package:budget_wise/sst/data/parser/voice_parser.dart';
 import 'package:budget_wise/sst/data/service/voice_account_match.dart';
+import 'package:budget_wise/sst/data/service/voice_category_match.dart';
 
 const cases = <(String, String, List<String>, String?)>[
   ('P1a', 'صرفت أربعمية جنيه للبقالة', ['expense:400 EGP'], null),
@@ -82,6 +83,48 @@ const followupCases = <(String, String, List<String>, String?)>[
   ('R2', 'دفعت تمن جنيه', ['expense:8 EGP'], null),
   ('R3', 'دفعت تمن وعشرين جنيه', ['expense:28 EGP'], null),
   ('R4', 'دفعت ميتين من حساب مش موجود', ['expense:200'], null),
+  ('R5', 'صرفت متين جنيه اكل.\nكاش.', ['expense:200 EGP'], null),
+  ('R6', 'اشتريت كرسي متين', ['expense:?'], null),
+  ('R7', 'صرفت ميتين جنيه للأكل. كاش.', ['expense:200 EGP'], null),
+  ('R8', 'صرفت ٢٠٠ جنيه الأكل، كاش', ['expense:200 EGP'], null),
+  ('R9', 'دفعت سالب متين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  ('R10', 'ما صرفتش متين جنيه. كاش.', [], 'unsupported'),
+  ('R11', 'صرفت متين جنيه؟ كاش.', [], 'unsupported'),
+  ('R12', 'لو صرفت متين جنيه. كاش.', [], 'unsupported'),
+  ('R13', 'صرفت متين جنيه. كاش؟', ['expense:200 EGP'], 'unsupported'),
+  ('R14', 'دفعت متين جنيه قصدي مية جنيه', ['expense:100 EGP'], null),
+  ('R15', 'حولت متين جنيه لحسابي', [], 'unsupportedAccountMovement'),
+  (
+    'R16',
+    'صرفت متين جنيه. كاش. دفعت خمسين جنيه',
+    ['expense:200 EGP', 'expense:50 EGP'],
+    null,
+  ),
+  ('R17', 'دفعت -متين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  (
+    'R18',
+    'صرفت متين جنيه اكل وخمسين جنيه شرب. كاش.',
+    ['expense:200 EGP', 'expense:50 EGP'],
+    'unsupported',
+  ),
+  ('R19', 'دفعت ألف ومتين جنيه. كاش.', ['expense:1200 EGP'], null),
+  ('R20', 'دفعت ألف ومتين', ['expense:?'], 'ambiguousAmount'),
+  ('R21', 'دفعت −مِتِين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  ('R22', 'دفعت −وَمِتِين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  ('R23', 'دفعت -ألف ومتين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  ('R24', 'دفعت متين وخمسين جنيه. كاش.', ['expense:250 EGP'], null),
+  ('R25', 'دفعت ألف ومتين وخمسين جنيه. كاش.', ['expense:1250 EGP'], null),
+  ('R26', 'دفعت متين و خمسين جنيه', ['expense:250 EGP'], null),
+  ('R27', 'دفعت متين وخمسين', ['expense:?'], 'ambiguousAmount'),
+  ('R28', 'دفعت متين خمسة وعشرين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  ('R29', 'دفعت بالسالب متين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
+  ('R30', 'دفعت متين جنيه بالسالب', ['expense:? EGP'], 'ambiguousAmount'),
+  (
+    'R31',
+    'دفعت متين جنيه. كاش. لا بالفيزا.',
+    ['expense:200 EGP'],
+    'unsupported',
+  ),
 ];
 
 void main() {
@@ -123,12 +166,216 @@ void main() {
   }
   final total = cases.length + followupCases.length;
   final accountsPassed = evaluateAccounts();
+  final pipelinePassed = evaluateIncident();
   stdout.writeln(
     'parser $passed/$total, account matching $accountsPassed/${accountCases.length}',
   );
-  if (passed != total || accountsPassed != accountCases.length) {
+  if (passed != total ||
+      accountsPassed != accountCases.length ||
+      !pipelinePassed) {
     exitCode = 1;
   }
+}
+
+bool evaluateIncident() {
+  final mainAccount = account('main', 'Main', 'card', isDefault: true);
+  final incidentCash = account('cash', 'مصروف الجيب', 'cash');
+  final otherCash = account('cash2', 'الكاش الاحتياطي', 'cash');
+  final foreignCash = account(
+    'usdCash',
+    'محفظة السفر',
+    'cash',
+    currency: 'USD',
+  );
+  const food = (category: 'food', title: 'Food');
+  const otherFood = (category: 'dining', title: 'طعام');
+  const exact = (category: 'exact', title: 'للأكل');
+  final now = DateTime(2026, 12, 3);
+  final fixtures = [
+    (
+      'صرفت متين جنيه اكل.\nكاش.',
+      [mainAccount, incidentCash],
+      [food],
+      'cash',
+      'food',
+      true,
+    ),
+    (
+      'صرفت متين جنيه الأكل. كاش.',
+      [mainAccount, incidentCash],
+      [food],
+      'cash',
+      'food',
+      true,
+    ),
+    (
+      'صرفت متين جنيه للأكل. كاش.',
+      [mainAccount, incidentCash],
+      [food, exact],
+      'cash',
+      'exact',
+      true,
+    ),
+    (
+      'صرفت متين جنيه للأكل. كاش.',
+      [incidentCash],
+      [food, otherFood],
+      'cash',
+      null,
+      true,
+    ),
+    ('صرفت متين جنيه للاكلات. كاش', [mainAccount], [food], null, null, true),
+    (
+      'صرفت متين جنيه. كاش.',
+      [incidentCash, otherCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    ('صرفت متين جنيه. كاش.', [foreignCash], [food], null, null, true),
+    (
+      'صرفت متين جنيه. كاش.',
+      [foreignCash, incidentCash],
+      [food],
+      'cash',
+      null,
+      true,
+    ),
+    (
+      'صرفت متين جنيه من فودافون كاش. كاش.',
+      [_vodafone, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'صرفت متين جنيه من حساب البنك الأهلي. كاش.',
+      [_bank, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'صرفت متين جنيه من حساب مش موجود. كاش.',
+      [mainAccount, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'دفعت متين جنيه من حساب محفظة السفر. كاش.',
+      [foreignCash, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'دفعت متين جنيه من الفيزا حساب الخزنة. كاش.',
+      [account('vault', 'الخزنة', 'cash'), incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'دفعت متين جنيه من حساب مصروف الجيب. كاش.',
+      [otherCash, incidentCash],
+      [food],
+      'cash',
+      null,
+      true,
+    ),
+    (
+      'دفعت متين جنيه من حساب غريب ومن مصروف الجيب. كاش.',
+      [incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'دفعت متين جنيه بالفيزا. كاش.',
+      [_bank, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'دفعت متين جنيه بكارت. كاش.',
+      [_bank, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+    (
+      'صرفت متين جنيه. كاش؟',
+      [mainAccount, incidentCash],
+      [food],
+      'main',
+      null,
+      false,
+    ),
+    (
+      'دفعت متين جنيه. كاش. لا بالفيزا.',
+      [mainAccount, incidentCash],
+      [food],
+      null,
+      null,
+      true,
+    ),
+  ];
+  var passed = 0;
+  for (final (speech, accounts, categories, account, category, detached)
+      in fixtures) {
+    final parsed = parseVoiceTransactions(speech, now: now);
+    final draft = parsed.drafts.single;
+    final funding = matchVoiceAccount(
+      text: draft.source,
+      currency: draft.currency,
+      candidates: accounts,
+      hasDetachedCashCue: draft.detachedCashCue != null,
+      detachedCashUncertain: draft.detachedCashUncertain,
+    );
+    final purpose = matchVoiceCategory(
+      description: draft.description,
+      candidates: categories,
+    );
+    final expectsUncertainFunding = speech.endsWith('لا بالفيزا.');
+    final ok =
+        draft.amount == (coefficient: 200, decimals: 0) &&
+        draft.currency == 'EGP' &&
+        draft.amountPhrase == 'متين جنيه' &&
+        draft.detachedCashCue == (detached ? 'كاش' : null) &&
+        draft.detachedCashUncertain == expectsUncertainFunding &&
+        (parsed.warnings.isEmpty == (detached && !expectsUncertainFunding)) &&
+        draft.source == speech.substring(0, speech.indexOf('.') + 1) &&
+        (draft.source.contains('كاش') ||
+            !normalizeVoiceText(
+              draft.description,
+            ).split(' ').contains('كاش')) &&
+        funding.account == account &&
+        purpose.category == category;
+    if (ok) passed++;
+    stdout.writeln(
+      jsonEncode({
+        'incident': speech,
+        'account': funding.account,
+        'account_strategy': funding.strategy,
+        'category': purpose.category,
+        'category_strategy': purpose.strategy,
+        'passed': ok,
+      }),
+    );
+  }
+  stdout.writeln('incident replay $passed/${fixtures.length}');
+  return passed == fixtures.length;
 }
 
 VoiceAccountCandidate<String> account(

@@ -6,11 +6,7 @@ import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import '../diagnostics/voice_diagnostics.dart';
 import '../parser/voice_parser.dart';
 import 'voice_account_match.dart';
-
-bool _containsPhrase(String text, String phrase) {
-  final normalized = normalizeVoiceText(phrase);
-  return normalized.isNotEmpty && ' $text '.contains(' $normalized ');
-}
+import 'voice_category_match.dart';
 
 List<AccountModel> voiceAccounts(List<AccountModel> accounts, String userId) =>
     accounts
@@ -81,6 +77,8 @@ AccountModel? suggestVoiceAccount(
   final match = matchVoiceAccount(
     text: draft.source,
     currency: draft.currency,
+    hasDetachedCashCue: draft.detachedCashCue != null,
+    detachedCashUncertain: draft.detachedCashUncertain,
     candidates: [
       for (final account in accounts)
         (
@@ -134,57 +132,12 @@ CategoryModel? suggestVoiceCategory(
     return result;
   }
 
-  final text = normalizeVoiceText(draft.description);
-  final named = categories
-      .where((c) => _containsPhrase(text, c.categoryTitle))
-      .toList();
-  if (named.isNotEmpty) {
-    return report(
-      'exact_category_phrase',
-      named.length,
-      named.length == 1 ? named.single : null,
-    );
-  }
-  const aliases = {
-    ['food', 'food & dining', 'أكل', 'طعام', 'مطاعم']: [
-      'أكل',
-      'بيتزا',
-      'مطعم',
-      'ساندوتش',
+  final match = matchVoiceCategory(
+    description: draft.description,
+    candidates: [
+      for (final category in categories)
+        (category: category, title: category.categoryTitle),
     ],
-    ['transportation', 'transport', 'مواصلات', 'النقل']: [
-      'مواصلات',
-      'أوبر',
-      'بنزين',
-      'تاكسي',
-      'مترو',
-    ],
-    ['salary', 'المرتب', 'راتب']: ['المرتب', 'الراتب', 'راتبي'],
-    ['utilities', 'bills', 'فواتير']: [
-      'الكهربا',
-      'الكهرباء',
-      'الغاز',
-      'فاتورة',
-      'فواتير',
-    ],
-    ['rent', 'إيجار']: ['الإيجار', 'إيجار'],
-  };
-  final matches = categories
-      .where(
-        (c) => aliases.entries.any(
-          (entry) =>
-              entry.key.any(
-                (label) =>
-                    normalizeVoiceText(c.categoryTitle) ==
-                    normalizeVoiceText(label),
-              ) &&
-              entry.value.any((hint) => _containsPhrase(text, hint)),
-        ),
-      )
-      .toList();
-  return report(
-    'category_alias',
-    matches.length,
-    matches.length == 1 ? matches.single : null,
   );
+  return report(match.strategy, match.matches, match.category);
 }

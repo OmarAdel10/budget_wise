@@ -42,6 +42,8 @@ String? _providerId(String? label) {
   required String text,
   required String? currency,
   required List<VoiceAccountCandidate<T>> candidates,
+  bool hasDetachedCashCue = false,
+  bool detachedCashUncertain = false,
 }) {
   final spoken = normalizeVoiceText(text);
   final explicitSource = RegExp(
@@ -60,6 +62,8 @@ String? _providerId(String? label) {
     );
   }
 
+  if (detachedCashUncertain) return result('ambiguous_detached_funding', []);
+
   final providers = {
     for (final entry in AccountConstants.walletProviders.entries)
       if ([
@@ -76,6 +80,7 @@ String? _providerId(String? label) {
     );
   }
   if (providers.isNotEmpty) {
+    if (hasDetachedCashCue) return result('conflicting_funding_cues', []);
     return result(
       'explicit_wallet_provider',
       candidates.where(
@@ -86,10 +91,8 @@ String? _providerId(String? label) {
     );
   }
 
-  const aliases = {
-    'كاش': 'cash',
-    'نقدي': 'cash',
-    'نقدا': 'cash',
+  final aliases = {
+    for (final cue in voiceCashCues) cue: 'cash',
     'البنك': 'card',
     'بنك': 'card',
     'الفيزا': 'card',
@@ -124,12 +127,24 @@ String? _providerId(String? label) {
         ),
       )
       .toList();
-  if (named.isNotEmpty) return result('exact_account_phrase', named);
+  if (named.isNotEmpty) {
+    if (!hasDetachedCashCue) return result('exact_account_phrase', named);
+    if (named.any((item) => item.kind != 'cash')) {
+      return result('conflicting_funding_cues', []);
+    }
+  }
 
   final words = fundingText.split(' ');
-  final types = <String>{};
+  final types = <String>{if (hasDetachedCashCue) 'cash'};
   for (var index = 0; index < words.length; index++) {
     final word = words[index];
+    if (hasDetachedCashCue && word.startsWith('ب')) {
+      final alias = word.substring(1);
+      if (const {'card', 'wallet'}.contains(aliases[alias]) ||
+          const {'بطاقه', 'البطاقه'}.contains(alias)) {
+        return result('conflicting_funding_cues', []);
+      }
+    }
     final type = aliases[word];
     if (const {
       'حساب',
@@ -140,12 +155,22 @@ String? _providerId(String? label) {
       'البطاقه',
     }.contains(word)) {
       final next = words.elementAtOrNull(index + 1);
-      if (next == null || !aliases.containsKey(next)) {
+      final reference = '${words.skip(index).join(' ')} ';
+      final tail = '${words.skip(index + 1).join(' ')} ';
+      if (!aliases.containsKey(next) &&
+          !named.any(
+            (item) => [item.title, item.bank].nonNulls.any((label) {
+              final name = normalizeVoiceText(label);
+              return !genericLabels.contains(name) &&
+                  (reference.startsWith('$name ') || tail.startsWith('$name '));
+            }),
+          )) {
         return result('explicit_account_unresolved', []);
       }
     }
     if (type == null) continue;
     if (type != 'cash') {
+      if (hasDetachedCashCue) return result('conflicting_funding_cues', []);
       final next = words.elementAtOrNull(index + 1);
       if (next != null &&
           !const {'و', 'عشان', 'علي', 'في', 'مع', 'لما'}.contains(next)) {
@@ -153,6 +178,12 @@ String? _providerId(String? label) {
       }
     }
     types.add(type);
+  }
+  if (named.isNotEmpty) {
+    return result(
+      'exact_account_phrase',
+      named.where((item) => currency == null || item.currency == currency),
+    );
   }
   if (types.length > 1) {
     return (
@@ -163,8 +194,14 @@ String? _providerId(String? label) {
   }
   if (types.isNotEmpty) {
     return result(
-      'account_type_alias',
-      candidates.where((item) => types.contains(item.kind)),
+      hasDetachedCashCue ? 'detached_cash_cue' : 'account_type_alias',
+      candidates.where(
+        (item) =>
+            types.contains(item.kind) &&
+            (!hasDetachedCashCue ||
+                currency == null ||
+                item.currency == currency),
+      ),
     );
   }
   final eligible = candidates
