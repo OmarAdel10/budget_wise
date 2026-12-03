@@ -8,6 +8,7 @@ import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class NotificationSettingsTile extends StatelessWidget {
@@ -51,20 +52,15 @@ class NotificationSettingsTile extends StatelessWidget {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.cardBackground,
         title: Text(context.l10n.permissionRequired),
-        content: Text(
-          context
-              .l10n
-              .disableNotificationsWarningTitle, // Reusing similar warning or add new one
-        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(context.l10n.cancel),
           ),
           TextButton(
-            onPressed: () {
-              // Note: Opening settings usually requires a package like app_settings
+            onPressed: () async {
               Navigator.pop(context);
+              await openAppSettings();
             },
             child: Text(context.l10n.openSettings),
           ),
@@ -90,7 +86,11 @@ class NotificationSettingsTile extends StatelessWidget {
       );
     } else {
       // Trying to enable -> Check OS permissions first
-      final granted = await NotificationRepository.isPermissionGranted();
+      var granted = await NotificationRepository.isPermissionGranted();
+      if (!granted && context.mounted) {
+        await NotificationRepository.requestPermissions();
+        granted = await NotificationRepository.isPermissionGranted();
+      }
       if (!granted) {
         if (context.mounted) {
           _showPermissionDialog(context);

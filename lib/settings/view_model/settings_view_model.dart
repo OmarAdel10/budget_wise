@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
   final SettingsRepository settingsRepository;
+  Future<void> _notificationScheduleUpdate = Future<void>.value();
 
   SettingsBloc({required this.settingsRepository})
     : super(
@@ -83,16 +84,16 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
     });
 
-    on<SettingsEventToggleAllNotifications>((event, emit) {
+    on<SettingsEventToggleAllNotifications>((event, emit) async {
       final newModel = state.model.copyWith(
         allNotificationsEnabled: !state.model.allNotificationsEnabled,
       );
-      if (!newModel.allNotificationsEnabled) {
-        NotificationRepository.notifications.cancelAll();
-      }
       settingsRepository.saveNotificationSettings(newModel);
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
-    });
+      await _reconcileNotificationSchedule(
+        cancelAll: !newModel.allNotificationsEnabled,
+      );
+    }, transformer: (events, mapper) => events.asyncExpand(mapper));
 
     on<SettingsEventToggleSmsNotifications>((event, emit) {
       final newModel = state.model.copyWith(
@@ -152,19 +153,14 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
     });
 
-    on<SettingsEventToggleDailyReminderNotifications>((event, emit) {
+    on<SettingsEventToggleDailyReminderNotifications>((event, emit) async {
       final newModel = state.model.copyWith(
         dailyReminderNotificationsEnabled:
             !state.model.dailyReminderNotificationsEnabled,
       );
-      if (!newModel.dailyReminderNotificationsEnabled) {
-        NotificationRepository.cancelNotificationsInRange(
-          NotificationRepository.dailyReminderRangeStart,
-          NotificationRepository.dailyReminderRangeEnd,
-        );
-      }
       settingsRepository.saveNotificationSettings(newModel);
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
+      await reconcileDailyReminder();
     });
 
     on<SettingsEventToggleCardExpiryReminders>((event, emit) {
@@ -219,6 +215,54 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
       final newModel = state.model.copyWith(weekStartDay: event.day);
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
     });
+  }
+
+  Future<void> reconcileDailyReminder() => _reconcileNotificationSchedule();
+
+  Future<void> _reconcileNotificationSchedule({bool cancelAll = false}) {
+    // A disable must finish canceling before a later enable schedules again.
+    _notificationScheduleUpdate = _notificationScheduleUpdate
+        .then((_) async {
+          if (cancelAll) {
+            await NotificationRepository.notificationInit();
+            await NotificationRepository.notifications.cancelAll();
+            return;
+          }
+
+          const reminderId = NotificationRepository.dailyReminderRangeStart;
+          final settings = state.model;
+          if (!settings.allNotificationsEnabled ||
+              !settings.dailyReminderNotificationsEnabled ||
+              !await NotificationRepository.isPermissionGranted()) {
+            await NotificationRepository.cancelNotificationById(reminderId);
+            return;
+          }
+
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day, 20);
+          final nextReminder = today.isAfter(now)
+              ? today
+              : DateTime(now.year, now.month, now.day + 1, 20);
+          await NotificationRepository.scheduleDailyNotification(
+            channelId: 'daily_reminders',
+            channelName: 'Daily Reminders',
+            channelDescription: 'Daily reminder to log transactions',
+            id: reminderId,
+            title: 'Time to Log Your Transactions',
+            body:
+                "Don't forget to log your daily expenses to keep your budget on track!",
+            scheduledDate: nextReminder,
+            payload: 'nav_transactions',
+          );
+        })
+        .onError((error, stackTrace) {
+          log(
+            'Failed to reconcile notification schedule',
+            error: error,
+            stackTrace: stackTrace,
+          );
+        });
+    return _notificationScheduleUpdate;
   }
 
   static String _getCurrencyName(String currencyCode) {

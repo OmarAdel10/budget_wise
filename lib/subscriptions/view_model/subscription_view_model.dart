@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
@@ -6,6 +7,7 @@ import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/transaction/view_model/transaction_event.dart';
 import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
 import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
+import 'package:budget_wise/settings/view_model/settings_state.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/subscriptions/data/models/billing_cycle.dart';
 import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
@@ -13,6 +15,7 @@ import 'package:budget_wise/subscriptions/data/repositories/subscription_reposit
 import 'package:budget_wise/subscriptions/data/utils/billing_utils.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_event.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_state.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -27,6 +30,20 @@ class SubscriptionBloc
   final AccountBloc accountBloc;
   final TransactionBloc transactionBloc;
 
+  static const _reminderPayloadPrefix = 'subscription_';
+  static const _reminderIdStart = 0x40000000;
+  static const _reminderIdCount = 0x20000000;
+  static const _reminderChannelId = 'subscription_alerts';
+  static const _legacyReminderChannelId = 'subscription_transactions';
+
+  late final StreamSubscription<User?> _authSubscription;
+  late final StreamSubscription<SettingsState> _settingsSubscription;
+  Future<void> _reminderQueue = Future<void>.value();
+
+  bool get _remindersEnabled =>
+      settingsBloc.state.model.allNotificationsEnabled &&
+      settingsBloc.state.model.subscriptionNotificationsEnabled;
+
   SubscriptionBloc({
     required this.subscriptionRepository,
     required this.authRepository,
@@ -34,23 +51,20 @@ class SubscriptionBloc
     required this.accountBloc,
     required this.transactionBloc,
   }) : super(const SubscriptionInitial()) {
-    authRepository.authStateChanges.listen((user) {
+    _authSubscription = authRepository.authStateChanges.listen((user) {
       if (user != null && settingsBloc.state.model.hasLoggedIn) {
         add(SubscriptionsLoadRequested());
       }
     });
 
-    settingsBloc.stream.listen((settingsState) {
-      final isEnabled =
+    var remindersEnabled = _remindersEnabled;
+    _settingsSubscription = settingsBloc.stream.listen((settingsState) {
+      final enabled =
           settingsState.model.allNotificationsEnabled &&
           settingsState.model.subscriptionNotificationsEnabled;
-      if (isEnabled) {
-        // Reschedule all when re-enabled
-        for (var sub in state.subscriptions) {
-          _scheduleNotification(sub);
-        }
-      } else {
-        // Handled by SettingsBloc range cancellation
+      if (enabled != remindersEnabled) {
+        remindersEnabled = enabled;
+        _queueReminderReconciliation();
       }
     });
 
@@ -71,7 +85,6 @@ class SubscriptionBloc
           final local = localMap[remote.id];
           if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
             updatedList.add(remote);
-            _scheduleNotification(remote);
           } else {
             updatedList.add(local);
           }
@@ -85,6 +98,7 @@ class SubscriptionBloc
             totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
           ),
         );
+        _queueReminderReconciliation();
       } catch (e) {
         log('Failed to load subscriptions: $e');
         emit(
@@ -108,13 +122,14 @@ class SubscriptionBloc
       );
 
       final updatedList = [...state.subscriptions, newSubscription];
-      _scheduleNotification(newSubscription);
       emit(
         SubscriptionLoadSuccess(
           subscriptions: updatedList,
           totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
         ),
       );
+
+      _queueReminderReconciliation({newSubscription.id});
 
       if (settingsBloc.state.model.hasLoggedIn) {
         try {
@@ -158,16 +173,16 @@ class SubscriptionBloc
           ...normalizedSubscriptions,
           ...state.subscriptions,
         ];
-        for (final subscription in normalizedSubscriptions) {
-          _scheduleNotification(subscription);
-        }
-
         emit(
           SubscriptionLoadSuccess(
             subscriptions: updatedList,
             totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
           ),
         );
+
+        _queueReminderReconciliation({
+          for (final subscription in normalizedSubscriptions) subscription.id,
+        });
 
         if (settingsBloc.state.model.hasLoggedIn &&
             authRepository.currentUser != null) {
@@ -214,15 +229,14 @@ class SubscriptionBloc
         return sub.id == updatedSubscription.id ? updatedSubscription : sub;
       }).toList();
 
-      _cancelNotification(updatedSubscription.id);
-      _scheduleNotification(updatedSubscription);
-
       emit(
         SubscriptionLoadSuccess(
           subscriptions: updatedList,
           totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
         ),
       );
+
+      _queueReminderReconciliation({updatedSubscription.id});
 
       if (settingsBloc.state.model.hasLoggedIn &&
           !event.subscription.isSynced) {
@@ -246,7 +260,6 @@ class SubscriptionBloc
     });
 
     on<SubscriptionDeleted>((event, emit) async {
-      _cancelNotification(event.id);
       final updatedList = state.subscriptions
           .where((s) => s.id != event.id)
           .toList();
@@ -256,6 +269,8 @@ class SubscriptionBloc
           totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
         ),
       );
+
+      _queueReminderReconciliation({event.id});
 
       if (settingsBloc.state.model.hasLoggedIn) {
         try {
@@ -311,33 +326,139 @@ class SubscriptionBloc
         ),
       );
     });
+
+    _queueReminderReconciliation();
   }
 
-  void _scheduleNotification(SubscriptionModel sub) async {
-    final isEnabled =
-        settingsBloc.state.model.allNotificationsEnabled &&
-        settingsBloc.state.model.subscriptionNotificationsEnabled;
-    if (!isEnabled || sub.inActive) return;
-
-    final id =
-        NotificationRepository.subsRangeStart + sub.id.hashCode.abs() % 1000;
-
-    await NotificationRepository.scheduledNotification(
-      channelId: 'subscription_alerts',
-      channelName: 'Subscription Reminders',
-      channelDescription: 'Alerts for upcoming subscriptions',
-      id: id,
-      title: 'Upcoming Subscription',
-      body: 'Your ${sub.name} subscription of ${sub.amount} is due tomorrow!',
-      scheduledDate: sub.nextBillingDate.subtract(const Duration(days: 1)),
-      payload: 'subscription_${sub.id}',
-    );
+  void _queueReminderReconciliation([Set<String>? subscriptionIds]) {
+    _reminderQueue = _reminderQueue.then((_) async {
+      try {
+        await _reconcileReminders(subscriptionIds);
+      } catch (error, stackTrace) {
+        log(
+          'Failed to reconcile subscription reminders',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    });
   }
 
-  void _cancelNotification(String subId) async {
-    final id =
-        NotificationRepository.subsRangeStart + subId.hashCode.abs() % 1000;
-    await NotificationRepository.cancelNotificationById(id);
+  Future<void> _reconcileReminders(Set<String>? subscriptionIds) async {
+    final plugin = NotificationRepository.notifications;
+    final pending = await plugin.pendingNotificationRequests();
+    final occupied = {
+      for (final request in pending) request.id: request.payload,
+    };
+    final enabled = _remindersEnabled;
+    final subscriptions = {
+      for (final sub in state.subscriptions)
+        if (subscriptionIds == null || subscriptionIds.contains(sub.id))
+          sub.id: sub,
+    };
+    final existingIds = {
+      for (final request in pending)
+        if (request.id >= _reminderIdStart &&
+            request.id < _reminderIdStart + _reminderIdCount)
+          request.payload: request.id,
+    };
+    final reminders = <int, (SubscriptionModel, DateTime, int)>{};
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
+
+    if (enabled) {
+      for (final sub in subscriptions.values) {
+        if (sub.id.isEmpty || sub.inActive || !sub.reminderEnabled) continue;
+
+        final days = sub.remindBeforeDays < 0 ? 0 : sub.remindBeforeDays;
+        final due = sub.nextBillingDate.toLocal();
+        final dueDay = DateTime.utc(due.year, due.month, due.day);
+        if (days > dueDay.difference(today).inDays) continue;
+
+        final reminderDate = DateTime(
+          due.year,
+          due.month,
+          due.day - days,
+          due.hour,
+          due.minute,
+          due.second,
+          due.millisecond,
+          due.microsecond,
+        );
+        if (!reminderDate.isAfter(now)) continue;
+
+        final payload = '$_reminderPayloadPrefix${sub.id}';
+        final id = existingIds[payload] ?? _reminderId(sub.id, occupied);
+        occupied[id] = payload;
+        reminders[id] = (sub, reminderDate, days);
+      }
+    }
+
+    for (final request in pending) {
+      final payload = request.payload;
+      if (payload == null || !payload.startsWith(_reminderPayloadPrefix)) {
+        continue;
+      }
+      final subId = payload.substring(_reminderPayloadPrefix.length);
+      if ((subscriptionIds == null || subscriptionIds.contains(subId)) &&
+          !reminders.containsKey(request.id)) {
+        await NotificationRepository.cancelNotificationById(request.id);
+      }
+    }
+
+    for (final MapEntry(key: id, value: (sub, reminderDate, days))
+        in reminders.entries) {
+      if (!_remindersEnabled) break;
+      final dueMessage = days == 0
+          ? 'is due today'
+          : 'is due in $days ${days == 1 ? 'day' : 'days'}';
+      await NotificationRepository.scheduledNotification(
+        channelId: _reminderChannelId,
+        channelName: 'Subscription Reminders',
+        channelDescription: 'Alerts for upcoming subscriptions',
+        id: id,
+        title: 'Upcoming Subscription',
+        body:
+            'Your ${sub.name} subscription of ${sub.amount} ${sub.currency} '
+            '$dueMessage.',
+        scheduledDate: reminderDate,
+        payload: '$_reminderPayloadPrefix${sub.id}',
+      );
+    }
+
+    if (!enabled && subscriptionIds == null) {
+      for (final active in await plugin.getActiveNotifications()) {
+        final id = active.id;
+        if (id != null &&
+            (active.channelId == _reminderChannelId ||
+                active.channelId == _legacyReminderChannelId ||
+                (active.payload?.startsWith(_reminderPayloadPrefix) ??
+                    false))) {
+          await NotificationRepository.cancelNotificationById(id);
+        }
+      }
+    }
+  }
+
+  int _reminderId(String subId, Map<int, String?> occupied) {
+    // String.hashCode is not guaranteed to persist across app restarts.
+    var hash = 0;
+    for (final codeUnit in subId.codeUnits) {
+      hash = (31 * hash + codeUnit) & 0x7fffffff;
+    }
+    var id = _reminderIdStart + hash % _reminderIdCount;
+    while (occupied.containsKey(id)) {
+      id = _reminderIdStart + (id - _reminderIdStart + 1) % _reminderIdCount;
+    }
+    return id;
+  }
+
+  @override
+  Future<void> close() async {
+    await _authSubscription.cancel();
+    await _settingsSubscription.cancel();
+    await super.close();
+    await _reminderQueue;
   }
 
   double _calculateTotalMonthlySpend(List<SubscriptionModel> subscriptions) {

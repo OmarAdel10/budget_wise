@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:developer';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
@@ -8,6 +10,7 @@ import 'package:budget_wise/buckets/view_model/buckets_state.dart';
 import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/settings/view_model/settings_event.dart';
+import 'package:budget_wise/settings/view_model/settings_state.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -16,6 +19,10 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
   final SavingGoalRepository savingGoalRepo;
   final AuthRepository authRepository;
   final AccountBloc accountBloc;
+  late final StreamSubscription<SettingsState> _reminderSettings;
+  late final StreamSubscription<BucketsState> _reminderGoals;
+  Future<void> _reminderWork = Future<void>.value();
+  String? _reminderSignature;
 
   BucketsBloc({
     required this.settingsBloc,
@@ -29,20 +36,9 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
       }
     });
 
-    settingsBloc.stream.listen((settingsState) {
-      final isEnabled =
-          settingsState.model.allNotificationsEnabled &&
-          settingsState.model.savingsNotificationsEnabled;
-      if (isEnabled) {
-        for (var goal in state.savingsList) {
-          _scheduleNotifications(goal);
-        }
-      } else {
-        for (var goal in state.savingsList) {
-          _cancelNotifications(goal);
-        }
-      }
-    });
+    _reminderSettings = settingsBloc.stream.listen((_) => _refreshReminders());
+    _reminderGoals = stream.listen((_) => _refreshReminders());
+    _refreshReminders();
 
     on<BucketsEventFetchAll>((event, emit) async {
       try {
@@ -57,11 +53,9 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
 
           if (localItem == null) {
             updatedList.add(remoteItem);
-            _scheduleNotifications(remoteItem);
           } else {
             if (remoteItem.updatedAt.isAfter(localItem.updatedAt)) {
               updatedList.add(remoteItem);
-              _scheduleNotifications(remoteItem);
             } else {
               updatedList.add(localItem);
             }
@@ -97,7 +91,6 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
           add(const BucketsEventFetchAll());
         } else {
           final updatedList = [...state.savingsList, newGoal];
-          _scheduleNotifications(newGoal);
           _syncToSharedPreferences(updatedList);
           emit(BucketsStateSuccess(savingsList: updatedList));
         }
@@ -121,9 +114,6 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
         final updatedList = state.savingsList
             .map((goal) => goal.id == updatedGoal.id ? updatedGoal : goal)
             .toList();
-
-        _cancelNotifications(updatedGoal);
-        _scheduleNotifications(updatedGoal);
 
         _syncToSharedPreferences(updatedList);
         emit(BucketsStateSuccess(savingsList: updatedList));
@@ -155,8 +145,7 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
 
     on<BucketsEventDeleteGoal>((event, emit) {
       try {
-        final goal = state.savingsList.firstWhere((g) => g.id == event.goalId);
-        _cancelNotifications(goal);
+        if (!state.savingsList.any((goal) => goal.id == event.goalId)) return;
 
         final updatedList = state.savingsList
             .where((goal) => goal.id != event.goalId)
@@ -413,9 +402,6 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
         }
 
         final updatedList = [...normalizedGoals, ...state.savingsList];
-        for (final goal in normalizedGoals) {
-          _scheduleNotifications(goal);
-        }
 
         _syncToSharedPreferences(updatedList);
         emit(BucketsStateSuccess(savingsList: updatedList));
@@ -469,56 +455,126 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
     ].join('|');
   }
 
-  void _scheduleNotifications(SavingGoalModel goal) async {
-    final isEnabled =
-        settingsBloc.state.model.allNotificationsEnabled &&
-        settingsBloc.state.model.savingsNotificationsEnabled;
-    if (!isEnabled) return;
+  bool get _savingsRemindersEnabled =>
+      settingsBloc.state.model.allNotificationsEnabled &&
+      settingsBloc.state.model.savingsNotificationsEnabled;
 
-    final baseId = goal.id.hashCode.abs();
+  void _refreshReminders() {
+    final enabled = _savingsRemindersEnabled;
+    final goals = state.savingsList.where((goal) => !goal.isCompleted).toList();
+    final signature = jsonEncode([
+      enabled,
+      for (final goal in goals)
+        [
+          goal.id,
+          goal.name,
+          goal.targetDate.toIso8601String(),
+          goal.createdAt.toIso8601String(),
+          goal.completedDays,
+        ],
+    ]);
+    if (signature == _reminderSignature) return;
+    _reminderSignature = signature;
+    _reminderWork = _reminderWork.then((_) async {
+      if (isClosed || signature != _reminderSignature) return;
+      try {
+        await NotificationRepository.notificationInit();
+        final plugin = NotificationRepository.notifications;
+        for (final pending in await plugin.pendingNotificationRequests()) {
+          if (pending.payload?.startsWith('saving_goal_') ?? false) {
+            await plugin.cancel(id: pending.id);
+          }
+        }
+        if (!enabled) {
+          for (final delivered in await plugin.getActiveNotifications()) {
+            final id = delivered.id;
+            if (id != null &&
+                (delivered.channelId == 'saving_alerts' ||
+                    id == 998 ||
+                    id == 999)) {
+              await plugin.cancel(id: id);
+            }
+          }
+          return;
+        }
+        final now = DateTime.now();
+        for (final goal in goals) {
+          if (isClosed ||
+              !_savingsRemindersEnabled ||
+              signature != _reminderSignature) {
+            return;
+          }
+          await _scheduleGoalReminders(goal, now);
+        }
+      } catch (error) {
+        if (_reminderSignature == signature) _reminderSignature = null;
+        log('Could not refresh savings reminders', error: error);
+      }
+    });
+  }
 
-    // 1. Mid-day reminder (2:00 PM) for the next 7 days
-    final now = DateTime.now();
-    for (int i = 0; i < 7; i++) {
-      final date = now.add(Duration(days: i));
-      final scheduledDate = DateTime(date.year, date.month, date.day, 14, 0);
-
-      if (scheduledDate.isAfter(now)) {
-        await NotificationRepository.scheduledNotification(
-          channelId: 'saving_alerts',
-          channelName: 'Savings Alerts',
-          channelDescription: 'Alerts for savings goals',
-          id: baseId + i,
-          title: 'Daily Saving Reminder',
-          body: "Don't forget to save for your '${goal.name}' goal today!",
-          scheduledDate: scheduledDate,
-          payload: 'saving_goal_${goal.id}',
-        );
+  Future<void> _scheduleGoalReminders(
+    SavingGoalModel goal,
+    DateTime now,
+  ) async {
+    final createdDay = DateTime.utc(
+      goal.createdAt.year,
+      goal.createdAt.month,
+      goal.createdAt.day,
+    );
+    final target = goal.targetDate;
+    final deadline = DateTime(target.year, target.month, target.day, 14);
+    for (var offset = 0; offset < 7; offset++) {
+      final date = DateTime(now.year, now.month, now.day + offset, 14);
+      final day =
+          DateTime.utc(
+            date.year,
+            date.month,
+            date.day,
+          ).difference(createdDay).inDays +
+          1;
+      if (date.isAfter(now) &&
+          date.isBefore(deadline) &&
+          day > 0 &&
+          !goal.completedDays.contains(day)) {
+        await _scheduleGoalReminder(goal, date, 'contribution');
       }
     }
-
-    // 2. Deadline reminder
-    if (goal.targetDate.isAfter(now)) {
-      await NotificationRepository.scheduledNotification(
-        channelId: 'saving_alerts',
-        channelName: 'Savings Alerts',
-        channelDescription: 'Alerts for savings goals',
-        id: baseId + 100,
-        title: 'Savings Goal Deadline',
-        body:
-            "Today is the deadline for your '${goal.name}' goal. Check your progress!",
-        scheduledDate: goal.targetDate,
-        payload: 'saving_goal_${goal.id}',
-      );
+    if (deadline.isAfter(now)) {
+      await _scheduleGoalReminder(goal, deadline, 'deadline');
     }
   }
 
-  void _cancelNotifications(SavingGoalModel goal) async {
-    final baseId = goal.id.hashCode.abs();
-    for (int i = 0; i < 7; i++) {
-      await NotificationRepository.cancelNotificationById(baseId + i);
+  Future<void> _scheduleGoalReminder(
+    SavingGoalModel goal,
+    DateTime scheduledDate,
+    String kind,
+  ) {
+    final key = '${goal.id}:$kind:${scheduledDate.toIso8601String()}';
+    var hash = 0x811c9dc5;
+    for (final unit in key.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
     }
-    await NotificationRepository.cancelNotificationById(baseId + 100);
+    final isDeadline = kind == 'deadline';
+    return NotificationRepository.scheduledNotification(
+      channelId: 'saving_alerts',
+      channelName: 'Savings Alerts',
+      channelDescription: 'Alerts for savings goals',
+      id: 0x30000000 | (hash & 0x0fffffff),
+      title: isDeadline ? 'Savings Goal Deadline' : 'Daily Saving Reminder',
+      body: isDeadline
+          ? 'Today is the deadline for ${goal.name}. Check your progress!'
+          : 'Remember to save for ${goal.name} today.',
+      scheduledDate: scheduledDate,
+      payload: 'saving_goal_${goal.id}',
+    );
+  }
+
+  @override
+  Future<void> close() async {
+    await _reminderSettings.cancel();
+    await _reminderGoals.cancel();
+    return super.close();
   }
 
   @override

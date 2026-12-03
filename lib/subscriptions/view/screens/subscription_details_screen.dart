@@ -1,4 +1,3 @@
-import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/shared/widgets/custom_button.dart';
 import 'package:budget_wise/subscriptions/view/widgets/subscription_hero_header.dart';
 import 'package:budget_wise/subscriptions/view/widgets/subscription_info_grid.dart';
@@ -186,15 +185,6 @@ class SubscriptionDetailsScreen extends StatelessWidget {
     );
   }
 
-  void _deleteScheduledNotificationsForThisSubscription(
-    SubscriptionModel model,
-  ) async {
-    final baseId = model.createdAt.millisecondsSinceEpoch ~/ 1000;
-    for (int i = 0; i <= 31; i++) {
-      await NotificationRepository.cancelNotificationById(baseId + i);
-    }
-  }
-
   void _showDeleteDialog(
     BuildContext context,
     SubscriptionModel subscriptionModel,
@@ -221,9 +211,6 @@ class SubscriptionDetailsScreen extends StatelessWidget {
               onPressed: () {
                 Navigator.of(context).pop();
                 Navigator.of(context).pop();
-                _deleteScheduledNotificationsForThisSubscription(
-                  subscriptionModel,
-                );
                 context.read<SubscriptionBloc>().add(
                   SubscriptionDeleted(id: subscriptionModel.id),
                 );

@@ -1,7 +1,6 @@
 import 'package:budget_wise/currency_conversions/view/currency_conversion_preview.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/buckets/view/widgets/savings_color_picker.dart';
-import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/shared/utils/app_toast.dart';
 import 'package:budget_wise/shared/widgets/alert_setting_card.dart';
@@ -28,7 +27,6 @@ import 'package:budget_wise/subscriptions/view/widgets/subscription_basic_info_f
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class AddSubscriptionBottomSheet extends StatefulWidget {
   static const String routeName = '/add-subscription';
@@ -113,56 +111,6 @@ class _AddSubscriptionBottomSheetState
     super.dispose();
   }
 
-  Future<void> schecduleNotifcationInitialization({
-    required SubscriptionModel subscription,
-  }) async {
-    final int baseId = subscription.createdAt.millisecondsSinceEpoch ~/ 1000;
-    for (int i = 0; i <= 31; i++) {
-      await NotificationRepository.cancelNotificationById(baseId + i);
-    }
-
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final bool allEnabled = prefs.getBool('all_notifications_enabled') ?? true;
-    final bool subEnabled =
-        prefs.getBool('subscription_notifications_enabled') ?? true;
-
-    if (!allEnabled || !subEnabled) {
-      return; // Do not schedule if notifications are disabled
-    }
-
-    if (subscription.reminderEnabled) {
-      for (int i = 0; i <= subscription.remindBeforeDays; i++) {
-        final date = subscription.nextBillingDate.subtract(Duration(days: i));
-        if (date.isBefore(DateTime.now())) continue;
-        await NotificationRepository.scheduledNotification(
-          channelId: 'subscription_transactions',
-          channelName: 'Subscription Reminder',
-          channelDescription: 'Notifications for Subscriptions Due Date',
-          id: baseId + i,
-          title: '${subscription.name} Reminder',
-          body: i == 0
-              ? 'Your payment for ${subscription.name} is due today!'
-              : 'You still have $i day(s) left to pay ${subscription.amount}${subscription.currency} for ${subscription.name}',
-          payload: 'subscription_${subscription.id}',
-          scheduledDate: date,
-        );
-      }
-    } else {
-      if (subscription.nextBillingDate.isAfter(DateTime.now())) {
-        await NotificationRepository.scheduledNotification(
-          channelId: 'subscription_transactions',
-          channelName: 'Subscription Reminder',
-          channelDescription: 'Notifications for Subscriptions Due Date',
-          id: baseId,
-          title: '${subscription.name} Reminder',
-          body: 'Your payment for ${subscription.name} is due today!',
-          payload: 'subscription_${subscription.id}',
-          scheduledDate: subscription.nextBillingDate,
-        );
-      }
-    }
-  }
-
   void _onUpdateSubscription({
     required String name,
     required double amount,
@@ -170,7 +118,7 @@ class _AddSubscriptionBottomSheetState
     required DateTime startDate,
     required DateTime nextBilling,
     required int reminderBeforeDaysCount,
-  }) async {
+  }) {
     final updatedSub = widget.subscriptionToEdit!.copyWith(
       name: name,
       amount: amount,
@@ -189,9 +137,6 @@ class _AddSubscriptionBottomSheetState
       updatedAt: DateTime.now(),
     );
     context.read<SubscriptionBloc>().add(SubscriptionUpdated(updatedSub));
-    if (!updatedSub.inActive) {
-      await schecduleNotifcationInitialization(subscription: updatedSub);
-    }
   }
 
   void _onSaveNewSubscription({
@@ -201,7 +146,7 @@ class _AddSubscriptionBottomSheetState
     required DateTime startDate,
     required DateTime nextBilling,
     required int reminderBeforeDaysCount,
-  }) async {
+  }) {
     final newSub = SubscriptionModel(
       name: name,
       amount: amount,
@@ -221,9 +166,6 @@ class _AddSubscriptionBottomSheetState
       updatedAt: DateTime.now(),
     );
     context.read<SubscriptionBloc>().add(SubscriptionAdded(newSub));
-    if (!newSub.inActive) {
-      await schecduleNotifcationInitialization(subscription: newSub);
-    }
   }
 
   void _onSave() {
