@@ -5,6 +5,7 @@ import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/sst/data/service/voice_input.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:budget_wise/settings/view/widgets/settings_tile.dart';
 import 'package:budget_wise/settings/view/widgets/tiles/bank_margin_tile.dart';
 import 'package:budget_wise/settings/view/widgets/tiles/currency_settings_tile.dart';
 import 'package:budget_wise/settings/view/widgets/tiles/language_settings_tile.dart';
@@ -92,15 +93,30 @@ class _VoiceMainActionSwitch extends StatelessWidget {
       (SettingsBloc bloc) =>
           bloc.state.model.transactionInputMode == TransactionInputMode.voice,
     );
-    return SwitchListTile.adaptive(
-      contentPadding: EdgeInsets.zero,
-      secondary: const Icon(PhosphorIconsRegular.microphone),
-      title: Text(context.l10n.voiceMainAction),
-      subtitle: Text(context.l10n.voiceMainActionDescription),
-      value: voiceOnMain,
-      onChanged: (enabled) => context.read<SettingsBloc>().add(
-        SettingsEventUpdateInputMode(
-          enabled ? TransactionInputMode.voice : TransactionInputMode.manual,
+    final l10n = context.l10n;
+    void setVoiceOnMain(bool enabled) => context.read<SettingsBloc>().add(
+      SettingsEventUpdateInputMode(
+        enabled ? TransactionInputMode.voice : TransactionInputMode.manual,
+      ),
+    );
+
+    return MergeSemantics(
+      child: SettingsTile(
+        icon: PhosphorIconsRegular.microphone,
+        title: l10n.voiceMainAction,
+        subtitle: l10n.voiceMainActionDescription,
+        hasPadding: true,
+        showDivider: true,
+        onTap: () => setVoiceOnMain(!voiceOnMain),
+        trailing: Transform.scale(
+          scale: 0.7,
+          child: Switch(
+            value: voiceOnMain,
+            activeThumbColor: AppColors.primaryAccent,
+            activeTrackColor: AppColors.primaryAccent.withValues(alpha: 0.3),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onChanged: setVoiceOnMain,
+          ),
         ),
       ),
     );
