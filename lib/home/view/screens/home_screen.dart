@@ -18,7 +18,7 @@ import 'package:budget_wise/home/view_model/home_state.dart';
 import 'package:budget_wise/home/view_model/home_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/widgets/month_selector.dart';
-import 'package:budget_wise/sst/view/screens/voice_transaction_sheet.dart';
+import 'package:budget_wise/home/view/widgets/secondry_button.dart';
 import 'package:budget_wise/settings/data/models/transaction_input_mode.dart';
 import 'package:budget_wise/sst/data/service/voice_input.dart';
 import 'package:budget_wise/sst/view/screens/voice_recording_overlay.dart';
@@ -44,7 +44,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late final FocusNode _searchFocusNode;
   final ScrollController _scrollController = ScrollController();
   final _mainActionKey = GlobalKey();
-  bool _voiceOverlayOpen = false;
+  final _secondaryActionKey = GlobalKey();
+  GlobalKey? _voiceOverlaySource;
 
   @override
   void initState() {
@@ -312,12 +313,9 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             ),
             HomeRecentTransactionsHeader(
-              secondaryIsVoice: !voiceOnMain,
-              onSecondaryAction: !VoiceInput.isSupported
-                  ? null
-                  : voiceOnMain
-                  ? _openManualEntry
-                  : _openVoiceEntry,
+              secondaryAction: VoiceInput.isSupported
+                  ? _buildSecondaryAction(voiceOnMain)
+                  : null,
             ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
@@ -340,16 +338,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         floatingActionButton: IgnorePointer(
-          ignoring: _voiceOverlayOpen,
+          ignoring: _voiceOverlaySource == _mainActionKey,
           child: Opacity(
-            opacity: _voiceOverlayOpen ? 0 : 1,
+            opacity: _voiceOverlaySource == _mainActionKey ? 0 : 1,
             child: FloatingActionButton(
               key: _mainActionKey,
               heroTag: "home_fab",
               tooltip: voiceOnMain
                   ? context.l10n.voiceTitle
                   : context.l10n.addTransactionTitle,
-              onPressed: voiceOnMain ? _openVoiceOverlay : _openManualEntry,
+              onPressed: voiceOnMain
+                  ? () => _openVoiceOverlay(_mainActionKey)
+                  : _openManualEntry,
               backgroundColor: AppColors.primaryAccent,
               elevation: 10,
               shape: RoundedRectangleBorder(
@@ -372,6 +372,23 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildSecondaryAction(bool voiceOnMain) {
+    final overlaySource = _voiceOverlaySource == _secondaryActionKey;
+    return IgnorePointer(
+      ignoring: overlaySource,
+      child: Opacity(
+        opacity: overlaySource ? 0 : 1,
+        child: SecondryButton(
+          key: _secondaryActionKey,
+          isVoice: !voiceOnMain,
+          onTap: voiceOnMain
+              ? _openManualEntry
+              : () => _openVoiceOverlay(_secondaryActionKey),
+        ),
+      ),
+    );
+  }
+
   void _openManualEntry() {
     showModalBottomSheet<void>(
       context: context,
@@ -382,12 +399,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _openVoiceOverlay() async {
-    if (_voiceOverlayOpen) return;
+  Future<void> _openVoiceOverlay(GlobalKey source) async {
+    if (_voiceOverlaySource != null) return;
     final navigator = Navigator.of(context, rootNavigator: true);
     Rect? buttonBounds() {
       if (!mounted) return null;
-      final button = _mainActionKey.currentContext?.findRenderObject();
+      final button = source.currentContext?.findRenderObject();
       final overlay = navigator.overlay?.context.findRenderObject();
       if (button is! RenderBox ||
           overlay is! RenderBox ||
@@ -401,28 +418,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final initialBounds = buttonBounds();
     if (initialBounds == null) return;
+    final main = source == _mainActionKey;
     final route = voiceRecordingOverlay(
       buttonBounds: () => buttonBounds() ?? initialBounds,
+      buttonColor: main
+          ? AppColors.primaryAccent
+          : Color.alphaBlend(
+              AppColors.cardBackground.withValues(alpha: 0.2),
+              AppColors.primaryBackground,
+            ),
+      buttonRadius: main ? AppSpacing.radiusLg : AppSpacing.radiusSm,
       barrierLabel: context.l10n.close,
     );
-    setState(() => _voiceOverlayOpen = true);
+    setState(() => _voiceOverlaySource = source);
     final count = await navigator.push(route);
     await route.completed;
     if (!mounted) return;
-    setState(() => _voiceOverlayOpen = false);
+    setState(() => _voiceOverlaySource = null);
     _reportVoiceSaves(count);
-  }
-
-  Future<void> _openVoiceEntry() async {
-    final count = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      enableDrag: false,
-      isDismissible: false,
-      builder: (_) => const VoiceTransactionSheet(),
-    );
-    if (mounted) _reportVoiceSaves(count);
   }
 
   void _reportVoiceSaves(int? count) {

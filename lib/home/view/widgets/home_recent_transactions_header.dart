@@ -1,5 +1,4 @@
 import 'package:budget_wise/category/data/models/category_model.dart';
-import 'package:budget_wise/home/view/widgets/secondry_button.dart';
 import 'package:budget_wise/home/view_model/home_event.dart';
 import 'package:budget_wise/home/view_model/home_state.dart';
 import 'package:budget_wise/home/view_model/home_view_model.dart';
@@ -12,14 +11,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class HomeRecentTransactionsHeader extends StatefulWidget {
-  const HomeRecentTransactionsHeader({
-    super.key,
-    required this.secondaryIsVoice,
-    required this.onSecondaryAction,
-  });
+  const HomeRecentTransactionsHeader({super.key, this.secondaryAction});
 
-  final bool secondaryIsVoice;
-  final VoidCallback? onSecondaryAction;
+  final Widget? secondaryAction;
 
   @override
   State<HomeRecentTransactionsHeader> createState() =>
@@ -79,11 +73,7 @@ class _HomeRecentTransactionsHeaderState
                       },
                     ),
                     const Spacer(),
-                    if (widget.onSecondaryAction case final action?)
-                      SecondryButton(
-                        isVoice: widget.secondaryIsVoice,
-                        onTap: action,
-                      ),
+                    ?widget.secondaryAction,
                   ],
                 ),
               ),

@@ -10,6 +10,8 @@ import 'voice_transaction_sheet.dart';
 
 PageRouteBuilder<int> voiceRecordingOverlay({
   required Rect Function() buttonBounds,
+  required Color buttonColor,
+  required double buttonRadius,
   required String barrierLabel,
 }) {
   final expanded = ValueNotifier(false);
@@ -102,11 +104,13 @@ PageRouteBuilder<int> voiceRecordingOverlay({
                                     AnimationStatus.completed,
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(
-                                    AppSpacing.radiusLg,
+                                    buttonRadius +
+                                        (AppSpacing.radiusLg - buttonRadius) *
+                                            progress,
                                   ),
                                   child: ColoredBox(
                                     color: Color.lerp(
-                                      AppColors.primaryAccent,
+                                      buttonColor,
                                       AppColors.primaryBackground,
                                       progress,
                                     )!,
