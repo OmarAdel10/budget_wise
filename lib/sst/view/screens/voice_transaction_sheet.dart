@@ -959,80 +959,91 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final dotVisible =
         recording && (reduceMotion || milliseconds ~/ 500 % 2 == 0);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Align(
-            alignment: const Alignment(0, .4),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+    final controls = Padding(
+      padding: const EdgeInsets.only(
+        top: AppSpacing.xs,
+        left: AppSpacing.md,
+        right: AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: l10n.close,
+            onPressed: () => Navigator.of(context).pop(_savedCount),
+            icon: const Icon(Icons.close, color: Colors.white),
+          ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: l10n.close,
-                    onPressed: () => Navigator.of(context).pop(_savedCount),
-                    icon: const Icon(Icons.close, color: Colors.white),
-                  ),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        children: [
-                          AnimatedOpacity(
-                            opacity: dotVisible ? 1 : 0,
-                            duration: reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 140),
-                            child: const DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: AppColors.danger,
-                                shape: BoxShape.circle,
-                              ),
-                              child: SizedBox.square(dimension: 8),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Semantics(
-                            label: recording
-                                ? l10n.voiceRecording(milliseconds ~/ 1000)
-                                : null,
-                            excludeSemantics: recording,
-                            child: Text(
-                              '00:$seconds',
-                              style: AppTextStyles.heading2.copyWith(
-                                color: Colors.white,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
+                  AnimatedOpacity(
+                    opacity: dotVisible ? 1 : 0,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 140),
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        shape: BoxShape.circle,
                       ),
+                      child: SizedBox.square(dimension: 8),
                     ),
                   ),
-                  IconButton(
-                    tooltip: l10n.voiceStop,
-                    color: Colors.white,
-                    onPressed: recording ? _stop : null,
-                    icon: const Icon(Icons.stop_rounded),
+                  const SizedBox(width: AppSpacing.sm),
+                  Semantics(
+                    label: recording
+                        ? l10n.voiceRecording(milliseconds ~/ 1000)
+                        : null,
+                    excludeSemantics: recording,
+                    child: Text(
+                      '00:$seconds',
+                      style: AppTextStyles.heading2.copyWith(
+                        color: Colors.white,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-        ),
-        Expanded(
-          child: Semantics(
-            label: l10n.voiceAudioLevel,
-            child: RepaintBoundary(
-              child: CustomPaint(painter: _WaveformPainter(_waveform)),
+          IconButton(
+            tooltip: l10n.voiceStop,
+            color: Colors.white,
+            onPressed: recording ? _stop : null,
+            icon: const Icon(Icons.stop_rounded),
+          ),
+        ],
+      ),
+    );
+    final waveform = Semantics(
+      label: l10n.voiceAudioLevel,
+      child: RepaintBoundary(
+        child: CustomPaint(painter: _WaveformPainter(_waveform)),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (_, bounds) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: math.min(48 + AppSpacing.xs, bounds.maxHeight),
+            child: controls,
+          ),
+          Expanded(
+            child: Align(
+              alignment: const Alignment(0, -.25),
+              child: SizedBox(
+                width: double.infinity,
+                height: bounds.maxHeight / 3,
+                child: waveform,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
