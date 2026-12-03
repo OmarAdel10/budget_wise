@@ -50,17 +50,25 @@ class SubscriptionBulkCreate extends SubscriptionEvent {
 
 class SubscriptionPaid extends SubscriptionEvent {
   final String id;
-  final double? convertedAmount;
+  final DateTime expectedDueDate;
   final AppLocalizations l10n;
   final VoidCallback toastCallback;
+  final Completer<void> completion;
 
   const SubscriptionPaid(
     this.id, {
-    this.convertedAmount,
+    required this.expectedDueDate,
     required this.l10n,
     required this.toastCallback,
+    required this.completion,
   });
 
   @override
-  List<Object?> get props => [id, convertedAmount, l10n, toastCallback];
+  List<Object?> get props => [
+    id,
+    expectedDueDate,
+    l10n,
+    toastCallback,
+    completion,
+  ];
 }

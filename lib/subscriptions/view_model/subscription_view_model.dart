@@ -1,21 +1,22 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
-import 'package:budget_wise/transaction/view_model/transaction_event.dart';
 import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
 import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
+import 'package:budget_wise/l10n/app_localizations.dart';
 import 'package:budget_wise/settings/view_model/settings_state.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
-import 'package:budget_wise/subscriptions/data/models/billing_cycle.dart';
 import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
 import 'package:budget_wise/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:budget_wise/subscriptions/data/utils/billing_utils.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_event.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_state.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
@@ -39,6 +40,7 @@ class SubscriptionBloc
   late final StreamSubscription<User?> _authSubscription;
   late final StreamSubscription<SettingsState> _settingsSubscription;
   Future<void> _reminderQueue = Future<void>.value();
+  final _paymentsInProgress = <String>{};
 
   bool get _remindersEnabled =>
       settingsBloc.state.model.allNotificationsEnabled &&
@@ -224,6 +226,7 @@ class SubscriptionBloc
     });
 
     on<SubscriptionUpdated>((event, emit) async {
+      if (_paymentsInProgress.contains(event.subscription.id)) return;
       final updatedSubscription = event.subscription.copyWith(isSynced: false);
       final updatedList = state.subscriptions.map((sub) {
         return sub.id == updatedSubscription.id ? updatedSubscription : sub;
@@ -260,6 +263,7 @@ class SubscriptionBloc
     });
 
     on<SubscriptionDeleted>((event, emit) async {
+      if (_paymentsInProgress.contains(event.id)) return;
       final updatedList = state.subscriptions
           .where((s) => s.id != event.id)
           .toList();
@@ -281,53 +285,158 @@ class SubscriptionBloc
       }
     });
 
-    on<SubscriptionPaid>((event, emit) {
-      final sub = state.subscriptions.firstWhere((s) => s.id == event.id);
-      final nextDate = BillingUtils.calculateNextBillingDate(
-        lastBillingDate: sub.nextBillingDate,
-        billingDay: sub.billingDay,
-        cycle: sub.billingCycle,
-      );
-
-      final updatedSub = sub.copyWith(
-        lastPaidDate: DateTime.now(),
-        nextBillingDate: nextDate,
-        updatedAt: DateTime.now(),
-        isSynced: false,
-      );
-
-      add(SubscriptionUpdated(updatedSub));
-
-      // 1. Create a transaction for this payment
-      final transaction = TransactionModel(
-        id: const Uuid().v4(),
-        userId: authRepository.currentUser?.uid ?? '',
-        description: '${sub.name} Payment',
-        transactionAmount: sub.amount,
-        transactionCurrency: sub.currency,
-        categoryId: sub.categoryId,
-        accountId: sub.accountId,
-        transactionDate: DateTime.now(),
-        type: TransactionType.expense,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-        transactionNotes: event.l10n.subNote(
-          sub.name,
-          DateFormat('EEEE, dd MMMM yyyy').format(DateTime.now()),
-        ),
-      );
-
-      // 2. Add transaction and update account balance
-      transactionBloc.add(
-        TransactionEventCreateTransaction(
-          transaction,
-          convertedAmount: event.convertedAmount,
-          toastCallback: event.toastCallback,
-        ),
-      );
-    });
+    on<SubscriptionPaid>(_recordPayment);
 
     _queueReminderReconciliation();
+  }
+
+  Future<void> payDueOccurrence({
+    required String subscriptionId,
+    required DateTime expectedDueDate,
+    required AppLocalizations l10n,
+    required VoidCallback onBudgetExceeded,
+  }) {
+    final completion = Completer<void>();
+    add(
+      SubscriptionPaid(
+        subscriptionId,
+        expectedDueDate: expectedDueDate,
+        l10n: l10n,
+        toastCallback: onBudgetExceeded,
+        completion: completion,
+      ),
+    );
+    return completion.future;
+  }
+
+  Future<void> _recordPayment(
+    SubscriptionPaid event,
+    Emitter<SubscriptionState> emit,
+  ) async {
+    if (!_paymentsInProgress.add(event.id)) {
+      event.completion.completeError(StateError('Payment already in progress'));
+      return;
+    }
+    try {
+      final sub = state.subscriptions
+          .where((item) => item.id == event.id)
+          .firstOrNull;
+      if (sub == null ||
+          sub.inActive ||
+          !sub.nextBillingDate.isAtSameMomentAs(event.expectedDueDate) ||
+          !BillingUtils.isOverdue(sub.nextBillingDate)) {
+        throw StateError('This payment occurrence is unavailable');
+      }
+
+      final receiptId = BillingUtils.paymentReceiptId(
+        sub.id,
+        sub.nextBillingDate,
+      );
+      final previousReceipt =
+          transactionBloc.pendingDurableTransaction(receiptId) ??
+          transactionBloc.state.transactionsList
+              .where((item) => item.id == receiptId)
+              .firstOrNull;
+      final receipt =
+          previousReceipt ?? _newPaymentReceipt(sub, receiptId, event.l10n);
+      await transactionBloc.confirmDurableTransaction(
+        receipt,
+        onBudgetExceeded: event.toastCallback,
+      );
+
+      final latest = state.subscriptions
+          .where((item) => item.id == sub.id)
+          .firstOrNull;
+      if (latest != null &&
+          latest.nextBillingDate.isAtSameMomentAs(sub.nextBillingDate)) {
+        final updated = latest.copyWith(
+          lastPaidDate: receipt.transactionDate,
+          nextBillingDate: BillingUtils.calculateNextBillingDate(
+            lastBillingDate: sub.nextBillingDate,
+            billingDay: sub.billingDay,
+            cycle: sub.billingCycle,
+          ),
+          updatedAt: DateTime.now(),
+          isSynced: false,
+        );
+        final updatedList = state.subscriptions
+            .map((item) => item.id == sub.id ? updated : item)
+            .toList();
+        emit(
+          SubscriptionLoadSuccess(
+            subscriptions: updatedList,
+            totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
+          ),
+        );
+        await HydratedBloc.storage.write(storageToken, toJson(state));
+        _queueReminderReconciliation({sub.id});
+        if (settingsBloc.state.model.hasLoggedIn) {
+          unawaited(
+            subscriptionRepository.updateSubscription(updated).catchError((
+              Object error,
+              StackTrace stackTrace,
+            ) {
+              log(
+                'Could not sync subscription payment',
+                error: error,
+                stackTrace: stackTrace,
+              );
+            }),
+          );
+        }
+      }
+      event.completion.complete();
+    } catch (error, stackTrace) {
+      event.completion.completeError(error, stackTrace);
+    } finally {
+      _paymentsInProgress.remove(event.id);
+    }
+  }
+
+  TransactionModel _newPaymentReceipt(
+    SubscriptionModel subscription,
+    String id,
+    AppLocalizations l10n,
+  ) {
+    final account = accountBloc.state.accountsList
+        .where((item) => item.id == subscription.accountId)
+        .firstOrNull;
+    final currency = subscription.currency;
+    final amount = subscription.amount;
+    if (account == null || account.accountType == AccountType.gold) {
+      throw StateError('The subscription requires a payment account');
+    }
+    if (account.currency != currency ||
+        !RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+      throw StateError(
+        'The payment account currency must match the subscription',
+      );
+    }
+    final decimals =
+        NumberFormat.simpleCurrency(name: currency).decimalDigits ?? 2;
+    if (!amount.isFinite ||
+        amount <= 0 ||
+        amount != double.parse(amount.toStringAsFixed(decimals))) {
+      throw StateError('Invalid subscription payment amount');
+    }
+    final now = DateTime.now();
+    return TransactionModel(
+      id: id,
+      userId: authRepository.currentUser?.uid ?? '',
+      description: '${subscription.name} Payment',
+      transactionAmount: amount,
+      transactionCurrency: currency,
+      categoryId: subscription.categoryId,
+      accountId: subscription.accountId,
+      transactionDate: now,
+      type: TransactionType.expense,
+      createdAt: now,
+      updatedAt: now,
+      transactionNotes: l10n.subNote(
+        subscription.name,
+        DateFormat('EEEE, dd MMMM yyyy').format(now),
+      ),
+    );
   }
 
   void _queueReminderReconciliation([Set<String>? subscriptionIds]) {
@@ -461,31 +570,22 @@ class SubscriptionBloc
     await _reminderQueue;
   }
 
+  // Keep the legacy scalar meaningful for callers that use the app currency.
   double _calculateTotalMonthlySpend(List<SubscriptionModel> subscriptions) {
-    double total = 0.0;
-    for (final sub in subscriptions) {
-      if (sub.inActive) continue;
-
-      switch (sub.billingCycle) {
-        case BillingCycle.weekly:
-          total += sub.amount * 52 / 12;
-        case BillingCycle.monthly:
-          total += sub.amount;
-        case BillingCycle.quarterly:
-          total += sub.amount / 3;
-        case BillingCycle.halfYearly:
-          total += sub.amount / 6;
-        case BillingCycle.yearly:
-          total += sub.amount / 12;
-      }
-    }
-    return total;
+    final currency = settingsBloc.state.model.defaultCurrency;
+    return subscriptions
+        .where((item) => !item.inActive && item.currency == currency)
+        .fold<double>(
+          0,
+          (total, item) =>
+              total +
+              BillingUtils.monthlyEquivalent(item.amount, item.billingCycle),
+        );
   }
 
   String _subscriptionImportKey(SubscriptionModel subscription) {
-    final dateKey = DateFormat(
-      'yyyy-MM-dd',
-    ).format(subscription.nextBillingDate);
+    final dateKey = DateFormat('yyyy-MM-dd')
+        .format(subscription.nextBillingDate);
     return [
       subscription.name.toLowerCase(),
       subscription.amount.toStringAsFixed(2),

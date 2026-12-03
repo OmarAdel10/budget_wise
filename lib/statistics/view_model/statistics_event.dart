@@ -10,12 +10,16 @@ sealed class StatisticsEvent extends Equatable {
 }
 
 class StatisticsEventLoadRequested extends StatisticsEvent {
-  final DateTime selectedMonth;
+  final DateTime? selectedMonth;
+  final String? selectedCurrency;
 
-  const StatisticsEventLoadRequested(this.selectedMonth);
+  const StatisticsEventLoadRequested([
+    this.selectedMonth,
+    this.selectedCurrency,
+  ]);
 
   @override
-  List<Object?> get props => [selectedMonth];
+  List<Object?> get props => [selectedMonth, selectedCurrency];
 }
 
 class StatisticsEventSortChanged extends StatisticsEvent {

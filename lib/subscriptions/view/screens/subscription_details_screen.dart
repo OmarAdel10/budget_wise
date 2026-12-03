@@ -46,7 +46,6 @@ class SubscriptionDetailsScreen extends StatelessWidget {
     final ValueNotifier<bool> isOverdueNotifier = ValueNotifier(
       BillingUtils.isOverdue(subscriptionModel.nextBillingDate),
     );
-    final currencyFormat = subscriptionModel.currency;
 
     return Scaffold(
       appBar: AppBar(
@@ -112,10 +111,27 @@ class SubscriptionDetailsScreen extends StatelessWidget {
             TransactionState,
             List<TransactionModel>
           >(
-            selector: (state) => state.getSubscriptionHistory(
-              categoryId: subscriptionModel.categoryId,
-              name: subscriptionModel.name,
-            ),
+            selector: (state) =>
+                state.transactionsList.where((transaction) {
+                  if (transaction.type != TransactionType.expense) return false;
+                  if (transaction.id.startsWith(
+                    BillingUtils.paymentReceiptPrefix,
+                  )) {
+                    return BillingUtils.isPaymentReceiptFor(
+                      transaction.id,
+                      subscriptionModel.id,
+                    );
+                  }
+                  final name = subscriptionModel.name;
+                  final note = transaction.transactionNotes ?? '';
+                  return transaction.categoryId ==
+                          subscriptionModel.categoryId &&
+                      transaction.description == '$name Payment' &&
+                      (note.startsWith('$name subscription, renewing on ') ||
+                          note.startsWith('اشتراك $name، تم تجديد في '));
+                }).toList()..sort(
+                  (a, b) => b.transactionDate.compareTo(a.transactionDate),
+                ),
             builder: (context, history) {
               if (history.isEmpty) {
                 return SliverToBoxAdapter(
@@ -149,7 +165,7 @@ class SubscriptionDetailsScreen extends StatelessWidget {
                   delegate: SliverChildBuilderDelegate((context, index) {
                     return SubscriptionHistoryItem(
                       transaction: history[index],
-                      currency: currencyFormat,
+                      currency: history[index].transactionCurrency,
                     );
                   }, childCount: history.length),
                 ),

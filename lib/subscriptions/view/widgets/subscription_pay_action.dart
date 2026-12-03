@@ -5,8 +5,6 @@ import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:budget_wise/shared/utils/app_toast.dart';
 import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_view_model.dart';
-import 'package:budget_wise/subscriptions/view_model/subscription_event.dart';
-import 'package:budget_wise/currency_conversions/view/currency_conversion_preview.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,7 +25,7 @@ class SubscriptionPayAction extends StatefulWidget {
 }
 
 class _SubscriptionPayActionState extends State<SubscriptionPayAction> {
-  double? _convertedAmount;
+  bool _paying = false;
 
   @override
   Widget build(BuildContext context) {
@@ -37,106 +35,135 @@ class _SubscriptionPayActionState extends State<SubscriptionPayAction> {
         if (!isOverdue || widget.subscriptionModel.inActive) {
           return const SizedBox.shrink();
         } else {
-          final account = context
-              .read<AccountBloc>()
-              .state
-              .accountsList
-              .firstWhere((a) => a.id == widget.subscriptionModel.accountId);
-          final hasCurrencyMismatch =
-              account.currency != widget.subscriptionModel.currency;
+          final subscription = widget.subscriptionModel;
+          final account = context.select<AccountBloc, ({String currency})?>((
+            bloc,
+          ) {
+            final account = bloc.state.accountsList
+                .where((item) => item.id == subscription.accountId)
+                .firstOrNull;
+            return account == null ? null : (currency: account.currency);
+          });
+          final canPay = account?.currency == subscription.currency;
 
           return Column(
             children: [
-              if (hasCurrencyMismatch) ...[
-                CurrencyConversionPreview(
-                  amount: widget.subscriptionModel.amount,
-                  fromCurrency: widget.subscriptionModel.currency,
-                  toCurrency: account.currency,
-                  onConvertedAmountChanged: (val) {
-                    _convertedAmount = val;
-                  },
+              if (!canPay) ...[
+                Text(
+                  account == null
+                      ? context.l10n.selectAccountLabel
+                      : context.l10n.voiceCurrencyMismatch,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.danger,
+                  ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: AppSpacing.md),
               ],
               RepaintBoundary(
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () {
-                      final subscriptionBloc = context.read<SubscriptionBloc>();
+                    onPressed: _paying || !canPay
+                        ? null
+                        : () async {
+                            setState(() => _paying = true);
+                            try {
+                              await context
+                                  .read<SubscriptionBloc>()
+                                  .payDueOccurrence(
+                                    subscriptionId: subscription.id,
+                                    expectedDueDate:
+                                        subscription.nextBillingDate,
+                                    l10n: context.l10n,
+                                    onBudgetExceeded: () {
+                                      if (!mounted) return;
+                                      AppToast.show(
+                                        this.context,
+                                        title: this
+                                            .context
+                                            .l10n
+                                            .budgetLimitExceeded,
+                                        type: AppToastType.warning,
+                                      );
+                                    },
+                                  );
+                            } catch (_) {
+                              if (mounted) {
+                                AppToast.show(
+                                  this.context,
+                                  title: this.context.l10n.operationFailed,
+                                  type: AppToastType.error,
+                                );
+                              }
+                              return;
+                            } finally {
+                              if (mounted) setState(() => _paying = false);
+                            }
+                            if (!context.mounted) return;
 
-                      subscriptionBloc.add(
-                        SubscriptionPaid(
-                          widget.subscriptionModel.id,
-                          convertedAmount: _convertedAmount,
-                          l10n: context.l10n,
-                          toastCallback: () {
-                            AppToast.show(
-                              context,
-                              title: context.l10n.budgetLimitExceeded,
-                              type: AppToastType.warning,
-                            );
-                          },
-                        ),
-                      );
-
-                      showModalBottomSheet(
-                        context: context,
-                        backgroundColor: Colors.transparent,
-                        useSafeArea: true,
-                        builder: (context) => Container(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          decoration: const BoxDecoration(
-                            color: AppColors.secondaryBackground,
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(AppSpacing.radiusLg),
-                              topRight: Radius.circular(AppSpacing.radiusLg),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                PhosphorIconsFill.checkCircle,
-                                color: AppColors.success,
-                                size: 80,
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              Text(
-                                context.l10n.markedAsPaid,
-                                style: AppTextStyles.heading3,
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: AppSpacing.lg),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    Navigator.pop(context); // Close sheet
-                                    Navigator.pop(
-                                      context,
-                                    ); // Close detail screen
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primaryAccent,
-                                    foregroundColor: AppColors.textInverse,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: AppSpacing.md,
+                            showModalBottomSheet(
+                              context: context,
+                              backgroundColor: Colors.transparent,
+                              useSafeArea: true,
+                              builder: (context) => Container(
+                                padding: const EdgeInsets.all(AppSpacing.lg),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.secondaryBackground,
+                                  borderRadius: BorderRadius.only(
+                                    topLeft: Radius.circular(
+                                      AppSpacing.radiusLg,
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppSpacing.radiusMd,
-                                      ),
+                                    topRight: Radius.circular(
+                                      AppSpacing.radiusLg,
                                     ),
                                   ),
-                                  child: Text(context.l10n.continueWord),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      PhosphorIconsFill.checkCircle,
+                                      color: AppColors.success,
+                                      size: 80,
+                                    ),
+                                    const SizedBox(height: AppSpacing.md),
+                                    Text(
+                                      context.l10n.markedAsPaid,
+                                      style: AppTextStyles.heading3,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: AppSpacing.lg),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.pop(context); // Close sheet
+                                          Navigator.pop(
+                                            context,
+                                          ); // Close detail screen
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              AppColors.primaryAccent,
+                                          foregroundColor:
+                                              AppColors.textInverse,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: AppSpacing.md,
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              AppSpacing.radiusMd,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(context.l10n.continueWord),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                            );
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primaryAccent,
                       foregroundColor: AppColors.textInverse,
@@ -149,7 +176,12 @@ class _SubscriptionPayActionState extends State<SubscriptionPayAction> {
                         ),
                       ),
                     ),
-                    child: Text(context.l10n.payToRenew),
+                    child: _paying
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(context.l10n.payToRenew),
                   ),
                 ),
               ),

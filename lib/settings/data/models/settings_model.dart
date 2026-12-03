@@ -27,6 +27,7 @@ class SettingsModel extends Equatable {
   final int monthStartDay;
   final int weekStartDay;
   final bool cardExpiryRemindersEnabled;
+  final String localProfileName;
 
   const SettingsModel({
     this.localAuthEnabled = false,
@@ -51,6 +52,7 @@ class SettingsModel extends Equatable {
     this.monthStartDay = 1,
     this.weekStartDay = 6,
     this.cardExpiryRemindersEnabled = false,
+    this.localProfileName = '',
   });
 
   bool get isPasscodeSet => passcode != null && passcode!.length == 4;
@@ -80,6 +82,7 @@ class SettingsModel extends Equatable {
     int? monthStartDay,
     int? weekStartDay,
     bool? cardExpiryRemindersEnabled,
+    String? localProfileName,
   }) {
     return SettingsModel(
       localAuthEnabled: localAuthEnabled ?? this.localAuthEnabled,
@@ -120,6 +123,7 @@ class SettingsModel extends Equatable {
       weekStartDay: weekStartDay ?? this.weekStartDay,
       cardExpiryRemindersEnabled:
           cardExpiryRemindersEnabled ?? this.cardExpiryRemindersEnabled,
+      localProfileName: localProfileName ?? this.localProfileName,
     );
   }
 
@@ -148,10 +152,12 @@ class SettingsModel extends Equatable {
       'monthStartDay': monthStartDay,
       'weekStartDay': weekStartDay,
       'cardExpiryRemindersEnabled': cardExpiryRemindersEnabled,
+      'localProfileName': localProfileName,
     };
   }
 
   factory SettingsModel.fromMap(Map<String, dynamic> map) {
+    final localProfileName = map['localProfileName'];
     return SettingsModel(
       localAuthEnabled: map['localAuthEnabled'] as bool,
       language: map['language'] as String,
@@ -186,6 +192,9 @@ class SettingsModel extends Equatable {
       weekStartDay: map['weekStartDay'] as int? ?? 6,
       cardExpiryRemindersEnabled:
           map['cardExpiryRemindersEnabled'] as bool? ?? false,
+      localProfileName: localProfileName is String
+          ? localProfileName.trim()
+          : '',
     );
   }
 
@@ -218,5 +227,6 @@ class SettingsModel extends Equatable {
     homeFilterAccountId,
     merchantRulesEnabled,
     cardExpiryRemindersEnabled,
+    localProfileName,
   ];
 }

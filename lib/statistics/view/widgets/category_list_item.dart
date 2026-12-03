@@ -1,27 +1,27 @@
-import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
 import 'package:budget_wise/buckets/view/screens/saving_goal_detail_screen.dart';
-import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/shared/data/models/financial_breakdown_item.dart';
 import 'package:budget_wise/shared/utils/toggle_option_enum.dart';
 import 'package:budget_wise/shared/widgets/generic_icon_container.dart';
 import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
 import 'package:budget_wise/subscriptions/view/screens/subscription_details_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
+
 import '../../../shared/constants/colors.dart';
 import '../../../shared/constants/spacing.dart';
 import '../../../shared/constants/text_styles.dart';
+import 'statistics_format.dart';
 
 class CategoryListItem extends StatelessWidget {
   final FinancialBreakdownItem item;
   final ToggleOption currentSelection;
+  final String currency;
 
   const CategoryListItem({
     super.key,
     required this.item,
     required this.currentSelection,
+    required this.currency,
   });
 
   @override
@@ -55,26 +55,23 @@ class CategoryListItem extends StatelessWidget {
 
     final percentage = item.percentage;
 
-    return GestureDetector(
-      onTap: () {
-        if (source is SavingGoalModel) {
-          Navigator.of(context).pushNamed(
-            SavingGoalDetailScreen.routeName,
-            arguments: {'savingGoalId': source.id},
-          );
-        } else if (source is CategoryModel) {
-          //! Implement If Needed
-          // Navigator.of(context).pushNamed(
-          //   CategoryDetailScreen.routeName,
-          //   arguments: {'categoryId': source.id},
-          // );
-        } else if (source is SubscriptionModel) {
-          Navigator.of(context).pushNamed(
-            SubscriptionDetailsScreen.routeName,
-            arguments: source.id,
-          );
-        }
+    final VoidCallback? onTap = switch (source) {
+      SavingGoalModel goal => () {
+        Navigator.of(context).pushNamed(
+          SavingGoalDetailScreen.routeName,
+          arguments: {'savingGoalId': goal.id},
+        );
       },
+      SubscriptionModel subscription => () {
+        Navigator.of(context).pushNamed(
+          SubscriptionDetailsScreen.routeName,
+          arguments: subscription.id,
+        );
+      },
+      _ => null,
+    };
+    return GestureDetector(
+      onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: AppSpacing.md),
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -115,16 +112,22 @@ class CategoryListItem extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            Text(
-              '$symbol${NumberFormat.currency(name: context.read<SettingsBloc>().state.model.defaultCurrency).currencySymbol}${item.amount.toInt()}',
-              style: AppTextStyles.bodyLarge.copyWith(color: color),
+            Flexible(
+              child: Text(
+                '$symbol${statisticsMoney(context, currency).format(item.amount)}',
+                style: AppTextStyles.bodyLarge.copyWith(color: color),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            const Icon(
-              Icons.chevron_right,
-              color: AppColors.textSecondary,
-              size: 20,
-            ),
+            if (onTap != null) ...[
+              const SizedBox(width: AppSpacing.md),
+              const Icon(
+                Icons.chevron_right,
+                color: AppColors.textSecondary,
+                size: 20,
+              ),
+            ],
           ],
         ),
       ),

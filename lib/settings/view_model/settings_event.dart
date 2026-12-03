@@ -116,3 +116,8 @@ class SettingsEventUpdateWeekStartDay extends SettingsEvent {
 class SettingsEventToggleCardExpiryReminders extends SettingsEvent {
   const SettingsEventToggleCardExpiryReminders();
 }
+
+class SettingsEventUpdateLocalProfileName extends SettingsEvent {
+  final String name;
+  const SettingsEventUpdateLocalProfileName(this.name);
+}

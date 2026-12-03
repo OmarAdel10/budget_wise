@@ -1,8 +1,10 @@
 import 'package:budget_wise/accounts/view_model/account_state.dart';
 import 'package:budget_wise/sst/data/service/voice_recovery_conflict.dart';
 import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
+
 import 'dart:async';
 import 'dart:developer';
+
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
@@ -1263,8 +1265,22 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       _pendingVoiceTransactions.containsKey(id) ||
       state.transactionsList.any((transaction) => transaction.id == id);
 
-  /// Uses the ordinary create event with an acknowledgement from local storage.
+  /// Retrieves the exact draft retained by an interrupted durable create.
+  TransactionModel? pendingDurableTransaction(String id) =>
+      _pendingVoiceTransactions[id];
+
   Future<void> confirmVoiceTransaction(
+    TransactionModel transaction, {
+    required VoidCallback onBudgetExceeded,
+    VoiceTrace? trace,
+  }) => confirmDurableTransaction(
+    transaction,
+    onBudgetExceeded: onBudgetExceeded,
+    trace: trace,
+  );
+
+  /// Uses the ordinary create event with an acknowledgement from local storage.
+  Future<void> confirmDurableTransaction(
     TransactionModel transaction, {
     required VoidCallback onBudgetExceeded,
     VoiceTrace? trace,

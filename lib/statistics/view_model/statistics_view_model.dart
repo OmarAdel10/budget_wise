@@ -1,14 +1,17 @@
+import 'dart:async';
+
 import 'package:budget_wise/buckets/view_model/buckets_view_model.dart';
-import 'package:budget_wise/subscriptions/view_model/subscription_view_model.dart';
-import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
-import 'package:budget_wise/subscriptions/data/models/billing_cycle.dart';
-import 'package:budget_wise/shared/data/models/financial_breakdown_item.dart';
-import 'package:budget_wise/transaction/data/models/transaction_model.dart';
+import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
-import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
+import 'package:budget_wise/shared/data/models/financial_breakdown_item.dart';
 import 'package:budget_wise/statistics/data/models/statistics_model.dart';
+import 'package:budget_wise/statistics/data/models/statistics_transactions.dart';
 import 'package:budget_wise/statistics/view_model/statistics_event.dart';
 import 'package:budget_wise/statistics/view_model/statistics_state.dart';
+import 'package:budget_wise/subscriptions/view_model/subscription_view_model.dart';
+import 'package:budget_wise/transaction/data/models/transaction_model.dart';
+import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
@@ -16,12 +19,22 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
   final CategoryBloc categoryBloc;
   final BucketsBloc savingsBloc;
   final SubscriptionBloc subscriptionBloc;
+  final String defaultCurrency;
+  final String unavailableCategoryLabel;
+  final String savingsLabel;
+  final String subscriptionsLabel;
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  static final _currencyCode = RegExp(r'^[A-Z]{3}$');
 
   StatisticsBloc({
     required this.transactionBloc,
     required this.categoryBloc,
     required this.savingsBloc,
     required this.subscriptionBloc,
+    required this.defaultCurrency,
+    required this.unavailableCategoryLabel,
+    required this.savingsLabel,
+    required this.subscriptionsLabel,
   }) : super(
          StatisticsStateInitial(
            StatisticsModel(
@@ -39,324 +52,310 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
              dailySubscriptionTrend: const [],
              sortingType: StatisticsSorting.highestAmount,
              selectedMonth: DateTime.now(),
+             selectedCurrency: defaultCurrency,
+             availableCurrencies: [defaultCurrency],
            ),
          ),
        ) {
-    // Listen to changes in transactions, categories, and savings to update statistics
-    transactionBloc.stream.listen((_) {
-      add(StatisticsEventLoadRequested(state.model.selectedMonth));
+    on<StatisticsEventLoadRequested>(_load);
+    on<StatisticsEventSortChanged>((event, emit) {
+      final old = state.model;
+      emit(
+        StatisticsStateSuccess(
+          old.copyWith(
+            sortingType: event.sortingType,
+            incomeBreakdown: _sorted(old.incomeBreakdown, event.sortingType),
+            expenseBreakdown: _sorted(old.expenseBreakdown, event.sortingType),
+            savingsBreakdown: _sorted(old.savingsBreakdown, event.sortingType),
+            subscriptionBreakdown: _sorted(
+              old.subscriptionBreakdown,
+              event.sortingType,
+            ),
+          ),
+        ),
+      );
+    });
+    on<StatisticsEventToggleType>((event, emit) {
+      emit(
+        StatisticsStateSuccess(
+          state.model.copyWith(toggleType: event.toggleType),
+        ),
+      );
     });
 
-    categoryBloc.stream.listen((_) {
-      add(StatisticsEventLoadRequested(state.model.selectedMonth));
-    });
+    for (final changes in <Stream<Object?>>[
+      transactionBloc.stream,
+      categoryBloc.stream,
+      savingsBloc.stream,
+      subscriptionBloc.stream,
+    ]) {
+      _subscriptions.add(
+        changes.listen((_) {
+          if (!isClosed) add(const StatisticsEventLoadRequested());
+        }),
+      );
+    }
+    add(const StatisticsEventLoadRequested());
+  }
 
-    savingsBloc.stream.listen((_) {
-      add(StatisticsEventLoadRequested(state.model.selectedMonth));
-    });
+  void _load(
+    StatisticsEventLoadRequested event,
+    Emitter<StatisticsState> emit,
+  ) {
+    final current = state.model;
+    final month = event.selectedMonth ?? current.selectedMonth;
+    final availableCurrencies = {
+      defaultCurrency,
+      for (final transaction in transactionBloc.state.transactionsList)
+        if (isStatisticsAmount(transaction) &&
+            (countsAsCashFlow(transaction) ||
+                isSavingsContribution(transaction)) &&
+            _currencyCode.hasMatch(transaction.transactionCurrency))
+          transaction.transactionCurrency,
+    }.toList()..sort();
+    final requestedCurrency =
+        event.selectedCurrency ?? current.selectedCurrency;
+    final currency = availableCurrencies.contains(requestedCurrency)
+        ? requestedCurrency
+        : defaultCurrency;
+    final days = DateTime(month.year, month.month + 1, 0).day;
+    final incomeTrend = List.filled(days, 0.0);
+    final expenseTrend = List.filled(days, 0.0);
+    final savingTrend = List.filled(days, 0.0);
+    final subscriptionTrend = List.filled(days, 0.0);
+    final incomeAmounts = <String, double>{};
+    final expenseAmounts = <String, double>{};
+    final savingAmounts = <String, double>{};
+    final subscriptionAmounts = <(String?, String), double>{};
+    final goals = savingsBloc.state.savingsList;
+    final subscriptions = subscriptionBloc.state.subscriptions;
 
-    subscriptionBloc.stream.listen((_) {
-      add(StatisticsEventLoadRequested(state.model.selectedMonth));
-    });
+    void add<K>(
+      Map<K, double> amounts,
+      List<double> trend,
+      K key,
+      TransactionModel transaction,
+    ) {
+      final amount = transaction.transactionAmount;
+      amounts.update(
+        key,
+        (previous) => previous + amount,
+        ifAbsent: () => amount,
+      );
+      trend[statisticsLocalDate(transaction).day - 1] += amount;
+    }
 
-    on<StatisticsEventLoadRequested>((event, emit) {
-      try {
-        final allTransactions = transactionBloc.state.transactionsList;
-        final allCategories = categoryBloc.state.categoriesList;
-        final allSavingGoals = savingsBloc.state.savingsList;
-        final allSubscriptions = subscriptionBloc.state.subscriptions;
-
-        double income = 0;
-        double expenses = 0;
-        final Map<String, double> incomeMap = {};
-        final Map<String, double> expenseMap = {};
-
-        // Filter transactions by selected month
-        final monthTransactions = allTransactions.where((trans) {
-          return trans.transactionDate.year == event.selectedMonth.year &&
-              trans.transactionDate.month == event.selectedMonth.month;
-        }).toList();
-
-        // Calculate daily trends
-        final daysInMonth = DateTime(
-          event.selectedMonth.year,
-          event.selectedMonth.month + 1,
-          0,
-        ).day;
-        final List<double> dailyIncomeTrend = List.filled(daysInMonth, 0.0);
-        final List<double> dailyExpenseTrend = List.filled(daysInMonth, 0.0);
-        final List<double> dailySavingsTrend = List.filled(daysInMonth, 0.0);
-        final List<double> dailySubscriptionTrend = List.filled(
-          daysInMonth,
-          0.0,
-        );
-
-        for (var transaction in monthTransactions) {
-          final day = transaction.transactionDate.day - 1;
-          if (transaction.type == TransactionType.income) {
-            income += transaction.transactionAmount;
-            incomeMap[transaction.categoryId] =
-                (incomeMap[transaction.categoryId] ?? 0.0) +
-                transaction.transactionAmount;
-            dailyIncomeTrend[day] += transaction.transactionAmount;
-          } else {
-            expenses += transaction.transactionAmount;
-            expenseMap[transaction.categoryId] =
-                (expenseMap[transaction.categoryId] ?? 0.0) +
-                transaction.transactionAmount;
-            dailyExpenseTrend[day] += transaction.transactionAmount;
-          }
+    for (final transaction in transactionBloc.state.transactionsList) {
+      if (transaction.transactionCurrency != currency ||
+          !isStatisticsAmount(transaction) ||
+          !isInStatisticsMonth(transaction, month)) {
+        continue;
+      }
+      if (isSavingsContribution(transaction)) {
+        if (transaction.type == TransactionType.income) {
+          // The receiving ledger leg represents the contribution once.
+          final accountId = transaction.accountId;
+          add(savingAmounts, savingTrend, accountId, transaction);
         }
-
-        // Map income categories with their amounts
-        final incomeBreakdown = allCategories
-            .where((cat) => cat.type == TransactionType.income)
-            .map((cat) {
-              final amount = incomeMap[cat.id] ?? 0.0;
-              final percentage = income > 0 ? (amount / income) * 100 : 0.0;
-              return FinancialBreakdownItem(
-                source: cat,
-                sourceType: StatisticsSourceType.category,
-                amount: amount,
-                percentage: percentage,
-              );
-            })
-            .where((element) => element.amount > 0)
-            .toList();
-
-        // Map expense categories with their spending
-        final expenseBreakdown = allCategories
-            .where((cat) => cat.type == TransactionType.expense)
-            .map((cat) {
-              final amount = expenseMap[cat.id] ?? 0.0;
-              final percentage = expenses > 0 ? (amount / expenses) * 100 : 0.0;
-              return FinancialBreakdownItem(
-                source: cat,
-                sourceType: StatisticsSourceType.category,
-                amount: amount,
-                percentage: percentage,
-              );
-            })
-            .where((element) => element.amount > 0)
-            .toList();
-
-        // Calculate savings for the selected month
-        double totalSavings = 0;
-        final List<FinancialBreakdownItem> savingsBreakdown = [];
-
-        for (var goal in allSavingGoals) {
-          double goalMonthlySaving = 0;
-          // Calculate how much was saved for this goal in the selected month
-          goal.contributionDates.forEach((dayIndex, date) {
-            if (date.year == event.selectedMonth.year &&
-                date.month == event.selectedMonth.month) {
-              final amount = goal.getAmountForDay(dayIndex);
-              goalMonthlySaving += amount;
-              dailySavingsTrend[date.day - 1] += amount;
-            }
-          });
-
-          if (goalMonthlySaving > 0) {
-            totalSavings += goalMonthlySaving;
-
-            savingsBreakdown.add(
-              FinancialBreakdownItem(
-                source: goal,
-                sourceType: StatisticsSourceType.savings,
-                amount: goalMonthlySaving,
-                percentage: 0.0,
-              ),
-            );
-          }
+        continue;
+      }
+      if (!countsAsCashFlow(transaction)) continue;
+      if (transaction.type == TransactionType.income) {
+        add(incomeAmounts, incomeTrend, transaction.categoryId, transaction);
+      } else {
+        add(expenseAmounts, expenseTrend, transaction.categoryId, transaction);
+        final subscriptionId = recordedSubscriptionId(transaction);
+        final subscriptionName = recordedSubscriptionName(transaction);
+        if (subscriptionId != null || subscriptionName != null) {
+          final label = subscriptionId == null
+              ? subscriptionName!
+              : subscriptionsLabel;
+          add(subscriptionAmounts, subscriptionTrend, (
+            subscriptionId,
+            label,
+          ), transaction);
         }
+      }
+    }
 
-        // Calculate percentages for savings breakdown
-        for (var i = 0; i < savingsBreakdown.length; i++) {
-          final item = savingsBreakdown[i];
-          final percentage = totalSavings > 0
-              ? (item.amount / totalSavings) * 100
-              : 0.0;
-          savingsBreakdown[i] = item.copyWith(percentage: percentage);
-        }
+    final income = _total(incomeAmounts);
+    final expense = _total(expenseAmounts);
+    final saved = _total(savingAmounts);
+    final paid = _total(subscriptionAmounts);
+    final categories = categoryBloc.state.categoriesList;
 
-        // Calculate subscriptions for the selected month
-        double totalSubscriptions = 0;
-        final List<FinancialBreakdownItem> subscriptionBreakdown = [];
-
-        for (var sub in allSubscriptions) {
-          if (sub.inActive) continue;
-
-          // Simple approach: show the monthly equivalent cost for all active subscriptions
-          double monthlyAmount = 0;
-          switch (sub.billingCycle) {
-            case BillingCycle.weekly:
-              monthlyAmount = sub.amount * 52 / 12;
-
-              // Calculate daily trend for weekly subscriptions
-              DateTime current = sub.startDate;
-              DateTime targetMonthStart = DateTime(
-                event.selectedMonth.year,
-                event.selectedMonth.month,
-                1,
-              );
-              int daysDiff = targetMonthStart.difference(current).inDays;
-              if (daysDiff > 0) {
-                int occurrencesToSkip = (daysDiff / 7).ceil();
-                current = current.add(Duration(days: occurrencesToSkip * 7));
-              }
-              while (current.year == event.selectedMonth.year &&
-                  current.month == event.selectedMonth.month) {
-                dailySubscriptionTrend[current.day - 1] += sub.amount;
-                current = current.add(const Duration(days: 7));
-              }
-              break;
-            case BillingCycle.monthly:
-              monthlyAmount = sub.amount;
-              if (sub.billingDay <= daysInMonth) {
-                dailySubscriptionTrend[sub.billingDay - 1] += sub.amount;
-              }
-              break;
-            case BillingCycle.quarterly:
-              monthlyAmount = sub.amount / 3;
-              _addOccasionalSubToTrend(
-                sub,
-                event.selectedMonth,
-                dailySubscriptionTrend,
-              );
-              break;
-            case BillingCycle.halfYearly:
-              monthlyAmount = sub.amount / 6;
-              _addOccasionalSubToTrend(
-                sub,
-                event.selectedMonth,
-                dailySubscriptionTrend,
-              );
-              break;
-            case BillingCycle.yearly:
-              monthlyAmount = sub.amount / 12;
-              _addOccasionalSubToTrend(
-                sub,
-                event.selectedMonth,
-                dailySubscriptionTrend,
-              );
-              break;
-          }
-
-          totalSubscriptions += monthlyAmount;
-          subscriptionBreakdown.add(
+    List<FinancialBreakdownItem> categoryBreakdown(
+      Map<String, double> amounts,
+      double total,
+      TransactionType type,
+    ) {
+      final items = <FinancialBreakdownItem>[];
+      var uncategorized = 0.0;
+      final byId = {
+        for (final category in categories)
+          if (category.type == type && category.id.isNotEmpty)
+            category.id: category,
+      };
+      for (final entry in amounts.entries) {
+        final category = byId[entry.key];
+        if (category == null) {
+          uncategorized += entry.value;
+        } else {
+          items.add(
             FinancialBreakdownItem(
-              source: sub,
-              sourceType: StatisticsSourceType.subscription,
-              amount: monthlyAmount,
-              percentage: 0.0,
+              source: category,
+              sourceType: StatisticsSourceType.category,
+              amount: entry.value,
+              percentage: entry.value / total * 100,
             ),
           );
         }
-
-        // Calculate percentages for subscription breakdown
-        for (var i = 0; i < subscriptionBreakdown.length; i++) {
-          final item = subscriptionBreakdown[i];
-          final percentage = totalSubscriptions > 0
-              ? (item.amount / totalSubscriptions) * 100
-              : 0.0;
-          subscriptionBreakdown[i] = item.copyWith(percentage: percentage);
-        }
-
-        // Sort breakdowns based on current sorting type
-        _applySorting(incomeBreakdown, state.model.sortingType);
-        _applySorting(expenseBreakdown, state.model.sortingType);
-        _applySorting(savingsBreakdown, state.model.sortingType);
-        _applySorting(subscriptionBreakdown, state.model.sortingType);
-
-        final updatedModel = state.model.copyWith(
-          totalIncome: income,
-          totalExpenses: expenses,
-          totalSavings: totalSavings,
-          totalSubscriptions: totalSubscriptions,
-          incomeBreakdown: incomeBreakdown,
-          expenseBreakdown: expenseBreakdown,
-          savingsBreakdown: savingsBreakdown,
-          subscriptionBreakdown: subscriptionBreakdown,
-          dailyIncomeTrend: dailyIncomeTrend,
-          dailyExpenseTrend: dailyExpenseTrend,
-          dailySavingsTrend: dailySavingsTrend,
-          dailySubscriptionTrend: dailySubscriptionTrend,
-          selectedMonth: event.selectedMonth,
-        );
-
-        emit(StatisticsStateSuccess(updatedModel));
-      } catch (e) {
-        emit(StatisticsStateError(state.model, e.toString()));
       }
-    });
-
-    on<StatisticsEventSortChanged>((event, emit) {
-      final incomeBreakdown = List<FinancialBreakdownItem>.from(
-        state.model.incomeBreakdown,
-      );
-      final expenseBreakdown = List<FinancialBreakdownItem>.from(
-        state.model.expenseBreakdown,
-      );
-      final savingsBreakdown = List<FinancialBreakdownItem>.from(
-        state.model.savingsBreakdown,
-      );
-      final subscriptionBreakdown = List<FinancialBreakdownItem>.from(
-        state.model.subscriptionBreakdown,
-      );
-
-      _applySorting(incomeBreakdown, event.sortingType);
-      _applySorting(expenseBreakdown, event.sortingType);
-      _applySorting(savingsBreakdown, event.sortingType);
-      _applySorting(subscriptionBreakdown, event.sortingType);
-
-      final updatedModel = state.model.copyWith(
-        sortingType: event.sortingType,
-        incomeBreakdown: incomeBreakdown,
-        expenseBreakdown: expenseBreakdown,
-        savingsBreakdown: savingsBreakdown,
-        subscriptionBreakdown: subscriptionBreakdown,
-      );
-
-      emit(StatisticsStateSuccess(updatedModel));
-    });
-
-    on<StatisticsEventToggleType>((event, emit) {
-      final updatedModel = state.model.copyWith(toggleType: event.toggleType);
-      emit(StatisticsStateSuccess(updatedModel));
-    });
-  }
-
-  void _addOccasionalSubToTrend(
-    SubscriptionModel sub,
-    DateTime selectedMonth,
-    List<double> dailySubscriptionTrend,
-  ) {
-    if (sub.nextBillingDate.year == selectedMonth.year &&
-        sub.nextBillingDate.month == selectedMonth.month) {
-      dailySubscriptionTrend[sub.nextBillingDate.day - 1] += sub.amount;
-    } else if (sub.lastPaidDate != null &&
-        sub.lastPaidDate!.year == selectedMonth.year &&
-        sub.lastPaidDate!.month == selectedMonth.month) {
-      dailySubscriptionTrend[sub.lastPaidDate!.day - 1] += sub.amount;
-    }
-  }
-
-  void _applySorting(
-    List<FinancialBreakdownItem> breakdown,
-    StatisticsSorting type,
-  ) {
-    switch (type) {
-      case StatisticsSorting.highestAmount:
-        breakdown.sort((a, b) => b.amount.compareTo(a.amount));
-        break;
-      case StatisticsSorting.lowestAmount:
-        breakdown.sort((a, b) => a.amount.compareTo(b.amount));
-        break;
-      case StatisticsSorting.alphabetical:
-        breakdown.sort(
-          (a, b) => a.source.financialTitle.compareTo(b.source.financialTitle),
+      if (uncategorized > 0) {
+        items.add(
+          _fallback(
+            unavailableCategoryLabel,
+            Icons.category_outlined,
+            uncategorized,
+            total,
+            month,
+          ),
         );
-        break;
+      }
+      return items;
     }
+
+    final savingBreakdown = <FinancialBreakdownItem>[];
+    var unlinkedSavings = 0.0;
+    for (final entry in savingAmounts.entries) {
+      final matches = goals.where(
+        (goal) =>
+            goal.savingAccountId.isNotEmpty &&
+            goal.savingAccountId == entry.key &&
+            goal.currency == currency,
+      );
+      if (matches.length == 1) {
+        savingBreakdown.add(
+          FinancialBreakdownItem(
+            source: matches.single,
+            sourceType: StatisticsSourceType.savings,
+            amount: entry.value,
+            percentage: entry.value / saved * 100,
+          ),
+        );
+      } else {
+        unlinkedSavings += entry.value;
+      }
+    }
+    if (unlinkedSavings > 0) {
+      savingBreakdown.add(
+        _fallback(
+          savingsLabel,
+          Icons.savings_outlined,
+          unlinkedSavings,
+          saved,
+          month,
+        ),
+      );
+    }
+
+    final subscriptionBreakdown = <FinancialBreakdownItem>[];
+    for (final entry in subscriptionAmounts.entries) {
+      final (subscriptionId, label) = entry.key;
+      final matches = subscriptions.where(
+        (subscription) => subscriptionId != null
+            ? subscription.id == subscriptionId
+            : subscription.name == label && subscription.currency == currency,
+      );
+      subscriptionBreakdown.add(
+        matches.length == 1
+            ? FinancialBreakdownItem(
+                source: matches.single,
+                sourceType: StatisticsSourceType.subscription,
+                amount: entry.value,
+                percentage: entry.value / paid * 100,
+              )
+            : _fallback(
+                label,
+                Icons.receipt_long_outlined,
+                entry.value,
+                paid,
+                month,
+              ),
+      );
+    }
+
+    emit(
+      StatisticsStateSuccess(
+        current.copyWith(
+          totalIncome: income,
+          totalExpenses: expense,
+          totalSavings: saved,
+          totalSubscriptions: paid,
+          incomeBreakdown: _sorted(
+            categoryBreakdown(incomeAmounts, income, TransactionType.income),
+            current.sortingType,
+          ),
+          expenseBreakdown: _sorted(
+            categoryBreakdown(expenseAmounts, expense, TransactionType.expense),
+            current.sortingType,
+          ),
+          savingsBreakdown: _sorted(savingBreakdown, current.sortingType),
+          subscriptionBreakdown: _sorted(
+            subscriptionBreakdown,
+            current.sortingType,
+          ),
+          dailyIncomeTrend: incomeTrend,
+          dailyExpenseTrend: expenseTrend,
+          dailySavingsTrend: savingTrend,
+          dailySubscriptionTrend: subscriptionTrend,
+          selectedMonth: month,
+          selectedCurrency: currency,
+          availableCurrencies: availableCurrencies,
+        ),
+      ),
+    );
+  }
+
+  static double _total<K>(Map<K, double> amounts) =>
+      amounts.values.fold(0.0, (sum, amount) => sum + amount);
+
+  static FinancialBreakdownItem _fallback(
+    String label,
+    IconData icon,
+    double amount,
+    double total,
+    DateTime month,
+  ) => FinancialBreakdownItem(
+    source: CategoryModel(
+      categoryTitle: label,
+      categoryIcon: icon,
+      createdAt: month,
+      updatedAt: month,
+    ),
+    sourceType: StatisticsSourceType.category,
+    amount: amount,
+    percentage: amount / total * 100,
+  );
+
+  static List<FinancialBreakdownItem> _sorted(
+    List<FinancialBreakdownItem> items,
+    StatisticsSorting type,
+  ) => [...items]
+    ..sort(switch (type) {
+      StatisticsSorting.highestAmount => (a, b) => b.amount.compareTo(a.amount),
+      StatisticsSorting.lowestAmount => (a, b) => a.amount.compareTo(b.amount),
+      StatisticsSorting.alphabetical => (
+        a,
+        b,
+      ) => a.source.financialTitle.compareTo(b.source.financialTitle),
+    });
+
+  @override
+  Future<void> close() async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    await super.close();
   }
 }

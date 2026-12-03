@@ -2,8 +2,11 @@ import 'package:budget_wise/shared/data/models/financial_breakdown_item.dart';
 import 'package:budget_wise/shared/utils/toggle_option_enum.dart';
 import 'package:flutter/material.dart';
 
+import 'statistics_format.dart';
+
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/statistics/data/models/statistics_model.dart';
+
 import '../../../shared/constants/colors.dart';
 import '../../../shared/constants/spacing.dart';
 import '../../../shared/constants/text_styles.dart';
@@ -37,7 +40,7 @@ class CategoryListHeader extends StatelessWidget {
                     ? context.l10n.spendingByCategory
                     : toggleType == ToggleOption.savings
                     ? context.l10n.savingsByCategory
-                    : context.l10n.totalSubscriptions,
+                    : context.paidSubscriptions,
                 style: AppTextStyles.heading3,
               ),
             ),
@@ -103,11 +106,13 @@ class CategoryListHeader extends StatelessWidget {
 class CategoryListSliver extends StatelessWidget {
   final List<FinancialBreakdownItem> breakdown;
   final ToggleOption toggleType;
+  final String currency;
 
   const CategoryListSliver({
     super.key,
     required this.breakdown,
     required this.toggleType,
+    required this.currency,
   });
 
   @override
@@ -117,6 +122,7 @@ class CategoryListSliver extends StatelessWidget {
         return CategoryListItem(
           item: breakdown[index],
           currentSelection: toggleType,
+          currency: currency,
         );
       }, childCount: breakdown.length),
     );
