@@ -13,6 +13,7 @@ import 'package:budget_wise/transaction/data/models/sms_draft_model.dart';
 import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
+import 'package:budget_wise/category/view/screens/category_detail_screen.dart';
 import 'package:budget_wise/category/view_model/category_event.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/transaction/view/screens/add_transaction_bottom_sheet.dart';
@@ -46,6 +47,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   DateTime _lastSyncTime = DateTime.now();
   final Duration _syncInterval = const Duration(minutes: 15);
   Timer? _periodicCheckTimer;
+  NotificationPending? _routedNotification;
   final SmsService _smsService = SmsService();
   final Map<int, Widget> _screenCache = {};
 
@@ -70,24 +72,24 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _performInitialSync();
       Future.microtask(() => _initSmsService());
       Future.microtask(() => _checkBackgroundSmsDrafts());
       Future.microtask(() => _startPeriodicCheck());
 
-      Future.microtask(() {
-        if (!mounted) return;
-        final settings = context.read<SettingsBloc>().state.model;
-        if (settings.allNotificationsEnabled &&
-            settings.dailyReminderNotificationsEnabled) {
-          _scheduleDailyReminder();
-        }
-      });
+      final pending = context.read<NotificationBloc>().state;
+      if (pending is NotificationPending) {
+        _handleNotificationRouting(pending);
+      }
+      unawaited(context.read<SettingsBloc>().reconcileDailyReminder());
     });
   }
 
-  void _handleNotificationRouting(String payload) {
-    log('MainScreen: Routing notification with payload: $payload');
+  void _handleNotificationRouting(NotificationPending notification) {
+    if (identical(_routedNotification, notification)) return;
+    _routedNotification = notification;
+    final payload = notification.payload;
 
     if (payload == 'sms_draft_confirm') {
       showModalBottomSheet(
@@ -135,52 +137,26 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       }
     } else if (payload.startsWith('nav_account_')) {
       final accountId = payload.replaceFirst('nav_account_', '');
-      // Navigator.pushNamed(
-      //   context,
-      //   AccountDetailScreen.routeName,
-      //   arguments: {'accountId': accountId},
-      // );
       Navigator.of(context).push(
         BottomSheetService.pageRoute(
           child: (context) => AccountDetailScreen(accountId: accountId),
         ),
       );
     } else if (payload.startsWith('nav_category_')) {
-      // The category detail route is intentionally left unimplemented for now.
-      // Keeping the route payload mirrored without creating unused locals.
+      final categoryId = payload.substring('nav_category_'.length);
+      if (categoryId.isNotEmpty) {
+        Navigator.of(context).push(
+          BottomSheetService.pageRoute(
+            child: (context) => CategoryDetailScreen(categoryId: categoryId),
+          ),
+        );
+      }
     } else if (payload == 'nav_transactions') {
       AllTransactionsBottomSheet.show(context);
     }
 
     // Mark as handled
     context.read<NotificationBloc>().add(const NotificationHandled());
-  }
-
-  void _scheduleDailyReminder() {
-    final now = DateTime.now();
-    DateTime scheduledDate = DateTime(
-      now.year,
-      now.month,
-      now.day,
-      20, // 8 PM daily reminder
-      0,
-    );
-
-    if (scheduledDate.isBefore(now)) {
-      scheduledDate = scheduledDate.add(const Duration(days: 1));
-    }
-
-    NotificationRepository.scheduleDailyNotification(
-      channelId: 'daily_reminders',
-      channelName: 'Daily Reminders',
-      channelDescription: 'Daily reminder to log transactions',
-      id: NotificationRepository.dailyReminderRangeStart,
-      title: 'Time to Log Your Transactions',
-      body:
-          'Don\'t forget to log your daily expenses to keep your budget on track!',
-      scheduledDate: scheduledDate,
-      payload: 'nav_transactions',
-    );
   }
 
   @override
@@ -196,6 +172,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _triggerSyncIfNecessary();
       _startPeriodicCheck();
+      unawaited(context.read<SettingsBloc>().reconcileDailyReminder());
 
       // Targeted SMS scan for messages missed while app was inactive
       final oldLastTime = context
@@ -333,7 +310,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     return BlocListener<NotificationBloc, NotificationState>(
       listener: (context, state) {
         if (state is NotificationPending) {
-          _handleNotificationRouting(state.payload);
+          _handleNotificationRouting(state);
         }
       },
       child: Scaffold(

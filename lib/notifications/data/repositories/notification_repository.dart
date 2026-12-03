@@ -29,74 +29,75 @@ class NotificationRepository {
   static const int dailyReminderRangeStart = 7000;
   static const int dailyReminderRangeEnd = 7999;
 
-  @pragma('vm:entry-point')
-  static void onReciveTap(NotificationResponse notificationResponse) {
-    log(
-      'Notification Tapped - ID: ${notificationResponse.id}, Payload: ${notificationResponse.payload}',
-    );
-    _payloadController.add(notificationResponse.payload);
-  }
-
-  static bool _isInitialized = false;
-
-  static Future<void> notificationInit() async {
-    if (_isInitialized) return;
-
-    try {
-      // 1. Initialize Timezones once at startup
-      tz.initializeTimeZones();
-      final TimezoneInfo currentTimeZone =
-          await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(currentTimeZone.identifier));
-
-      const AndroidInitializationSettings androidInit =
-          AndroidInitializationSettings('@drawable/app_icon_v2_transparent');
-      final DarwinInitializationSettings darwinInit =
-          DarwinInitializationSettings(
-            requestAlertPermission: true,
-            requestBadgePermission: true,
-            requestSoundPermission: true,
-          );
-
-      final InitializationSettings initSettings = InitializationSettings(
-        android: androidInit,
-        iOS: darwinInit,
-        macOS: darwinInit,
-      );
-
-      await notifications.initialize(
-        settings: initSettings,
-        onDidReceiveBackgroundNotificationResponse: onReciveTap,
-        onDidReceiveNotificationResponse: onReciveTap,
-      );
-      _isInitialized = true;
-    } catch (e) {
-      log('Notification initialization failed: $e');
-      rethrow;
+  static void _onNotificationTap(NotificationResponse response) {
+    if (!_payloadController.isClosed) {
+      _payloadController.add(response.payload);
     }
   }
 
+  static Future<void>? _initialization;
+
+  static Future<void> notificationInit() =>
+      _initialization ??= _initialize().onError<Object>((error, stackTrace) {
+        _initialization = null;
+        log(
+          'Notification initialization failed',
+          error: error,
+          stackTrace: stackTrace,
+        );
+        Error.throwWithStackTrace(error, stackTrace);
+      });
+
+  static Future<void> _initialize() async {
+    tz.initializeTimeZones();
+    final currentTimeZone = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(currentTimeZone.identifier));
+
+    const androidInit = AndroidInitializationSettings(
+      '@drawable/app_icon_v2_transparent',
+    );
+    const darwinInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+
+    await notifications.initialize(
+      settings: const InitializationSettings(
+        android: androidInit,
+        iOS: darwinInit,
+        macOS: darwinInit,
+      ),
+      onDidReceiveNotificationResponse: _onNotificationTap,
+    );
+  }
+
   static Future<bool> isPermissionGranted() async {
-    final androidGranted =
-        await notifications
-            .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin
-            >()
-            ?.areNotificationsEnabled() ??
-        false;
+    final android = notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android != null) {
+      return await android.areNotificationsEnabled() ?? false;
+    }
 
-    final iosGranted =
-        await notifications
-            .resolvePlatformSpecificImplementation<
-              IOSFlutterLocalNotificationsPlugin
-            >()
-            ?.requestPermissions(alert: true, badge: true, sound: true) ??
-        false;
-
-    return androidGranted || iosGranted;
+    final ios = notifications
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    final macos = notifications
+        .resolvePlatformSpecificImplementation<
+          MacOSFlutterLocalNotificationsPlugin
+        >();
+    final permissions = ios != null
+        ? await ios.checkPermissions()
+        : await macos?.checkPermissions();
+    return permissions != null &&
+        (permissions.isEnabled || permissions.isProvisionalEnabled);
   }
 
   static Future<void> requestPermissions() async {
+    await notificationInit();
     await notifications
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -126,7 +127,7 @@ class NotificationRepository {
     String? payload,
   }) async {
     try {
-      if (!_isInitialized) await notificationInit();
+      await notificationInit();
 
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(
@@ -172,7 +173,7 @@ class NotificationRepository {
     String? payload,
   }) async {
     try {
-      if (!_isInitialized) await notificationInit();
+      await notificationInit();
 
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(
@@ -225,7 +226,7 @@ class NotificationRepository {
     String? payload,
   }) async {
     try {
-      if (!_isInitialized) await notificationInit();
+      await notificationInit();
 
       final AndroidNotificationDetails androidDetails =
           AndroidNotificationDetails(

@@ -67,7 +67,7 @@ class AppProviders {
     ],
     child: MultiBlocProvider(
       providers: [
-        BlocProvider(create: (context) => NotificationBloc()),
+        BlocProvider(lazy: false, create: (context) => NotificationBloc()),
         BlocProvider(
           create: (context) => SettingsBloc(
             settingsRepository: context.read<SettingsRepository>(),
@@ -120,6 +120,7 @@ class AppProviders {
           ),
         ),
         BlocProvider(
+          lazy: false,
           create: (context) => SubscriptionBloc(
             subscriptionRepository: context.read<SubscriptionRepository>(),
             authRepository: context.read<AuthRepository>(),

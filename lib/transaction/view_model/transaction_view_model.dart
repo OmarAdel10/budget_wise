@@ -10,6 +10,7 @@ import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/category/view_model/category_event.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
+import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/transaction/data/models/transaction_extensions.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/transaction/data/repositories/transaction_repository.dart';
@@ -617,6 +618,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           transaction: updatedTransaction,
           updatedList: updatedList,
           toastCallback: event.toastCallback,
+          previousTransaction: oldTransaction,
         );
       } catch (e) {
         emit(
@@ -1409,33 +1411,61 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     required TransactionModel transaction,
     required List<TransactionModel> updatedList,
     required VoidCallback toastCallback,
+    TransactionModel? previousTransaction,
   }) {
     try {
+      final settings = settingsBloc.state.model;
+      if (!settings.allNotificationsEnabled ||
+          !settings.categoryBudgetNotificationsEnabled) {
+        return;
+      }
       final category = categoryBloc.state.categoriesList
           .where((c) => c.id == transaction.categoryId)
           .firstOrNull;
-
-      if (category != null &&
-          category.hasBudgetAmount &&
-          category.budgetAmount != null) {
-        final now = DateTime.now();
-        final categoryTotal = updatedList
-            .where(
-              (t) =>
-                  t.categoryId == transaction.categoryId &&
-                  t.type == TransactionType.expense &&
-                  t.transactionDate.month == now.month &&
-                  t.transactionDate.year == now.year,
-            )
-            .fold(0.0, (sum, t) => sum + t.transactionAmount);
-
-        if (settingsBloc.state.model.allNotificationsEnabled &&
-            settingsBloc.state.model.categoryBudgetNotificationsEnabled) {
-          if (categoryTotal >= category.budgetAmount!) {
-            toastCallback();
-          }
-        }
+      final limit = category?.budgetAmount;
+      if (category == null ||
+          !category.hasBudgetAmount ||
+          limit == null ||
+          limit <= 0) {
+        return;
       }
+      final now = DateTime.now();
+      bool countsTowardBudget(TransactionModel item) =>
+          item.categoryId == category.id &&
+          item.type == TransactionType.expense &&
+          !item.isSystemTransaction &&
+          !item.isTransferLeg &&
+          item.transactionCurrency == settings.defaultCurrency &&
+          item.transactionDate.month == now.month &&
+          item.transactionDate.year == now.year;
+
+      if (!countsTowardBudget(transaction)) return;
+      final total = updatedList
+          .where(countsTowardBudget)
+          .fold(0.0, (sum, item) => sum + item.transactionAmount);
+      if (total < limit) return;
+      toastCallback();
+      final previousAmount =
+          previousTransaction != null && countsTowardBudget(previousTransaction)
+          ? previousTransaction.transactionAmount
+          : 0.0;
+      if (total - transaction.transactionAmount + previousAmount >= limit) {
+        return;
+      }
+      const start = NotificationRepository.categoriesRangeStart;
+      const slots = NotificationRepository.categoriesRangeEnd - start + 1;
+      unawaited(
+        NotificationRepository.instantNotification(
+          channelId: 'category_budgets',
+          channelName: 'Category Budget Alerts',
+          channelDescription:
+              'Alerts when category spending reaches its budget',
+          id: start + category.id.hashCode % slots,
+          title: 'Category budget reached',
+          body: '${category.categoryTitle} has reached its monthly budget.',
+          payload: 'nav_category_${category.id}',
+        ),
+      );
     } catch (e) {
       log('Failed to check budget warning: $e');
     }

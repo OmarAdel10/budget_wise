@@ -1,16 +1,17 @@
-import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:async';
 import 'dart:developer';
+
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/data/repositories/account_repository.dart';
+import 'package:budget_wise/accounts/data/services/account_services.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_state.dart';
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'package:budget_wise/sst/data/service/voice_recovery_conflict.dart';
 import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
 import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/settings/view_model/settings_event.dart';
-import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/transaction/data/repositories/transaction_repository.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -29,6 +30,10 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
   final AccountRepository accountRepo;
   final AuthRepository authRepository;
   final TransactionRepository transactionRepo;
+  final _accountNotifications = AccountNotificationService();
+  late final StreamSubscription<Object?> _authSubscription;
+  late final StreamSubscription<Object?> _settingsSubscription;
+  late final StreamSubscription<AccountState> _accountSubscription;
   final _appliedVoice = <String, AppliedVoiceBalance>{};
   final _legacyAppliedIds = <String>{};
   final _legacyAccounts = <String, String>{};
@@ -134,7 +139,8 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     required this.transactionRepo,
   }) : super(AccountStateInitial(accountsList: [], netWorth: 0)) {
     accountRepo.hasUnpublishedBalance = voiceBalanceHeld;
-    authRepository.authStateChanges.listen((user) {
+    _authSubscription = authRepository.authStateChanges.listen((user) {
+      _reconcileAccountNotifications();
       if (user != null && settingsBloc.state.model.hasLoggedIn) {
         add(const AccountEventFetchAll());
       }
@@ -174,6 +180,10 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         final changed = {
           for (final account in event.accounts) account.id: account,
         };
+        for (final previous in state.accountsList) {
+          final current = changed[previous.id];
+          if (current != null) _notifyLowBalance(previous, current);
+        }
         final accounts = [
           for (final account in state.accountsList)
             changed.remove(account.id) ?? account,
@@ -364,6 +374,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         );
         _syncToSharedPreferences(updatedList);
 
+        _notifyLowBalance(oldAccount, updatedAccount);
         if (settingsBloc.state.model.hasLoggedIn) {
           _syncAccount(updatedAccount);
           if (balanceDelta != 0) {
@@ -632,25 +643,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           (account) => account.id == event.accountId,
         );
 
-        // Low Balance Alert logic
-        if (updatedAccount.lowBalanceAlertEnabled) {
-          if (oldAccount.balance > updatedAccount.lowBalanceAlertAmount &&
-              updatedAccount.balance <= updatedAccount.lowBalanceAlertAmount) {
-            NotificationRepository.instantNotification(
-              channelId: 'low_balance_alerts',
-              channelName: 'Low Balance Alerts',
-              channelDescription: 'Alerts when account balance is low',
-              id:
-                  NotificationRepository.accountsRangeStart +
-                  updatedAccount.id.hashCode.abs() % 1000,
-              title: 'Low Balance Warning',
-              body:
-                  'Your account ${updatedAccount.title} balance has dropped below your threshold.',
-              payload: 'nav_account_${updatedAccount.id}',
-            );
-          }
-        }
-
         if (voice != null) {
           _appliedVoice[voice.id] = (
             accountId: oldAccount.id,
@@ -666,6 +658,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
             netWorth: state.netWorth + event.amountDelta,
           ),
         );
+        _notifyLowBalance(oldAccount, updatedAccount);
         event.localApplied?.complete();
         trace?.event(
           'Persistence',
@@ -894,6 +887,51 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         log('Failed to update expiry: ${e.toString()}');
       }
     });
+
+    _settingsSubscription = settingsBloc.stream.listen(
+      (_) => _reconcileAccountNotifications(),
+    );
+    _accountSubscription = stream.listen(
+      (_) => _reconcileAccountNotifications(),
+    );
+    _reconcileAccountNotifications();
+  }
+
+  void _reconcileAccountNotifications() {
+    final settings = settingsBloc.state.model;
+    final owner = authRepository.currentUser?.uid ?? '';
+    unawaited(
+      _accountNotifications.reconcile(
+        state.accountsList.where((account) => _belongsTo(account, owner)),
+        expiryEnabled:
+            settings.allNotificationsEnabled &&
+            settings.cardExpiryRemindersEnabled,
+        lowBalanceEnabled: settings.allNotificationsEnabled,
+      ),
+    );
+  }
+
+  void _notifyLowBalance(AccountModel previous, AccountModel current) {
+    if (!settingsBloc.state.model.allNotificationsEnabled) return;
+    final owner = authRepository.currentUser?.uid ?? '';
+    unawaited(
+      _accountNotifications.notifyLowBalance(
+        previous,
+        current,
+        canNotify: () =>
+            !isClosed &&
+            settingsBloc.state.model.allNotificationsEnabled &&
+            (authRepository.currentUser?.uid ?? '') == owner &&
+            state.accountsList.any(
+              (account) =>
+                  account.id == current.id &&
+                  _belongsTo(account, owner) &&
+                  account.lowBalanceAlertEnabled &&
+                  account.lowBalanceAlertAmount ==
+                      current.lowBalanceAlertAmount,
+            ),
+      ),
+    );
   }
 
   void _syncToSharedPreferences(List<AccountModel> accounts) {
@@ -1117,6 +1155,14 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     if (account != null && settingsBloc.state.model.hasLoggedIn) {
       _syncAccount(account, trace: trace, operation: tx.id);
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _authSubscription.cancel();
+    await _settingsSubscription.cancel();
+    await _accountSubscription.cancel();
+    await super.close();
   }
 
   @override

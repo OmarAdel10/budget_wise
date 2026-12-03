@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'notification_event.dart';
@@ -31,26 +32,36 @@ class NotificationBloc extends Bloc<NotificationEvent, NotificationState> {
     _payloadSubscription = NotificationRepository.payloadStream.listen((
       payload,
     ) {
-      if (payload != null) {
+      if (!isClosed && payload != null && payload.isNotEmpty) {
         add(NotificationPayloadReceived(payload));
       }
     });
   }
 
   Future<void> _checkInitialPayload() async {
-    final details = await NotificationRepository.notifications
-        .getNotificationAppLaunchDetails();
-    if (details?.didNotificationLaunchApp ?? false) {
+    try {
+      final details = await NotificationRepository.notifications
+          .getNotificationAppLaunchDetails();
       final payload = details?.notificationResponse?.payload;
-      if (payload != null) {
+      if (!isClosed &&
+          (details?.didNotificationLaunchApp ?? false) &&
+          payload != null &&
+          payload.isNotEmpty) {
         add(NotificationPayloadReceived(payload));
       }
+    } catch (error, stackTrace) {
+      log(
+        'Could not read notification launch details',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
   @override
-  Future<void> close() {
-    _payloadSubscription?.cancel();
-    return super.close();
+  Future<void> close() async {
+    final cancellation = _payloadSubscription?.cancel();
+    await super.close();
+    await cancellation;
   }
 }
