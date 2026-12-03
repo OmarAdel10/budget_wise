@@ -51,7 +51,7 @@ PageRouteBuilder<int> voiceRecordingOverlay({
               math.max(inset.bottom, padding.bottom) -
               margin;
           final availableHeight = math.max(1.0, bottom - padding.top - margin);
-          final captureHeight = math.min(bounds.maxHeight / 3, availableHeight);
+          final captureHeight = math.min(bounds.maxHeight / 4, availableHeight);
           final reviewHeight = math.min(
             bounds.maxHeight * .93,
             availableHeight,

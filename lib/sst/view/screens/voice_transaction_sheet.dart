@@ -1532,9 +1532,6 @@ class _WaveformPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final background = Paint()
-      ..color = AppColors.primaryAccent.withValues(alpha: .06);
-    canvas.drawRect(Offset.zero & size, background);
     final center = size.height / 2;
     const bars = 72;
     final step = size.width / bars;

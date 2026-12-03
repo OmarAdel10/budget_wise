@@ -2,7 +2,7 @@
 
 **Reviewer verdict: PARTIALLY COMPLETE.** The complete source implementation and final debug APK are available. Linux offline inference and the text parser were verified. Android end-to-end runtime acceptance is pending because the physical device disconnected and emulator processes crashed before the diagnostic package could run.
 
-On Android, **Settings → Preferences → Record with the main button** swaps the two Home actions. With the switch on, the floating microphone expands into the recording overlay and the recent transactions header opens manual entry. With it off, the floating plus opens manual entry and the header opens the recorder. The main overlay starts recording as it opens. It displays the timer and waveform in a panel one third of the screen height. Tap **Stop recording** after speaking for 0.5–30 seconds. The panel expands and shows a loading shimmer before displaying editable drafts. The header recorder still has a manual start button.
+On Android, **Settings → Preferences → Record with the main button** swaps the two Home actions. With the switch on, the floating microphone expands into the recording overlay and the recent transactions header opens manual entry. With it off, the floating plus opens manual entry and the header opens the recorder. The main overlay starts recording as it opens. It displays the timer and waveform in a panel one quarter of the screen height. Tap **Stop recording** after speaking for 0.5–30 seconds. The panel expands and shows a loading shimmer before displaying editable drafts. The header recorder still has a manual start button.
 
 ## Model and runtime
 
