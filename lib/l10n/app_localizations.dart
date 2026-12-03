@@ -3356,6 +3356,18 @@ abstract class AppLocalizations {
   /// **'Sunday'**
   String get sunday;
 
+  /// No description provided for @voiceMainAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Record with the main button'**
+  String get voiceMainAction;
+
+  /// No description provided for @voiceMainActionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap the Home buttons for recording and manual entry.'**
+  String get voiceMainActionDescription;
+
   /// No description provided for @voiceTitle.
   ///
   /// In en, this message translates to:

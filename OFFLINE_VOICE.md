@@ -2,7 +2,7 @@
 
 **Reviewer verdict: PARTIALLY COMPLETE.** The complete source implementation and final debug APK are available. Linux offline inference and the text parser were verified. Android end-to-end runtime acceptance is pending because the physical device disconnected and emulator processes crashed before the diagnostic package could run.
 
-The microphone beside **Add transaction** opens Egyptian Arabic voice entry on Android. Tap to start, speak for 0.5–30 seconds, and tap stop. Review the transcript and each detected expense or income, edit the financial fields, and confirm. The original add button still opens the manual form. The existing input-mode setting does not govern the separate microphone action.
+On Android, **Settings → Preferences → Record with the main button** swaps the two Home actions. With the switch on, the floating microphone expands into the recording overlay and the recent transactions header opens manual entry. With it off, the floating plus opens manual entry and the header opens the recorder. In the expanding overlay, the waveform uses the full width of the bottom third. Tap **Start recording**, speak for 0.5–30 seconds, then tap **Stop recording**. Review and confirm the detected expenses or income.
 
 ## Model and runtime
 

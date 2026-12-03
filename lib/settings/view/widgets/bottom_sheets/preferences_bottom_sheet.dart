@@ -1,3 +1,10 @@
+import 'package:budget_wise/l10n/l10n_extension.dart';
+import 'package:budget_wise/settings/data/models/transaction_input_mode.dart';
+import 'package:budget_wise/settings/view_model/settings_event.dart';
+import 'package:budget_wise/settings/view_model/settings_view_model.dart';
+import 'package:budget_wise/sst/data/service/voice_input.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:budget_wise/settings/view/widgets/tiles/bank_margin_tile.dart';
 import 'package:budget_wise/settings/view/widgets/tiles/currency_settings_tile.dart';
 import 'package:budget_wise/settings/view/widgets/tiles/language_settings_tile.dart';
@@ -51,6 +58,8 @@ class _PreferencesBottomSheetState extends State<PreferencesBottomSheet> {
                           delegate: SliverChildListDelegate([
                             const LanguageSettingsTile(),
                             const CurrencySettingsTile(),
+                            if (VoiceInput.isSupported)
+                              const _VoiceMainActionSwitch(),
                             const BankMarginTile(),
                             const RecentTransactionsCountTile(),
                             MonthStartDayTile(
@@ -68,6 +77,30 @@ class _PreferencesBottomSheetState extends State<PreferencesBottomSheet> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VoiceMainActionSwitch extends StatelessWidget {
+  const _VoiceMainActionSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    final voiceOnMain = context.select(
+      (SettingsBloc bloc) =>
+          bloc.state.model.transactionInputMode == TransactionInputMode.voice,
+    );
+    return SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(PhosphorIconsRegular.microphone),
+      title: Text(context.l10n.voiceMainAction),
+      subtitle: Text(context.l10n.voiceMainActionDescription),
+      value: voiceOnMain,
+      onChanged: (enabled) => context.read<SettingsBloc>().add(
+        SettingsEventUpdateInputMode(
+          enabled ? TransactionInputMode.voice : TransactionInputMode.manual,
         ),
       ),
     );

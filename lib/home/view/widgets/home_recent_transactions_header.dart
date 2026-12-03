@@ -12,7 +12,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class HomeRecentTransactionsHeader extends StatefulWidget {
-  const HomeRecentTransactionsHeader({super.key});
+  const HomeRecentTransactionsHeader({
+    super.key,
+    required this.secondaryIsVoice,
+    required this.onSecondaryAction,
+  });
+
+  final bool secondaryIsVoice;
+  final VoidCallback? onSecondaryAction;
 
   @override
   State<HomeRecentTransactionsHeader> createState() =>
@@ -72,7 +79,11 @@ class _HomeRecentTransactionsHeaderState
                       },
                     ),
                     const Spacer(),
-                    const SecondryButton(),
+                    if (widget.onSecondaryAction case final action?)
+                      SecondryButton(
+                        isVoice: widget.secondaryIsVoice,
+                        onTap: action,
+                      ),
                   ],
                 ),
               ),

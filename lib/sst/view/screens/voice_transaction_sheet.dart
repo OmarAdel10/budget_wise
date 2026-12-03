@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
+import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +23,9 @@ import '../../data/service/voice_input.dart';
 enum _Phase { idle, requesting, recording, processing, review, saving }
 
 class VoiceTransactionSheet extends StatefulWidget {
-  const VoiceTransactionSheet({super.key});
+  const VoiceTransactionSheet({super.key, this.showWaveform = false});
+
+  final bool showWaveform;
 
   @override
   State<VoiceTransactionSheet> createState() => _VoiceTransactionSheetState();
@@ -67,6 +71,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   Timer? _levelTimer;
   int _request = 0;
   double _level = 0;
+  List<double> _waveform = const [];
   bool _polling = false;
   bool _openSettings = false;
   String? _message;
@@ -182,22 +187,27 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     }
   }
 
-  void _cancelCapture(
-    String message,
-    String reason, {
-    String outcome = 'CANCELLED',
-  }) {
+  void _stopActiveRequest() {
     _request++;
     _levelTimer?.cancel();
     _elapsed.stop();
     final sessionId = _recordingSessionId;
     _recordingSessionId = null;
     if (sessionId != null) _cancelNative(sessionId, _trace);
+  }
+
+  void _cancelCapture(
+    String message,
+    String reason, {
+    String outcome = 'CANCELLED',
+  }) {
+    _stopActiveRequest();
     _recordingMetrics['recording_ui_ms'] = VoiceDiagnostics.performance
         ? _elapsed.elapsedMilliseconds
         : null;
     setState(() {
       _transition(_Phase.idle, reason);
+      _waveform = const [];
       _message = message;
     });
     _finishSession(outcome);
@@ -218,10 +228,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           : 'CANCELLED',
     );
     WidgetsBinding.instance.removeObserver(this);
-    _request++;
-    _levelTimer?.cancel();
-    final sessionId = _recordingSessionId;
-    if (sessionId != null) _cancelNative(sessionId, _trace);
+    _stopActiveRequest();
     for (final draft in _drafts) {
       draft.dispose();
     }
@@ -251,6 +258,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       }
       _drafts.clear();
       _parsed = null;
+      _waveform = const [];
       _transition(_Phase.requesting, 'record_requested');
       _message = null;
       _openSettings = false;
@@ -344,7 +352,15 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     try {
       final level = await VoiceInput.level();
       if (mounted && request == _request && _phase == _Phase.recording) {
-        setState(() => _level = level.clamp(0, 1));
+        setState(() {
+          _level = level.clamp(0, 1);
+          if (widget.showWaveform) {
+            _waveform = [
+              ..._waveform.skip(math.max(0, _waveform.length - 71)),
+              _level,
+            ];
+          }
+        });
       }
     } on PlatformException catch (error, stack) {
       trace?.event(
@@ -857,149 +873,181 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final inReview = _phase == _Phase.review || saving;
     final busy =
         _phase == _Phase.processing || _phase == _Phase.requesting || saving;
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final keyboard = widget.showWaveform
+        ? 0.0
+        : MediaQuery.viewInsetsOf(context).bottom;
     final canSave =
         _drafts.any((d) => !d.saved) &&
         _drafts.where((d) => !d.saved).every((d) => _issue(d) == null);
 
-    return PopScope(
+    final header = Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(l10n.voiceTitle, style: theme.textTheme.titleLarge),
+          ),
+          IconButton(
+            tooltip: l10n.close,
+            onPressed: saving
+                ? null
+                : () => Navigator.of(context).pop(_savedCount),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
+    final body = <Widget>[
+      if (!inReview) Text(l10n.voiceOffline),
+      if (_message != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              _message!,
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ),
+        ),
+      if (_openSettings)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: openAppSettings,
+            child: Text(l10n.voiceOpenSettings),
+          ),
+        ),
+      if (_phase == _Phase.idle) ...[
+        const SizedBox(height: 16),
+        Text(l10n.voiceExample),
+      ],
+      if (recording) ...[
+        const SizedBox(height: 24),
+        Icon(Icons.mic, size: 52, color: theme.colorScheme.error),
+        const SizedBox(height: 12),
+        Text(
+          l10n.voiceRecording(_elapsed.elapsed.inSeconds),
+          textAlign: TextAlign.center,
+        ),
+        if (!widget.showWaveform) ...[
+          const SizedBox(height: 16),
+          LinearProgressIndicator(
+            value: _level,
+            semanticsLabel: l10n.voiceAudioLevel,
+          ),
+        ],
+      ],
+      if (busy) ...[
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: LinearProgressIndicator(),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(saving ? l10n.voiceSaving : l10n.voiceProcessing),
+        ),
+      ],
+      if (inReview) ..._review(context),
+    ];
+    final actions = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 12,
+        runSpacing: 6,
+        children: [
+          if (_phase == _Phase.idle)
+            FilledButton.icon(
+              onPressed: _start,
+              icon: const Icon(Icons.mic),
+              label: Text(l10n.voiceStart),
+            ),
+          if (recording)
+            FilledButton.icon(
+              onPressed: _stop,
+              icon: const Icon(Icons.stop),
+              label: Text(l10n.voiceStop),
+            ),
+          if (recording || _phase == _Phase.processing)
+            TextButton(
+              onPressed: () =>
+                  _cancelCapture(l10n.voiceCancelled, 'user_cancelled'),
+              child: Text(l10n.cancel),
+            ),
+          if (_phase == _Phase.review) ...[
+            if (!_hasSubmitted)
+              TextButton(onPressed: _start, child: Text(l10n.voiceRecordAgain)),
+            if (_drafts.isNotEmpty)
+              FilledButton(
+                onPressed: canSave ? _save : null,
+                child: Text(l10n.voiceConfirm(_drafts.length - _savedCount)),
+              ),
+          ],
+        ],
+      ),
+    );
+    const bodyPadding = EdgeInsets.fromLTRB(20, 8, 20, 20);
+
+    Widget controls({required bool compact}) {
+      if (compact) {
+        return ListView(
+          children: [
+            header,
+            Padding(
+              padding: bodyPadding,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: body,
+              ),
+            ),
+            actions,
+          ],
+        );
+      }
+      return Column(
+        children: [
+          header,
+          Expanded(
+            child: ListView(padding: bodyPadding, children: body),
+          ),
+          actions,
+        ],
+      );
+    }
+
+    return PopScope<int>(
       canPop: !saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _stopActiveRequest();
+      },
       child: SafeArea(
         top: false,
+        bottom: !widget.showWaveform,
+        left: !widget.showWaveform,
+        right: !widget.showWaveform,
         child: Padding(
           padding: EdgeInsets.only(bottom: keyboard),
           child: FractionallySizedBox(
-            heightFactor: .92,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 4),
-                  child: Row(
+            heightFactor: widget.showWaveform ? 1 : .92,
+            child: widget.showWaveform
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Expanded(flex: 2, child: controls(compact: true)),
                       Expanded(
-                        child: Text(
-                          l10n.voiceTitle,
-                          style: theme.textTheme.titleLarge,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: l10n.close,
-                        onPressed: saving
-                            ? null
-                            : () => Navigator.of(context).pop(_savedCount),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-                    children: [
-                      if (!inReview) Text(l10n.voiceOffline),
-                      if (_message != null)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _message!,
-                              style: TextStyle(color: theme.colorScheme.error),
+                        child: Semantics(
+                          label: l10n.voiceAudioLevel,
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _WaveformPainter(_waveform),
                             ),
                           ),
                         ),
-                      if (_openSettings)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton(
-                            onPressed: openAppSettings,
-                            child: Text(l10n.voiceOpenSettings),
-                          ),
-                        ),
-                      if (_phase == _Phase.idle) ...[
-                        const SizedBox(height: 16),
-                        Text(l10n.voiceExample),
-                      ],
-                      if (recording) ...[
-                        const SizedBox(height: 24),
-                        Icon(
-                          Icons.mic,
-                          size: 52,
-                          color: theme.colorScheme.error,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          l10n.voiceRecording(_elapsed.elapsed.inSeconds),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 16),
-                        LinearProgressIndicator(
-                          value: _level,
-                          semanticsLabel: l10n.voiceAudioLevel,
-                        ),
-                      ],
-                      if (busy) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 16),
-                          child: LinearProgressIndicator(),
-                        ),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            saving ? l10n.voiceSaving : l10n.voiceProcessing,
-                          ),
-                        ),
-                      ],
-                      if (inReview) ..._review(context),
+                      ),
                     ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      if (_phase == _Phase.idle)
-                        FilledButton.icon(
-                          onPressed: _start,
-                          icon: const Icon(Icons.mic),
-                          label: Text(l10n.voiceStart),
-                        ),
-                      if (recording)
-                        FilledButton.icon(
-                          onPressed: _stop,
-                          icon: const Icon(Icons.stop),
-                          label: Text(l10n.voiceStop),
-                        ),
-                      if (recording || _phase == _Phase.processing)
-                        TextButton(
-                          onPressed: () => _cancelCapture(
-                            l10n.voiceCancelled,
-                            'user_cancelled',
-                          ),
-                          child: Text(l10n.cancel),
-                        ),
-                      if (_phase == _Phase.review) ...[
-                        if (!_hasSubmitted)
-                          TextButton(
-                            onPressed: _start,
-                            child: Text(l10n.voiceRecordAgain),
-                          ),
-                        if (_drafts.isNotEmpty)
-                          FilledButton(
-                            onPressed: canSave ? _save : null,
-                            child: Text(
-                              l10n.voiceConfirm(_drafts.length - _savedCount),
-                            ),
-                          ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
+                  )
+                : controls(compact: false),
           ),
         ),
       ),
@@ -1225,4 +1273,39 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       ),
     ),
   );
+}
+
+class _WaveformPainter extends CustomPainter {
+  const _WaveformPainter(this.levels);
+
+  final List<double> levels;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final background = Paint()
+      ..color = AppColors.primaryAccent.withValues(alpha: .06);
+    canvas.drawRect(Offset.zero & size, background);
+    final center = size.height / 2;
+    const bars = 72;
+    final step = size.width / bars;
+    final paint = Paint()
+      ..color = AppColors.primaryAccent
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = step * .48;
+    for (var bar = 0; bar < bars; bar++) {
+      final index = bar - bars + levels.length;
+      final level = index < 0 ? 0.0 : levels[index];
+      final amplitude = math.max(1.0, math.sqrt(level) * center * .8);
+      final x = (bar + .5) * step;
+      canvas.drawLine(
+        Offset(x, center - amplitude),
+        Offset(x, center + amplitude),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WaveformPainter oldDelegate) =>
+      oldDelegate.levels != levels;
 }

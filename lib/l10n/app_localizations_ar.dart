@@ -1733,6 +1733,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sunday => 'الأحد';
 
   @override
+  String get voiceMainAction => 'التسجيل بالزر الرئيسي';
+
+  @override
+  String get voiceMainActionDescription =>
+      'بدّل وظيفة زري التسجيل والإدخال اليدوي في الصفحة الرئيسية.';
+
+  @override
   String get voiceTitle => 'معاملة بالصوت';
 
   @override

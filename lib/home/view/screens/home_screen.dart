@@ -19,7 +19,9 @@ import 'package:budget_wise/home/view_model/home_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/widgets/month_selector.dart';
 import 'package:budget_wise/sst/view/screens/voice_transaction_sheet.dart';
-import 'package:flutter/foundation.dart';
+import 'package:budget_wise/settings/data/models/transaction_input_mode.dart';
+import 'package:budget_wise/sst/data/service/voice_input.dart';
+import 'package:budget_wise/sst/view/screens/voice_recording_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -41,6 +43,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late final SearchService<TransactionModel> _searchService;
   late final FocusNode _searchFocusNode;
   final ScrollController _scrollController = ScrollController();
+  final _mainActionKey = GlobalKey();
+  bool _voiceOverlayOpen = false;
 
   @override
   void initState() {
@@ -99,8 +103,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final currencySymbol = context.select<SettingsBloc, String>(
       (bloc) => bloc.state.currencySymbol,
     );
-    // final isVoiceMode =
-    //     settingsState.model.transactionInputMode == TransactionInputMode.voice;
+    final voiceOnMain =
+        VoiceInput.isSupported &&
+        context.select(
+          (SettingsBloc bloc) =>
+              bloc.state.model.transactionInputMode ==
+              TransactionInputMode.voice,
+        );
 
     return BlocListener<HomeBloc, HomeState>(
       listenWhen: (previous, current) =>
@@ -302,7 +311,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
-            const HomeRecentTransactionsHeader(),
+            HomeRecentTransactionsHeader(
+              secondaryIsVoice: !voiceOnMain,
+              onSecondaryAction: !VoiceInput.isSupported
+                  ? null
+                  : voiceOnMain
+                  ? _openManualEntry
+                  : _openVoiceEntry,
+            ),
             const SizedBox(height: AppSpacing.md),
             Expanded(
               child: ValueListenableBuilder<String>(
@@ -323,30 +339,17 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        floatingActionButton: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
-              FloatingActionButton.small(
-                heroTag: "home_voice_fab",
-                tooltip: context.l10n.voiceTitle,
-                onPressed: _openVoiceEntry,
-                child: const Icon(Icons.mic_none),
-              ),
-              const SizedBox(width: 12),
-            ],
-            FloatingActionButton(
+        floatingActionButton: IgnorePointer(
+          ignoring: _voiceOverlayOpen,
+          child: Opacity(
+            opacity: _voiceOverlayOpen ? 0 : 1,
+            child: FloatingActionButton(
+              key: _mainActionKey,
               heroTag: "home_fab",
-              tooltip: context.l10n.addTransactionTitle,
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (context) => const AddTransactionBottomSheet(),
-                );
-              },
+              tooltip: voiceOnMain
+                  ? context.l10n.voiceTitle
+                  : context.l10n.addTransactionTitle,
+              onPressed: voiceOnMain ? _openVoiceOverlay : _openManualEntry,
               backgroundColor: AppColors.primaryAccent,
               elevation: 10,
               shape: RoundedRectangleBorder(
@@ -356,12 +359,58 @@ class _HomeScreenState extends State<HomeScreen> {
                 side: BorderSide(color: AppColors.borderColor, width: 1.5),
               ),
               clipBehavior: Clip.antiAlias,
-              child: const Icon(PhosphorIconsBold.plus, color: Colors.white),
+              child: Icon(
+                voiceOnMain
+                    ? PhosphorIconsBold.microphone
+                    : PhosphorIconsBold.plus,
+                color: Colors.white,
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  void _openManualEntry() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const AddTransactionBottomSheet(),
+    );
+  }
+
+  Future<void> _openVoiceOverlay() async {
+    if (_voiceOverlayOpen) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    Rect? buttonBounds() {
+      if (!mounted) return null;
+      final button = _mainActionKey.currentContext?.findRenderObject();
+      final overlay = navigator.overlay?.context.findRenderObject();
+      if (button is! RenderBox ||
+          overlay is! RenderBox ||
+          !button.hasSize ||
+          !button.attached ||
+          !overlay.attached) {
+        return null;
+      }
+      return button.localToGlobal(Offset.zero, ancestor: overlay) & button.size;
+    }
+
+    final initialBounds = buttonBounds();
+    if (initialBounds == null) return;
+    final route = voiceRecordingOverlay(
+      buttonBounds: () => buttonBounds() ?? initialBounds,
+      barrierLabel: context.l10n.close,
+    );
+    setState(() => _voiceOverlayOpen = true);
+    final count = await navigator.push(route);
+    await route.completed;
+    if (!mounted) return;
+    setState(() => _voiceOverlayOpen = false);
+    _reportVoiceSaves(count);
   }
 
   Future<void> _openVoiceEntry() async {
@@ -373,7 +422,11 @@ class _HomeScreenState extends State<HomeScreen> {
       isDismissible: false,
       builder: (_) => const VoiceTransactionSheet(),
     );
-    if (!mounted || count == null || count < 1) return;
+    if (mounted) _reportVoiceSaves(count);
+  }
+
+  void _reportVoiceSaves(int? count) {
+    if (count == null || count < 1) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(context.l10n.voiceSavedCount(count))),
     );

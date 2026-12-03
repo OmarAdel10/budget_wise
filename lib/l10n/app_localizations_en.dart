@@ -1747,6 +1747,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sunday => 'Sunday';
 
   @override
+  String get voiceMainAction => 'Record with the main button';
+
+  @override
+  String get voiceMainActionDescription =>
+      'Swap the Home buttons for recording and manual entry.';
+
+  @override
   String get voiceTitle => 'Voice transaction';
 
   @override

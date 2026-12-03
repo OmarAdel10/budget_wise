@@ -9,6 +9,9 @@ import '../diagnostics/voice_diagnostics.dart';
 
 /// Android owns the microphone, PCM buffer, model and worker threads.
 abstract final class VoiceInput {
+  static bool get isSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   static const _channel = MethodChannel('com.budget_wise/voice');
   static final _pendingLogs = <Map<String, Object>>[];
   static Timer? _flushTimer;
@@ -21,7 +24,7 @@ abstract final class VoiceInput {
   static Future<void> initializeDiagnostics() async {
     if (!VoiceDiagnostics.enabled) return;
     final trace = VoiceDiagnostics.session('startup');
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (!isSupported) {
       trace?.event(
         'Voice',
         'startup.unavailable',

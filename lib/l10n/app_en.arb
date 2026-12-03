@@ -697,6 +697,8 @@
   "friday": "Friday",
   "saturday": "Saturday",
   "sunday": "Sunday",
+  "voiceMainAction": "Record with the main button",
+  "voiceMainActionDescription": "Swap the Home buttons for recording and manual entry.",
   "voiceTitle": "Voice transaction",
   "voiceOffline": "Record in Egyptian Arabic. Your audio is processed on this device.",
   "voiceExample": "Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.",

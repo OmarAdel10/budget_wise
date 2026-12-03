@@ -75,3 +75,12 @@ Heavy operations use `/tmp/budgetwise-voice-io.lock`. Licensed recordings and ma
   Voice recording and persistence were outside this launch check.
 - Verified APK under `build/app/outputs/flutter-apk/`:
   `budgetwise-voice-realme-launch-fixed.apk`.
+
+## Home recording preference
+
+- Restored the saved input-mode switch under Preferences. It swaps the
+  floating action and the recent-transactions shortcut between voice and manual
+  entry. The main recording action expands into an overlay and reverses on close.
+- The waveform uses real microphone level samples and fills the bottom third
+  of the overlay. Both button assignments were exercised on the Android emulator
+  without starting capture or saving any transactions. Strict Flutter analysis passed.
