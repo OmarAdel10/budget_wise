@@ -696,5 +696,100 @@
   "thursday": "Thursday",
   "friday": "Friday",
   "saturday": "Saturday",
-  "sunday": "Sunday"
+  "sunday": "Sunday",
+  "voiceMainAction": "Record with the main button",
+  "voiceMainActionDescription": "Swap the Home buttons for recording and manual entry.",
+  "voiceTitle": "Voice transaction",
+  "voiceOffline": "Record in Egyptian Arabic. Your audio is processed on this device.",
+  "voiceExample": "Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.",
+  "voiceStart": "Start recording",
+  "voiceStop": "Stop recording",
+  "voiceRecordAgain": "Record again",
+  "voiceRecording": "Recording · {seconds}s",
+  "@voiceRecording": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceAudioLevel": "Microphone level",
+  "voiceProcessing": "Processing on this device…",
+  "voiceSaving": "Saving transactions on this device…",
+  "voicePermission": "Allow microphone access to record a transaction.",
+  "voicePermissionSettings": "Allow microphone access in Android settings, then try again.",
+  "voiceOpenSettings": "Open Android settings",
+  "voiceTooShort": "The recording was too short. Record for at least half a second.",
+  "voiceRecordingError": "Recording stopped unexpectedly. Try again.",
+  "voiceModelError": "The offline speech model could not load. Free some storage and try again.",
+  "voiceInferenceError": "Could not transcribe this recording. Try again.",
+  "voiceFinishingPrevious": "The previous recording is still processing. Try again in a moment.",
+  "voiceInterrupted": "Recording was interrupted. Start a new recording when ready.",
+  "voiceCancelled": "Recording cancelled.",
+  "voiceTranscript": "Transcript",
+  "voiceDraftCount": "Drafts · {count}",
+  "@voiceDraftCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceSavedCount": "Saved locally · {count}",
+  "@voiceSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceNoSpeech": "No speech was detected. Try recording again.",
+  "voiceUnsupported": "Some speech didn’t match a completed expense or income. Review any drafts below.",
+  "voiceCheckAmount": "Enter a positive amount with the currency’s allowed decimal places.",
+  "voiceCheckCategory": "Choose a category for this transaction type.",
+  "voiceCheckDate": "Check and select the transaction date.",
+  "voiceCheckCurrency": "Confirm the currency from the selected account.",
+  "voiceCurrencyMismatch": "The amount and account use different currencies.",
+  "voiceAccountCurrency": "Account currency · {currency}",
+  "@voiceAccountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceUseAccountCurrency": "Use {currency} from this account",
+  "@voiceUseAccountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCurrency": "Currency · {currency}",
+  "@voiceCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceAmbiguousAmount": "The spoken amount was unclear. Verify it against the transcript.",
+  "voiceRemove": "Remove draft",
+  "voiceSaved": "Saved",
+  "voiceUnconfirmed": "Save unconfirmed",
+  "voiceConfirm": "Confirm and save · {count}",
+  "@voiceConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceSaveError": "Could not confirm the local save. Check the drafts and retry the remaining ones.",
+  "voiceSessionChanged": "Your session changed. Close this review and start again.",
+  "voiceRecoveryConflict": "A voice transaction needs reconciliation. Its recovery record is kept.",
+  "voiceRecoveryPending": "A voice transaction is awaiting local recovery.",
+  "voiceRecoveryGuest": "A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.",
+  "voiceRecoveryInstructions": "Compare these amounts with the original account. If the account is unavailable, restore it before retrying."
 }

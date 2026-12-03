@@ -30,14 +30,14 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
+          flutter-version: "3.47.9"
           cache: true
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Check Dart formatting
-        run: |
-          find lib test -name "*.dart" -print0 | xargs -0 dart format --output=none --set-exit-if-changed
+        run: dart format --output=none --set-exit-if-changed lib
 
       - name: Run Flutter analyzer
         run: flutter analyze

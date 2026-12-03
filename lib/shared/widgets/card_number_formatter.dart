@@ -24,9 +24,8 @@ class CardNumberFormatter extends TextInputFormatter {
 
   String _groupDigits(String digits) {
     if (digits.isEmpty) return '';
-    return digits.replaceAllMapped(
-      RegExp(r'.{1,4}'),
-      (match) => '${match.group(0)} ',
-    ).trimRight();
+    return digits
+        .replaceAllMapped(RegExp(r'.{1,4}'), (match) => '${match.group(0)} ')
+        .trimRight();
   }
 }

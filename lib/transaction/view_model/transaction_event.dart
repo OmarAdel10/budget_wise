@@ -1,3 +1,4 @@
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:ui';
 import 'package:budget_wise/transaction/data/models/sms_draft_model.dart';
 import 'dart:async';
@@ -13,12 +14,16 @@ class TransactionEventCreateTransaction extends TransactionEvent {
   final TransactionModel transaction;
   final double? convertedAmount;
   final bool skipBalanceUpdate;
+  final Completer<void>? localCompletion;
+  final VoiceTrace? trace;
   final VoidCallback toastCallback;
 
   const TransactionEventCreateTransaction(
     this.transaction, {
     this.convertedAmount,
     this.skipBalanceUpdate = false,
+    this.localCompletion,
+    this.trace,
     required this.toastCallback,
   });
 
@@ -27,6 +32,7 @@ class TransactionEventCreateTransaction extends TransactionEvent {
     transaction,
     convertedAmount,
     skipBalanceUpdate,
+    localCompletion,
     toastCallback,
   ];
 }
@@ -94,10 +100,16 @@ class TransactionEventUpdateTransaction extends TransactionEvent {
 
 class TransactionEventMarkSynced extends TransactionEvent {
   final String transactionId;
-  const TransactionEventMarkSynced({required this.transactionId});
+  final DateTime? expectedUpdatedAt;
+  final String? owner;
+  const TransactionEventMarkSynced({
+    required this.transactionId,
+    this.expectedUpdatedAt,
+    this.owner,
+  });
 
   @override
-  List<Object?> get props => [transactionId];
+  List<Object?> get props => [transactionId, expectedUpdatedAt, owner];
 }
 
 class TransactionEventSyncUnsynced extends TransactionEvent {
@@ -206,4 +218,12 @@ class TransactionEventBulkCreate extends TransactionEvent {
 
   @override
   List<Object?> get props => [transactions];
+}
+
+class TransactionEventActivateVoiceOwner extends TransactionEvent {
+  const TransactionEventActivateVoiceOwner(this.owner);
+  final String owner;
+
+  @override
+  List<Object?> get props => [owner];
 }

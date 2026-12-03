@@ -10,16 +10,16 @@ class AccountNameInput extends StatelessWidget {
     super.key,
     required this.accountNameController,
     this.hasPadding = true,
-    this.errorTextNotifier,
-    this.isValidNotifier,
-    this.touchedNotifier,
+    this.errorText,
+    this.onChanged,
+    this.isValid = true,
   });
 
   final TextEditingController accountNameController;
   final bool hasPadding;
-  final ValueNotifier<String?>? errorTextNotifier;
-  final ValueNotifier<bool>? isValidNotifier;
-  final ValueNotifier<bool>? touchedNotifier;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
+  final bool isValid;
 
   @override
   Widget build(BuildContext context) {
@@ -37,30 +37,15 @@ class AccountNameInput extends StatelessWidget {
             ),
           ),
         ),
-        ValueListenableBuilder<bool>(
-          valueListenable: isValidNotifier!,
-          builder: (context, isValid, child) {
-            return ValueListenableBuilder<String?>(
-              valueListenable: errorTextNotifier!,
-              builder: (context, errorText, child) {
-                final showError = touchedNotifier != null
-                    ? touchedNotifier!.value && errorText != null
-                    : errorText != null;
-                final effectiveIsValid = touchedNotifier != null
-                    ? (!touchedNotifier!.value || isValid)
-                    : isValid;
-                return CustomTextField(
-                  activeColor: AppColors.primaryAccent,
-                  bgColor: AppColors.cardBackground,
-                  keyboardType: TextInputType.name,
-                  controller: accountNameController,
-                  hintText: context.l10n.addAccountAccountNamePlaceholder,
-                  errorText: showError ? errorText : null,
-                  isValid: effectiveIsValid,
-                );
-              },
-            );
-          },
+        CustomTextField(
+          activeColor: AppColors.primaryAccent,
+          bgColor: AppColors.cardBackground,
+          keyboardType: TextInputType.name,
+          controller: accountNameController,
+          onChanged: onChanged,
+          hintText: context.l10n.addAccountAccountNamePlaceholder,
+          errorText: errorText,
+          isValid: isValid,
         ),
       ],
     );

@@ -14,6 +14,7 @@ import com.shounakmulay.telephony.TelephonyPlugin
 
 class MainActivity : FlutterFragmentActivity() {
     private var isFlutterReady = false
+    private var voiceInput: VoiceInputChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -63,9 +64,26 @@ class MainActivity : FlutterFragmentActivity() {
 
     }
 
+    override fun onResume() {
+        super.onResume()
+        voiceInput?.resume()
+    }
+
+    override fun onPause() {
+        voiceInput?.pause()
+        super.onPause()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        voiceInput?.close()
+        voiceInput = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(TelephonyPlugin())
+        voiceInput = VoiceInputChannel(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
 
         // Set up the bridge between kotlin and flutter
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.budget_wise/init").setMethodCallHandler { call, result ->

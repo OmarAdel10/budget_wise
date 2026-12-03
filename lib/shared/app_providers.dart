@@ -86,6 +86,7 @@ class AppProviders {
           ),
         ),
         BlocProvider(
+          lazy: false,
           create: (context) => AccountBloc(
             settingsBloc: context.read<SettingsBloc>(),
             accountRepo: context.read<AccountRepository>(),
@@ -102,6 +103,7 @@ class AppProviders {
           ),
         ),
         BlocProvider(
+          lazy: false,
           create: (context) => TransactionBloc(
             settingsBloc: context.read<SettingsBloc>(),
             accountBloc: context.read<AccountBloc>(),

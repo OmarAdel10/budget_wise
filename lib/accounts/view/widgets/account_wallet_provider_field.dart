@@ -16,6 +16,8 @@ class AccountWalletProviderField extends StatelessWidget {
   final ValueNotifier<IconData> iconNotifier;
   final ValueNotifier<bool> isSelectedNotifier;
   final ValueChanged<String>? onProviderSelected;
+  final VoidCallback? onPickerClosed;
+  final String? errorText;
 
   const AccountWalletProviderField({
     super.key,
@@ -25,6 +27,8 @@ class AccountWalletProviderField extends StatelessWidget {
     required this.iconNotifier,
     required this.isSelectedNotifier,
     this.onProviderSelected,
+    this.onPickerClosed,
+    this.errorText,
   });
 
   void _onProviderSelected(
@@ -55,18 +59,21 @@ class AccountWalletProviderField extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         GestureDetector(
-          onTap: () => Navigator.of(context).push(
-            BottomSheetService.pageRoute(
-              child: (context) {
-                final scrollController = PrimaryScrollController.of(context);
-                return _WalletProviderSelectionScreen(
-                  onProviderSelect: _onProviderSelected,
-                  iconColor: iconBackgroundColor,
-                  scrollController: scrollController,
-                );
-              },
-            ),
-          ),
+          onTap: () async {
+            await Navigator.of(context).push(
+              BottomSheetService.pageRoute(
+                child: (context) {
+                  final scrollController = PrimaryScrollController.of(context);
+                  return _WalletProviderSelectionScreen(
+                    onProviderSelect: _onProviderSelected,
+                    iconColor: iconBackgroundColor,
+                    scrollController: scrollController,
+                  );
+                },
+              ),
+            );
+            if (context.mounted) onPickerClosed?.call();
+          },
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.md),
             decoration: BoxDecoration(
@@ -74,7 +81,12 @@ class AccountWalletProviderField extends StatelessWidget {
               borderRadius: BorderRadius.all(
                 Radius.circular(AppSpacing.radiusMd),
               ),
-              border: Border.all(color: AppColors.borderColor, width: 0.2),
+              border: Border.all(
+                color: errorText == null
+                    ? AppColors.borderColor
+                    : AppColors.danger,
+                width: errorText == null ? 0.2 : 1,
+              ),
               boxShadow: [AppBoxShadow()],
             ),
             child: Row(
@@ -142,6 +154,14 @@ class AccountWalletProviderField extends StatelessWidget {
             ),
           ),
         ),
+        if (errorText case final message?)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              message,
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.danger),
+            ),
+          ),
       ],
     );
   }

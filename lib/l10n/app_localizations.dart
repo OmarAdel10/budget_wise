@@ -3355,6 +3355,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sunday'**
   String get sunday;
+
+  /// No description provided for @voiceMainAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Record with the main button'**
+  String get voiceMainAction;
+
+  /// No description provided for @voiceMainActionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap the Home buttons for recording and manual entry.'**
+  String get voiceMainActionDescription;
+
+  /// No description provided for @voiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice transaction'**
+  String get voiceTitle;
+
+  /// No description provided for @voiceOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Record in Egyptian Arabic. Your audio is processed on this device.'**
+  String get voiceOffline;
+
+  /// No description provided for @voiceExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.'**
+  String get voiceExample;
+
+  /// No description provided for @voiceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get voiceStart;
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get voiceStop;
+
+  /// No description provided for @voiceRecordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Record again'**
+  String get voiceRecordAgain;
+
+  /// No description provided for @voiceRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording · {seconds}s'**
+  String voiceRecording(int seconds);
+
+  /// No description provided for @voiceAudioLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone level'**
+  String get voiceAudioLevel;
+
+  /// No description provided for @voiceProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing on this device…'**
+  String get voiceProcessing;
+
+  /// No description provided for @voiceSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving transactions on this device…'**
+  String get voiceSaving;
+
+  /// No description provided for @voicePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone access to record a transaction.'**
+  String get voicePermission;
+
+  /// No description provided for @voicePermissionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone access in Android settings, then try again.'**
+  String get voicePermissionSettings;
+
+  /// No description provided for @voiceOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Android settings'**
+  String get voiceOpenSettings;
+
+  /// No description provided for @voiceTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording was too short. Record for at least half a second.'**
+  String get voiceTooShort;
+
+  /// No description provided for @voiceRecordingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped unexpectedly. Try again.'**
+  String get voiceRecordingError;
+
+  /// No description provided for @voiceModelError.
+  ///
+  /// In en, this message translates to:
+  /// **'The offline speech model could not load. Free some storage and try again.'**
+  String get voiceModelError;
+
+  /// No description provided for @voiceInferenceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not transcribe this recording. Try again.'**
+  String get voiceInferenceError;
+
+  /// No description provided for @voiceFinishingPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous recording is still processing. Try again in a moment.'**
+  String get voiceFinishingPrevious;
+
+  /// No description provided for @voiceInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording was interrupted. Start a new recording when ready.'**
+  String get voiceInterrupted;
+
+  /// No description provided for @voiceCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording cancelled.'**
+  String get voiceCancelled;
+
+  /// No description provided for @voiceTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get voiceTranscript;
+
+  /// No description provided for @voiceDraftCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts · {count}'**
+  String voiceDraftCount(int count);
+
+  /// No description provided for @voiceSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally · {count}'**
+  String voiceSavedCount(int count);
+
+  /// No description provided for @voiceNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was detected. Try recording again.'**
+  String get voiceNoSpeech;
+
+  /// No description provided for @voiceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Some speech didn’t match a completed expense or income. Review any drafts below.'**
+  String get voiceUnsupported;
+
+  /// No description provided for @voiceCheckAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive amount with the currency’s allowed decimal places.'**
+  String get voiceCheckAmount;
+
+  /// No description provided for @voiceCheckCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category for this transaction type.'**
+  String get voiceCheckCategory;
+
+  /// No description provided for @voiceCheckDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and select the transaction date.'**
+  String get voiceCheckDate;
+
+  /// No description provided for @voiceCheckCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the currency from the selected account.'**
+  String get voiceCheckCurrency;
+
+  /// No description provided for @voiceCurrencyMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount and account use different currencies.'**
+  String get voiceCurrencyMismatch;
+
+  /// No description provided for @voiceAccountCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Account currency · {currency}'**
+  String voiceAccountCurrency(String currency);
+
+  /// No description provided for @voiceUseAccountCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {currency} from this account'**
+  String voiceUseAccountCurrency(String currency);
+
+  /// No description provided for @voiceCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency · {currency}'**
+  String voiceCurrency(String currency);
+
+  /// No description provided for @voiceAmbiguousAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'The spoken amount was unclear. Verify it against the transcript.'**
+  String get voiceAmbiguousAmount;
+
+  /// No description provided for @voiceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove draft'**
+  String get voiceRemove;
+
+  /// No description provided for @voiceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get voiceSaved;
+
+  /// No description provided for @voiceUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save unconfirmed'**
+  String get voiceUnconfirmed;
+
+  /// No description provided for @voiceConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and save · {count}'**
+  String voiceConfirm(int count);
+
+  /// No description provided for @voiceSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm the local save. Check the drafts and retry the remaining ones.'**
+  String get voiceSaveError;
+
+  /// No description provided for @voiceSessionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session changed. Close this review and start again.'**
+  String get voiceSessionChanged;
+
+  /// No description provided for @voiceRecoveryConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice transaction needs reconciliation. Its recovery record is kept.'**
+  String get voiceRecoveryConflict;
+
+  /// No description provided for @voiceRecoveryPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice transaction is awaiting local recovery.'**
+  String get voiceRecoveryPending;
+
+  /// No description provided for @voiceRecoveryGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.'**
+  String get voiceRecoveryGuest;
+
+  /// No description provided for @voiceRecoveryInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare these amounts with the original account. If the account is unavailable, restore it before retrying.'**
+  String get voiceRecoveryInstructions;
 }
 
 class _AppLocalizationsDelegate

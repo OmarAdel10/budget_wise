@@ -18,6 +18,8 @@ class CurrencyPrefix extends StatelessWidget {
   final bool isSettingsTile;
   final Color selectionColor;
   final bool usePageNavigation;
+  final bool hasError;
+  final VoidCallback? onPickerClosed;
   final Color? currencyIconBackgroundColor;
   final ValueNotifier<String>? currencyTitleNotifier;
   final ValueNotifier<IconData>? currencyIconNotifier;
@@ -28,6 +30,8 @@ class CurrencyPrefix extends StatelessWidget {
     required this.selectedCurrencyNotifier,
     this.selectionColor = AppColors.primaryAccent,
     this.usePageNavigation = false,
+    this.hasError = false,
+    this.onPickerClosed,
     this.currencyIconBackgroundColor,
     this.currencyTitleNotifier,
     this.currencyIconNotifier,
@@ -39,6 +43,8 @@ class CurrencyPrefix extends StatelessWidget {
     required this.selectedCurrencyNotifier,
     this.selectionColor = AppColors.primaryAccent,
     this.usePageNavigation = false,
+    this.hasError = false,
+    this.onPickerClosed,
     this.currencyIconBackgroundColor,
     this.currencyTitleNotifier,
     this.currencyIconNotifier,
@@ -71,9 +77,9 @@ class CurrencyPrefix extends StatelessWidget {
       (bloc) => bloc.state.currencySymbol,
     );
     return GestureDetector(
-      onTap: () {
+      onTap: () async {
         if (usePageNavigation) {
-          Navigator.of(context).push(
+          await Navigator.of(context).push(
             BottomSheetService.pageRoute(
               child: (context) {
                 final scrollController = PrimaryScrollController.of(context);
@@ -86,7 +92,7 @@ class CurrencyPrefix extends StatelessWidget {
             ),
           );
         } else {
-          showModalBottomSheet(
+          await showModalBottomSheet(
             context: context,
             useSafeArea: true,
             backgroundColor: Colors.transparent,
@@ -108,6 +114,7 @@ class CurrencyPrefix extends StatelessWidget {
             ),
           );
         }
+        if (context.mounted) onPickerClosed?.call();
       },
       child: Container(
         margin: const EdgeInsets.all(8),
@@ -119,7 +126,9 @@ class CurrencyPrefix extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.cardBackground,
           borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-          border: Border.all(color: AppColors.borderColor),
+          border: Border.all(
+            color: hasError ? AppColors.danger : AppColors.borderColor,
+          ),
         ),
         child: ValueListenableBuilder<String?>(
           valueListenable: selectedCurrencyNotifier,
@@ -128,7 +137,9 @@ class CurrencyPrefix extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  selectedCurrency!,
+                  selectedCurrency?.isNotEmpty == true
+                      ? selectedCurrency!
+                      : defaultCurrency,
                   style: AppTextStyles.bodySmall.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view/widgets/account_expiry_date_field.dart';
 import 'package:budget_wise/accounts/view/widgets/account_name_input.dart';
@@ -16,11 +18,11 @@ import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
+import 'package:budget_wise/shared/utils/app_toast.dart';
 import 'package:budget_wise/shared/widgets/balance_input_with_currency.dart';
 import 'package:budget_wise/shared/widgets/custom_text_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -30,6 +32,22 @@ class AddAccountBottomSheet extends StatefulWidget {
 
   @override
   State<AddAccountBottomSheet> createState() => _AddAccountBottomSheetState();
+}
+
+enum _AccountField {
+  name,
+  currency,
+  balance,
+  cardNumber,
+  expiry,
+  creditLimit,
+  dueDay,
+  provider,
+  phone,
+  weight,
+  currentPrice,
+  purchasePrice,
+  iban,
 }
 
 class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
@@ -64,9 +82,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
   final ValueNotifier<bool> _hideFromNetWorth = ValueNotifier(false);
   final ValueNotifier<bool> _updatePriceAutomatically = ValueNotifier(true);
   final ValueNotifier<bool> _hasBankAccount = ValueNotifier(false);
-  final ValueNotifier<bool> _isExpiryValid = ValueNotifier(true);
   final ValueNotifier<double> _utilizationValue = ValueNotifier(0.0);
-  final ValueNotifier<bool> _isFormValid = ValueNotifier(false);
   final ValueNotifier<String?> _selectedWalletProvider = ValueNotifier(null);
   final ValueNotifier<String> _walletProviderTitleNotifier = ValueNotifier(
     'Select Provider',
@@ -84,58 +100,26 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     PhosphorIconsRegular.deviceMobile,
   );
   final ValueNotifier<bool> _currencyIsSelectedNotifier = ValueNotifier(false);
-  final ValueNotifier<bool> _accountNameValid = ValueNotifier(false);
-  final ValueNotifier<bool> _currencyValid = ValueNotifier(false);
-  final ValueNotifier<bool> _balanceValid = ValueNotifier(false);
-  final ValueNotifier<bool> _cardNumberValid = ValueNotifier(false);
-  final ValueNotifier<bool> _expiryValidNotifier = ValueNotifier(false);
-  final ValueNotifier<bool> _creditLimitValid = ValueNotifier(false);
-  final ValueNotifier<bool> _paymentDueDayValid = ValueNotifier(false);
-  final ValueNotifier<bool> _walletProviderValid = ValueNotifier(false);
-  final ValueNotifier<bool> _phoneValid = ValueNotifier(false);
-  final ValueNotifier<bool> _goldWeightValid = ValueNotifier(false);
-  final ValueNotifier<bool> _goldPriceValid = ValueNotifier(false);
+  static const _validationDelay = Duration(milliseconds: 150);
+  final _revealedFields = <_AccountField>{};
+  final _validationTimers = <_AccountField, Timer>{};
 
-  // Tracked once the user first interacts with a field; errors only display
-  // after a field has been touched so untouched required fields show neutral.
-  final ValueNotifier<bool> _accountNameTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _balanceTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _cardNumberTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _creditLimitTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _paymentDueDayTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _phoneTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _ibanTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _goldWeightTouched = ValueNotifier(false);
-  final ValueNotifier<bool> _goldPriceTouched = ValueNotifier(false);
-
-  final ValueNotifier<String?> _accountNameError = ValueNotifier(null);
-  final ValueNotifier<String?> _currencyError = ValueNotifier(null);
-  final ValueNotifier<String?> _balanceError = ValueNotifier(null);
-  final ValueNotifier<String?> _cardNumberError = ValueNotifier(null);
-  final ValueNotifier<String?> _expiryError = ValueNotifier(null);
-  final ValueNotifier<String?> _creditLimitError = ValueNotifier(null);
-  final ValueNotifier<String?> _paymentDueDayError = ValueNotifier(null);
-  final ValueNotifier<String?> _walletProviderError = ValueNotifier(null);
-  final ValueNotifier<String?> _phoneError = ValueNotifier(null);
-  final ValueNotifier<String?> _goldWeightError = ValueNotifier(null);
-  final ValueNotifier<String?> _goldPriceError = ValueNotifier(null);
-  final ValueNotifier<bool> _ibanValid = ValueNotifier(false);
-  final ValueNotifier<String?> _ibanError = ValueNotifier(null);
-
-  Timer? _accountNameTimer;
-  Timer? _balanceTimer;
-  Timer? _currencyTimer;
-  Timer? _cardNumberTimer;
-  Timer? _expiryTimer;
-  Timer? _creditLimitTimer;
-  Timer? _paymentDueDayTimer;
-  Timer? _phoneTimer;
-  Timer? _goldWeightTimer;
-  Timer? _goldPriceTimer;
-  Timer? _ibanTimer;
+  late final _textFields = {
+    _AccountField.name: accountNameController,
+    _AccountField.balance: balanceController,
+    _AccountField.cardNumber: cardFullNumberController,
+    _AccountField.expiry: expiryController,
+    _AccountField.creditLimit: creditLimitController,
+    _AccountField.dueDay: _paymentDueDayController,
+    _AccountField.phone: phoneNumberController,
+    _AccountField.weight: weightController,
+    _AccountField.currentPrice: currentPriceController,
+    _AccountField.purchasePrice: purchasePriceController,
+    _AccountField.iban: bankAccountNumberController,
+  };
 
   bool get isCard => _selectedAccount.value == AccountType.card;
-  bool get isCredit => _selectedCardSubtype.value == 'credit';
+  bool get isCredit => isCard && _selectedCardSubtype.value == 'credit';
   bool get isPrepaid => _selectedCardSubtype.value == 'prepaid';
   bool get isWallet => _selectedAccount.value == AccountType.wallet;
   bool get isGold => _selectedAccount.value == AccountType.gold;
@@ -161,143 +145,65 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         .defaultCurrency;
     _selectedKarat.value = '21K';
     _isInstaPay.value = (!isCredit && isCard);
-    _updateFormValidity();
-
-    _selectedAccount.addListener(_onSelectionChanged);
-    _selectedCardSubtype.addListener(_onSelectionChanged);
-    weightController.addListener(_onGoldInputChanged);
-    currentPriceController.addListener(_onGoldInputChanged);
-    purchasePriceController.addListener(_onGoldInputChanged);
-
-    accountNameController.addListener(_onAccountNameChanged);
-    balanceController.addListener(_onBalanceChanged);
-    expiryController.addListener(_onExpiryChanged);
-    creditLimitController.addListener(_onCreditLimitChanged);
-    creditLimitController.addListener(_updateUtilization);
+    for (final selector in [
+      _selectedAccount,
+      _selectedCardSubtype,
+      _selectedCurrency,
+      _selectedWalletProvider,
+      _hasBankAccount,
+    ]) {
+      selector.addListener(_onSelectionChanged);
+    }
     balanceController.addListener(_updateUtilization);
-    _paymentDueDayController.addListener(_onPaymentDueDayChanged);
-    cardFullNumberController.addListener(_onCardNumberChanged);
-    phoneNumberController.addListener(_onPhoneChanged);
-    bankAccountNumberController.addListener(_onIbanChanged);
-    weightController.addListener(_onGoldWeightChanged);
-    currentPriceController.addListener(_onGoldPriceChanged);
-    purchasePriceController.addListener(_updateFormValidity);
+    creditLimitController.addListener(_updateUtilization);
   }
+
+  Set<_AccountField> get _activeFields => {
+    _AccountField.name,
+    _AccountField.currency,
+    if (!isGold) _AccountField.balance,
+    if (isCard) ...[
+      _AccountField.cardNumber,
+      _AccountField.expiry,
+      if (!isPrepaid && _hasBankAccount.value) _AccountField.iban,
+      if (isCredit) ...[_AccountField.creditLimit, _AccountField.dueDay],
+    ],
+    if (isWallet) ...[_AccountField.provider, _AccountField.phone],
+    if (isGold) ...[
+      _AccountField.weight,
+      _AccountField.currentPrice,
+      _AccountField.purchasePrice,
+    ],
+  };
 
   void _onSelectionChanged() {
-    setState(() {});
-  }
-
-  void _onGoldInputChanged() {
-    setState(() {});
-  }
-
-  void _onExpiryChanged() {
-    _validateExpiryDate(expiryController.text);
-    _expiryTimer?.cancel();
-    _expiryTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
-  }
-
-  void _validateExpiryDate(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty || trimmed.length != 5) {
-      _isExpiryValid.value = false;
-      return;
+    final active = _activeFields;
+    for (final field in _validationTimers.keys.toList()) {
+      if (!active.contains(field)) _validationTimers.remove(field)?.cancel();
     }
-    final parts = trimmed.split('/');
-    if (parts.length != 2) {
-      _isExpiryValid.value = false;
-      return;
-    }
-    final month = int.tryParse(parts[0]);
-    final year = int.tryParse(parts[1]);
-    if (month == null || year == null || month < 1 || month > 12) {
-      _isExpiryValid.value = false;
-      return;
-    }
-    final now = DateTime.now();
-    final expiryYear = 2000 + year;
-    final expiryDate = DateTime(expiryYear, month + 1, 0); // last day of month
-    _isExpiryValid.value = expiryDate.isAfter(now);
+    setState(() => _revealedFields.retainAll(active));
   }
 
-  void _onAccountNameChanged() {
-    if (!_accountNameTouched.value) _accountNameTouched.value = true;
-    _accountNameTimer?.cancel();
-    _accountNameTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
+  void _scheduleValidation(_AccountField field) {
+    _validationTimers.remove(field)?.cancel();
+    _validationTimers[field] = Timer(_validationDelay, () => _reveal(field));
+    setState(() => _revealedFields.remove(field));
   }
 
-  void _onBalanceChanged() {
-    if (!_balanceTouched.value) _balanceTouched.value = true;
-    _balanceTimer?.cancel();
-    _balanceTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
+  void _reveal(_AccountField field) {
+    if (!mounted || !_activeFields.contains(field)) return;
+    _validationTimers.remove(field)?.cancel();
+    setState(() => _revealedFields.add(field));
   }
 
-  void _onCardNumberChanged() {
-    if (!_cardNumberTouched.value) _cardNumberTouched.value = true;
-    _cardNumberTimer?.cancel();
-    _cardNumberTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
-  }
-
-  void _onCreditLimitChanged() {
-    if (!_creditLimitTouched.value) _creditLimitTouched.value = true;
-    _creditLimitTimer?.cancel();
-    _creditLimitTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
-  }
-
-  void _onPaymentDueDayChanged() {
-    if (!_paymentDueDayTouched.value) _paymentDueDayTouched.value = true;
-    _paymentDueDayTimer?.cancel();
-    _paymentDueDayTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
-  }
-
-  void _onPhoneChanged() {
-    if (!_phoneTouched.value) _phoneTouched.value = true;
-    _phoneTimer?.cancel();
-    _phoneTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
-  }
-
-  void _onIbanChanged() {
-    if (!_ibanTouched.value) _ibanTouched.value = true;
-    _ibanTimer?.cancel();
-    _ibanTimer = Timer(const Duration(milliseconds: 300), _updateFormValidity);
-  }
-
-  void _onGoldWeightChanged() {
-    if (!_goldWeightTouched.value) _goldWeightTouched.value = true;
-    _goldWeightTimer?.cancel();
-    _goldWeightTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
-  }
-
-  void _onGoldPriceChanged() {
-    if (!_goldPriceTouched.value) _goldPriceTouched.value = true;
-    _goldPriceTimer?.cancel();
-    _goldPriceTimer = Timer(
-      const Duration(milliseconds: 300),
-      _updateFormValidity,
-    );
-  }
+  Widget _validateOnBlur(_AccountField field, Widget child) => Focus(
+    key: ValueKey(field),
+    canRequestFocus: false,
+    onFocusChange: (hasFocus) {
+      if (!hasFocus) _reveal(field);
+    },
+    child: child,
+  );
 
   void _updateUtilization() {
     final creditLimit =
@@ -314,21 +220,16 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
 
   @override
   void dispose() {
-    accountNameController.dispose();
-    balanceController.dispose();
-    bankAccountNumberController.dispose();
-    cardFullNumberController.dispose();
-    expiryController.dispose();
-    creditLimitController.dispose();
-    phoneNumberController.dispose();
-    _paymentDueDayController.dispose();
-    weightController.removeListener(_onGoldInputChanged);
-    currentPriceController.removeListener(_onGoldInputChanged);
-    purchasePriceController.removeListener(_onGoldInputChanged);
-    accountNameController.removeListener(_updateFormValidity);
-    balanceController.removeListener(_updateFormValidity);
-    _selectedAccount.removeListener(_onSelectionChanged);
-    _selectedCardSubtype.removeListener(_onSelectionChanged);
+    for (final timer in _validationTimers.values) {
+      timer.cancel();
+    }
+    for (final controller in _textFields.values) {
+      controller.dispose();
+    }
+    _selectedAccount.dispose();
+    _selectedCardSubtype.dispose();
+    _selectedCurrency.dispose();
+    _selectedKarat.dispose();
     _isAtmWithdrawalTarget.dispose();
     _isInstaPay.dispose();
     _isDefault.dispose();
@@ -336,7 +237,6 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _hideFromNetWorth.dispose();
     _updatePriceAutomatically.dispose();
     _hasBankAccount.dispose();
-    _isExpiryValid.dispose();
     _utilizationValue.dispose();
     _selectedWalletProvider.dispose();
     _walletProviderTitleNotifier.dispose();
@@ -345,344 +245,136 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     _currencyTitleNotifier.dispose();
     _currencyIconNotifier.dispose();
     _currencyIsSelectedNotifier.dispose();
-    _accountNameTouched.dispose();
-    _balanceTouched.dispose();
-    _cardNumberTouched.dispose();
-    _creditLimitTouched.dispose();
-    _paymentDueDayTouched.dispose();
-    _phoneTouched.dispose();
-    _ibanTouched.dispose();
-    _goldWeightTouched.dispose();
-    _goldPriceTouched.dispose();
-    _accountNameTimer?.cancel();
-    _balanceTimer?.cancel();
-    _currencyTimer?.cancel();
-    _cardNumberTimer?.cancel();
-    _expiryTimer?.cancel();
-    _creditLimitTimer?.cancel();
-    _paymentDueDayTimer?.cancel();
-    _phoneTimer?.cancel();
-    _goldWeightTimer?.cancel();
-    _goldPriceTimer?.cancel();
-    _ibanTimer?.cancel();
-    _accountNameValid.dispose();
-    _currencyValid.dispose();
-    _balanceValid.dispose();
-    _cardNumberValid.dispose();
-    _expiryValidNotifier.dispose();
-    _creditLimitValid.dispose();
-    _paymentDueDayValid.dispose();
-    _walletProviderValid.dispose();
-    _phoneValid.dispose();
-    _goldWeightValid.dispose();
-    _goldPriceValid.dispose();
-    _accountNameError.dispose();
-    _currencyError.dispose();
-    _balanceError.dispose();
-    _cardNumberError.dispose();
-    _expiryError.dispose();
-    _creditLimitError.dispose();
-    _paymentDueDayError.dispose();
-    _walletProviderError.dispose();
-    _phoneError.dispose();
-    _goldWeightError.dispose();
-    _goldPriceError.dispose();
-    _ibanValid.dispose();
-    _ibanError.dispose();
-    _isFormValid.dispose();
     super.dispose();
   }
 
-  void _updateFormValidity() {
-    final name = accountNameController.text.trim();
-    final currency = _selectedCurrency.value;
-    final balanceText = balanceController.text.trim();
-    final balance = double.tryParse(balanceText.replaceAll(',', ''));
-
-    // Account name validation
-    if (name.isEmpty) {
-      _accountNameValid.value = false;
-      _accountNameError.value = 'Account name is required';
-    } else if (name.length < 3) {
-      _accountNameValid.value = false;
-      _accountNameError.value = 'Account name must be at least 3 characters';
-    } else {
-      _accountNameValid.value = true;
-      _accountNameError.value = null;
+  String? _validationError(_AccountField field) {
+    final text = _textFields[field]?.text.trim() ?? '';
+    double? number() => double.tryParse(text.replaceAll(',', ''));
+    String? positive(String required, String invalid, {bool optional = false}) {
+      if (text.isEmpty) return optional ? null : required;
+      final value = number();
+      return value == null || !value.isFinite || value <= 0 ? invalid : null;
     }
 
-    // Currency validation
-    if (currency == null || currency.isEmpty) {
-      _currencyValid.value = false;
-      _currencyError.value = 'Currency is required';
-    } else {
-      _currencyValid.value = true;
-      _currencyError.value = null;
-    }
-
-    // Balance validation (for cash, card, wallet)
-    if (isGold) {
-      _balanceValid.value = true;
-      _balanceError.value = null;
-    } else {
-      if (balance == null) {
-        _balanceValid.value = false;
-        _balanceError.value = 'Balance is required';
-      } else if (balance < 0) {
-        _balanceValid.value = false;
-        _balanceError.value = 'Balance cannot be negative';
-      } else {
-        _balanceValid.value = true;
-        _balanceError.value = null;
-      }
-    }
-
-    // Card number validation (card type)
-    if (isCard) {
-      final fullNumber = cardFullNumberController.text.trim();
-      if (fullNumber.isEmpty) {
-        _cardNumberValid.value = false;
-        _cardNumberError.value = 'Card number is required';
-      } else {
-        final digitsOnly = fullNumber.replaceAll(RegExp(r'\D'), '');
-        if (digitsOnly.length != 16) {
-          _cardNumberValid.value = false;
-          _cardNumberError.value =
-              'Card number must be 16 digits (currently ${digitsOnly.length})';
-        } else if (!RegExp(r'^\d+$').hasMatch(digitsOnly)) {
-          _cardNumberValid.value = false;
-          _cardNumberError.value = 'Card number must contain only digits';
-        } else {
-          _cardNumberValid.value = true;
-          _cardNumberError.value = null;
+    switch (field) {
+      case _AccountField.name:
+        if (text.isEmpty) return 'Account name is required';
+        return text.length < 3
+            ? 'Account name must be at least 3 characters'
+            : null;
+      case _AccountField.currency:
+        return (_selectedCurrency.value ?? '').isEmpty
+            ? 'Currency is required'
+            : null;
+      case _AccountField.balance:
+        final balance = number();
+        if (text.isEmpty) return 'Balance is required';
+        if (balance == null || !balance.isFinite) {
+          return 'Enter a valid balance';
         }
-      }
-    } else {
-      _cardNumberValid.value = true;
-      _cardNumberError.value = null;
-    }
-
-    // Card expiry validation (card type)
-    if (isCard) {
-      final expiry = expiryController.text.trim();
-      if (expiry.isEmpty || expiry.length != 5) {
-        _expiryValidNotifier.value = false;
-        _expiryError.value = 'Expiry date is required (MM/YY)';
-      } else {
-        final parts = expiry.split('/');
-        if (parts.length != 2) {
-          _expiryValidNotifier.value = false;
-          _expiryError.value = 'Invalid expiry format (MM/YY)';
-        } else {
-          final month = int.tryParse(parts[0]);
-          final year = int.tryParse(parts[1]);
-          if (month == null || year == null || month < 1 || month > 12) {
-            _expiryValidNotifier.value = false;
-            _expiryError.value = 'Invalid expiry date';
-          } else {
-            final expiryYear = 2000 + year;
-            final expiryDate = DateTime(expiryYear, month + 1, 0);
-            if (!expiryDate.isAfter(DateTime.now())) {
-              _expiryValidNotifier.value = false;
-              _expiryError.value = 'Card has expired';
-            } else {
-              _expiryValidNotifier.value = true;
-              _expiryError.value = null;
-            }
-          }
+        return balance < 0 ? 'Balance cannot be negative' : null;
+      case _AccountField.cardNumber:
+        if (text.isEmpty) return 'Card number is required';
+        final digits = text.replaceAll(RegExp(r'\D'), '');
+        return digits.length != 16
+            ? 'Card number must be 16 digits (currently ${digits.length})'
+            : null;
+      case _AccountField.expiry:
+        if (text.isEmpty) return 'Expiry date is required (MM/YY)';
+        if (!RegExp(r'^\d{2}/\d{2}$').hasMatch(text)) {
+          return 'Invalid expiry format (MM/YY)';
         }
-      }
-    } else {
-      _expiryValidNotifier.value = true;
-      _expiryError.value = null;
+        final month = int.parse(text.substring(0, 2));
+        final year = 2000 + int.parse(text.substring(3));
+        if (month < 1 || month > 12) return 'Invalid expiry date';
+        return DateTime(year, month + 1).isAfter(DateTime.now())
+            ? null
+            : 'Card has expired';
+      case _AccountField.creditLimit:
+        return positive(
+          'Credit limit is required',
+          'Credit limit must be greater than 0',
+        );
+      case _AccountField.dueDay:
+        if (text.isEmpty) return 'Payment due day is required';
+        final day = int.tryParse(text);
+        return day == null || day < 1 || day > 31
+            ? 'Payment due day must be 1–31'
+            : null;
+      case _AccountField.provider:
+        return (_selectedWalletProvider.value ?? '').isEmpty
+            ? 'Wallet provider is required'
+            : null;
+      case _AccountField.phone:
+        if (text.isEmpty) return 'Phone number is required';
+        if (!RegExp(r'^\d+$').hasMatch(text)) {
+          return 'Phone number must contain only digits';
+        }
+        if (text.length < 10) return 'Phone number must be at least 10 digits';
+        return switch (_selectedWalletProvider.value) {
+          'vodafone' when !text.startsWith('010') =>
+            'Vodafone Cash numbers start with 010',
+          'etisalat' when !text.startsWith('011') =>
+            'Etisalat Cash numbers start with 011',
+          'orange' when !text.startsWith('012') =>
+            'Orange Cash numbers start with 012',
+          'we' when !text.startsWith('012') && !text.startsWith('015') =>
+            'WE Pay numbers start with 012 or 015',
+          _ => null,
+        };
+      case _AccountField.weight:
+        return positive('Weight is required', 'Weight must be greater than 0');
+      case _AccountField.currentPrice:
+        return positive(
+          'Current price per gram is required',
+          'Price must be greater than 0',
+        );
+      case _AccountField.purchasePrice:
+        return positive(
+          '',
+          'Purchase price must be greater than 0',
+          optional: true,
+        );
+      case _AccountField.iban:
+        if (text.isEmpty) return 'IBAN is required';
+        return RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$').hasMatch(text)
+            ? null
+            : 'Invalid IBAN format';
     }
-
-    // Credit limit validation (credit cards only)
-    if (isCredit) {
-      final creditLimit = double.tryParse(
-        creditLimitController.text.replaceAll(',', ''),
-      );
-      if (creditLimit == null) {
-        _creditLimitValid.value = false;
-        _creditLimitError.value = 'Credit limit is required';
-      } else if (creditLimit <= 0) {
-        _creditLimitValid.value = false;
-        _creditLimitError.value = 'Credit limit must be greater than 0';
-      } else {
-        _creditLimitValid.value = true;
-        _creditLimitError.value = null;
-      }
-    } else {
-      _creditLimitValid.value = true;
-      _creditLimitError.value = null;
-    }
-
-    // Payment due day validation (credit cards only)
-    if (isCredit) {
-      final dueDay = int.tryParse(_paymentDueDayController.text);
-      if (dueDay == null) {
-        _paymentDueDayValid.value = false;
-        _paymentDueDayError.value = 'Payment due day is required';
-      } else if (dueDay < 1 || dueDay > 31) {
-        _paymentDueDayValid.value = false;
-        _paymentDueDayError.value = 'Payment due day must be 1-31';
-      } else {
-        _paymentDueDayValid.value = true;
-        _paymentDueDayError.value = null;
-      }
-    } else {
-      _paymentDueDayValid.value = true;
-      _paymentDueDayError.value = null;
-    }
-
-    // Wallet provider validation
-    if (isWallet) {
-      final provider = _selectedWalletProvider.value ?? '';
-      if (provider.isEmpty) {
-        _walletProviderValid.value = false;
-        _walletProviderError.value = 'Wallet provider is required';
-      } else {
-        _walletProviderValid.value = true;
-        _walletProviderError.value = null;
-      }
-    } else {
-      _walletProviderValid.value = true;
-      _walletProviderError.value = null;
-    }
-
-    // Phone number validation (wallet only)
-    if (isWallet) {
-      final phone = phoneNumberController.text.trim();
-      final provider = _selectedWalletProvider.value ?? '';
-      if (phone.isEmpty) {
-        _phoneValid.value = false;
-        _phoneError.value = 'Phone number is required';
-      } else if (phone.length < 10) {
-        _phoneValid.value = false;
-        _phoneError.value = 'Phone number must be at least 10 digits';
-      } else if (!RegExp(r'^\d+$').hasMatch(phone)) {
-        _phoneValid.value = false;
-        _phoneError.value = 'Phone number must contain only digits';
-      } else if (!_isValidWalletPhoneForProvider(provider, phone)) {
-        _phoneValid.value = false;
-        _phoneError.value = _getWalletPhoneErrorMessage(provider);
-      } else {
-        _phoneValid.value = true;
-        _phoneError.value = null;
-      }
-    } else {
-      _phoneValid.value = true;
-      _phoneError.value = null;
-    }
-
-    // Gold weight validation
-    if (isGold) {
-      final weight = double.tryParse(weightController.text.replaceAll(',', ''));
-      if (weight == null) {
-        _goldWeightValid.value = false;
-        _goldWeightError.value = 'Weight is required';
-      } else if (weight <= 0) {
-        _goldWeightValid.value = false;
-        _goldWeightError.value = 'Weight must be greater than 0';
-      } else {
-        _goldWeightValid.value = true;
-        _goldWeightError.value = null;
-      }
-    } else {
-      _goldWeightValid.value = true;
-      _goldWeightError.value = null;
-    }
-
-    // Gold price validation
-    if (isGold) {
-      final price = double.tryParse(
-        currentPriceController.text.replaceAll(',', ''),
-      );
-      if (price == null) {
-        _goldPriceValid.value = false;
-        _goldPriceError.value = 'Current price per gram is required';
-      } else if (price <= 0) {
-        _goldPriceValid.value = false;
-        _goldPriceError.value = 'Price must be greater than 0';
-      } else {
-        _goldPriceValid.value = true;
-        _goldPriceError.value = null;
-      }
-    } else {
-      _goldPriceValid.value = true;
-      _goldPriceError.value = null;
-    }
-
-    // IBAN validation (only for cards with bank account)
-    if (isCard && _hasBankAccount.value) {
-      final iban = bankAccountNumberController.text.trim();
-      if (iban.isEmpty) {
-        _ibanValid.value = false;
-        _ibanError.value = 'IBAN is required';
-      } else if (!RegExp(r'^[A-Z]{2}[0-9]{2}[A-Z0-9]{10,30}$').hasMatch(iban)) {
-        _ibanValid.value = false;
-        _ibanError.value = 'Invalid IBAN format';
-      } else {
-        _ibanValid.value = true;
-        _ibanError.value = null;
-      }
-    } else {
-      _ibanValid.value = true;
-      _ibanError.value = null;
-    }
-
-    // Overall form validity
-    bool valid =
-        _accountNameValid.value &&
-        _currencyValid.value &&
-        _balanceValid.value &&
-        _cardNumberValid.value &&
-        _expiryValidNotifier.value &&
-        _creditLimitValid.value &&
-        _paymentDueDayValid.value &&
-        _walletProviderValid.value &&
-        _phoneValid.value &&
-        _goldWeightValid.value &&
-        _goldPriceValid.value;
-
-    _isFormValid.value = valid;
   }
 
-  bool _isValidWalletPhoneForProvider(String provider, String phone) {
-    if (phone.length < 10) return false;
-    if (provider == 'Vodafone Cash') {
-      return phone.startsWith('010');
-    }
-    if (provider == 'Etisalat Cash') {
-      return phone.startsWith('011');
-    }
-    if (provider == 'Orange Cash' || provider == 'WE Pay') {
-      return phone.startsWith('012');
-    }
-    if (provider == 'WE Pay') {
-      return phone.startsWith('015');
-    }
-    return true;
-  }
+  String? _visibleError(_AccountField field) =>
+      _revealedFields.contains(field) ? _validationError(field) : null;
 
-  String _getWalletPhoneErrorMessage(String provider) {
-    if (provider == 'Vodafone Cash') {
-      return 'Vodafone Cash numbers start with 010';
-    }
-    if (provider == 'Etisalat Cash') {
-      return 'Etisalat Cash numbers start with 011';
-    }
-    if (provider == 'Orange Cash') {
-      return 'Orange Cash numbers start with 012';
-    }
-    if (provider == 'WE Pay') {
-      return 'WE Pay numbers start with 012 or 015';
-    }
-    return 'Invalid phone number';
+  bool _visiblyValid(_AccountField field) =>
+      _revealedFields.contains(field) && _validationError(field) == null;
+
+  bool get _canSave => _activeFields.every(
+    (field) =>
+        !_validationTimers.containsKey(field) &&
+        _validationError(field) == null,
+  );
+
+  void _showSaveBlocked() {
+    final waitingForValidation = _activeFields.every(
+      (field) => _validationError(field) == null,
+    );
+    AppToast.show(
+      context,
+      type: waitingForValidation ? AppToastType.info : AppToastType.error,
+      title: waitingForValidation
+          ? context.l10n.loading
+          : context.l10n.pleaseFillRequiredFields,
+      description: _activeFields.map(_visibleError).nonNulls.firstOrNull,
+    );
   }
 
   void _saveAccount() {
-    if (!_isFormValid.value) return;
+    if (!_canSave) {
+      _showSaveBlocked();
+      return;
+    }
 
     final balance =
         double.tryParse(balanceController.text.replaceAll(',', '')) ?? 0.0;
@@ -743,7 +435,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       commonFields['cardBrand'] = _detectedCardBrand(fullNumber);
       commonFields['cardNumber'] = last4;
       commonFields['cardExpiryDate'] = expiryController.text.trim();
-      if (_hasBankAccount.value) {
+      if (!isPrepaid && _hasBankAccount.value) {
         commonFields['bankAccountNumber'] = bankAccountNumberController.text
             .trim();
       }
@@ -843,16 +535,22 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        BalanceInputWithCurrency.initialBalance(
-          fieldCustomTitle: "Initial Balance *",
-          balanceController: balanceController,
-          selectedCurrency: _selectedCurrency,
-          currencyTitleNotifier: _currencyTitleNotifier,
-          currencyIconNotifier: _currencyIconNotifier,
-          currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
-          currencyIconBackgroundColor: AppColors.primaryAccent,
-          errorText: _balanceTouched.value ? _balanceError.value : null,
-          isValid: _balanceTouched.value ? _balanceValid.value : true,
+        _validateOnBlur(
+          _AccountField.balance,
+          BalanceInputWithCurrency.initialBalance(
+            fieldCustomTitle: "Initial Balance *",
+            balanceController: balanceController,
+            onChanged: (_) => _scheduleValidation(_AccountField.balance),
+            selectedCurrency: _selectedCurrency,
+            currencyTitleNotifier: _currencyTitleNotifier,
+            currencyIconNotifier: _currencyIconNotifier,
+            currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+            currencyIconBackgroundColor: AppColors.primaryAccent,
+            errorText: _visibleError(_AccountField.balance),
+            isValid: _visiblyValid(_AccountField.balance),
+            onCurrencyPickerClosed: () => _reveal(_AccountField.currency),
+            currencyErrorText: _visibleError(_AccountField.currency),
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -877,28 +575,32 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Card Number *'),
-        CustomTextField(
-          controller: cardFullNumberController,
-          hintText: '1234 5678 9012 3456',
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(16),
-            CardNumberFormatter(),
-          ],
-          onChanged: (_) {
-            setState(() {});
-            _updateFormValidity();
-          },
-          suffixText: _detectedCardBrandLabel,
-          errorText: _cardNumberTouched.value ? _cardNumberError.value : null,
-          isValid: _cardNumberTouched.value ? _cardNumberValid.value : true,
+        _validateOnBlur(
+          _AccountField.cardNumber,
+          CustomTextField(
+            controller: cardFullNumberController,
+            onChanged: (_) => _scheduleValidation(_AccountField.cardNumber),
+            hintText: '1234 5678 9012 3456',
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(16),
+              CardNumberFormatter(),
+            ],
+            suffixText: _detectedCardBrandLabel,
+            errorText: _visibleError(_AccountField.cardNumber),
+            isValid: _visiblyValid(_AccountField.cardNumber),
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Card Expiry *'),
-        AccountExpiryDateField(
-          expiryController: expiryController,
-          isExpiryValid: _isExpiryValid,
-          onValidateExpiryDate: _validateExpiryDate,
+        _validateOnBlur(
+          _AccountField.expiry,
+          AccountExpiryDateField(
+            expiryController: expiryController,
+            onChanged: (_) => _scheduleValidation(_AccountField.expiry),
+            errorText: _visibleError(_AccountField.expiry),
+            isValid: _visiblyValid(_AccountField.expiry),
+          ),
         ),
         if (!isPrepaid) ...[
           const SizedBox(height: AppSpacing.lg),
@@ -918,11 +620,15 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 children: [
                   const SizedBox(height: AppSpacing.md),
                   _buildSectionLabel('Bank Account Number (IBAN)'),
-                  CustomTextField(
-                    controller: bankAccountNumberController,
-                    hintText: 'EG 380019xxxxxxxxxx002',
-                    errorText: _ibanTouched.value ? _ibanError.value : null,
-                    isValid: _ibanTouched.value ? _ibanValid.value : true,
+                  _validateOnBlur(
+                    _AccountField.iban,
+                    CustomTextField(
+                      controller: bankAccountNumberController,
+                      onChanged: (_) => _scheduleValidation(_AccountField.iban),
+                      hintText: 'EG 380019xxxxxxxxxx002',
+                      errorText: _visibleError(_AccountField.iban),
+                      isValid: _visiblyValid(_AccountField.iban),
+                    ),
                   ),
                 ],
               );
@@ -932,31 +638,41 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         if (isCredit) ...[
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Credit Limit *'),
-          BalanceInputWithCurrency(
-            hasDecoration: false,
-            hasPadding: false,
-            hasTitle: false,
-            balanceController: creditLimitController,
-            selectedCurrency: _selectedCurrency,
-            currencyTitleNotifier: _currencyTitleNotifier,
-            currencyIconNotifier: _currencyIconNotifier,
-            currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
-            currencyIconBackgroundColor: AppColors.primaryAccent,
-            errorText: _creditLimitTouched.value
-                ? _creditLimitError.value
-                : null,
-            isValid: _creditLimitTouched.value ? _creditLimitValid.value : true,
+          _validateOnBlur(
+            _AccountField.creditLimit,
+            BalanceInputWithCurrency(
+              hasDecoration: false,
+              hasPadding: false,
+              hasTitle: false,
+              balanceController: creditLimitController,
+              onChanged: (_) => _scheduleValidation(_AccountField.creditLimit),
+              selectedCurrency: _selectedCurrency,
+              currencyTitleNotifier: _currencyTitleNotifier,
+              currencyIconNotifier: _currencyIconNotifier,
+              currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+              currencyIconBackgroundColor: AppColors.primaryAccent,
+              errorText: _visibleError(_AccountField.creditLimit),
+              isValid: _visiblyValid(_AccountField.creditLimit),
+              onCurrencyPickerClosed: () => _reveal(_AccountField.currency),
+              currencyErrorText: _visibleError(_AccountField.currency),
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Available Balance *'),
-          BalanceInputWithCurrency(
-            hasDecoration: false,
-            hasPadding: false,
-            hasTitle: false,
-            hasCurrencyPrefix: false,
-            suffixText: _selectedCurrency.value,
-            balanceController: balanceController,
-            selectedCurrency: _selectedCurrency,
+          _validateOnBlur(
+            _AccountField.balance,
+            BalanceInputWithCurrency(
+              hasDecoration: false,
+              hasPadding: false,
+              hasTitle: false,
+              hasCurrencyPrefix: false,
+              suffixText: _selectedCurrency.value,
+              balanceController: balanceController,
+              onChanged: (_) => _scheduleValidation(_AccountField.balance),
+              selectedCurrency: _selectedCurrency,
+              errorText: _visibleError(_AccountField.balance),
+              isValid: _visiblyValid(_AccountField.balance),
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           if (isCredit) ...[
@@ -965,35 +681,43 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           ],
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Payment Due Day *'),
-          CustomTextField(
-            controller: _paymentDueDayController,
-            hintText: 'Day of month: 25',
-            keyboardType: TextInputType.number,
-            inputFormatters: [
-              FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(2),
-            ],
-            errorText: _paymentDueDayTouched.value
-                ? _paymentDueDayError.value
-                : null,
-            isValid: _paymentDueDayTouched.value
-                ? _paymentDueDayValid.value
-                : true,
+          _validateOnBlur(
+            _AccountField.dueDay,
+            CustomTextField(
+              controller: _paymentDueDayController,
+              onChanged: (_) => _scheduleValidation(_AccountField.dueDay),
+              hintText: 'Day of month: 25',
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(2),
+              ],
+              errorText: _visibleError(_AccountField.dueDay),
+              isValid: _visiblyValid(_AccountField.dueDay),
+            ),
           ),
         ],
         if (!isCredit) ...[
           const SizedBox(height: AppSpacing.lg),
           _buildSectionLabel('Available Balance *'),
-          BalanceInputWithCurrency(
-            hasDecoration: false,
-            hasPadding: false,
-            hasTitle: false,
-            balanceController: balanceController,
-            selectedCurrency: _selectedCurrency,
-            currencyTitleNotifier: _currencyTitleNotifier,
-            currencyIconNotifier: _currencyIconNotifier,
-            currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
-            currencyIconBackgroundColor: AppColors.primaryAccent,
+          _validateOnBlur(
+            _AccountField.balance,
+            BalanceInputWithCurrency(
+              hasDecoration: false,
+              hasPadding: false,
+              hasTitle: false,
+              balanceController: balanceController,
+              onChanged: (_) => _scheduleValidation(_AccountField.balance),
+              selectedCurrency: _selectedCurrency,
+              currencyTitleNotifier: _currencyTitleNotifier,
+              currencyIconNotifier: _currencyIconNotifier,
+              currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+              currencyIconBackgroundColor: AppColors.primaryAccent,
+              errorText: _visibleError(_AccountField.balance),
+              isValid: _visiblyValid(_AccountField.balance),
+              onCurrencyPickerClosed: () => _reveal(_AccountField.currency),
+              currencyErrorText: _visibleError(_AccountField.currency),
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           LabeledToggle(
@@ -1019,33 +743,42 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
           titleNotifier: _walletProviderTitleNotifier,
           iconNotifier: _walletProviderIconNotifier,
           isSelectedNotifier: _walletProviderIsSelectedNotifier,
-          onProviderSelected: (name) {
-            _updateFormValidity();
-          },
+          onPickerClosed: () => _reveal(_AccountField.provider),
+          errorText: _visibleError(_AccountField.provider),
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Phone Number *'),
-        CustomTextField(
-          controller: phoneNumberController,
-          hintText: '01xxxxxxxxx',
-          keyboardType: TextInputType.phone,
-          errorText: _phoneTouched.value ? _phoneError.value : null,
-          isValid: _phoneTouched.value ? _phoneValid.value : true,
+        _validateOnBlur(
+          _AccountField.phone,
+          CustomTextField(
+            controller: phoneNumberController,
+            onChanged: (_) => _scheduleValidation(_AccountField.phone),
+            hintText: '01xxxxxxxxx',
+            keyboardType: TextInputType.phone,
+            errorText: _visibleError(_AccountField.phone),
+            isValid: _visiblyValid(_AccountField.phone),
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Available Balance *'),
-        BalanceInputWithCurrency(
-          hasDecoration: false,
-          hasTitle: false,
-          hasPadding: false,
-          balanceController: balanceController,
-          selectedCurrency: _selectedCurrency,
-          currencyTitleNotifier: _currencyTitleNotifier,
-          currencyIconNotifier: _currencyIconNotifier,
-          currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
-          currencyIconBackgroundColor: AppColors.primaryAccent,
-          errorText: _balanceTouched.value ? _balanceError.value : null,
-          isValid: _balanceTouched.value ? _balanceValid.value : true,
+        _validateOnBlur(
+          _AccountField.balance,
+          BalanceInputWithCurrency(
+            hasDecoration: false,
+            hasTitle: false,
+            hasPadding: false,
+            balanceController: balanceController,
+            onChanged: (_) => _scheduleValidation(_AccountField.balance),
+            selectedCurrency: _selectedCurrency,
+            currencyTitleNotifier: _currencyTitleNotifier,
+            currencyIconNotifier: _currencyIconNotifier,
+            currencyIsSelectedNotifier: _currencyIsSelectedNotifier,
+            currencyIconBackgroundColor: AppColors.primaryAccent,
+            errorText: _visibleError(_AccountField.balance),
+            isValid: _visiblyValid(_AccountField.balance),
+            onCurrencyPickerClosed: () => _reveal(_AccountField.currency),
+            currencyErrorText: _visibleError(_AccountField.currency),
+          ),
         ),
       ],
     );
@@ -1056,19 +789,23 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionLabel('Weight (grams) *'),
-        CustomTextField(
-          controller: weightController,
-          hintText: '0.0',
-          label: '',
-          keyboardType: TextInputType.number,
-          errorText: _goldWeightTouched.value ? _goldWeightError.value : null,
-          isValid: _goldWeightTouched.value ? _goldWeightValid.value : true,
+        _validateOnBlur(
+          _AccountField.weight,
+          CustomTextField(
+            controller: weightController,
+            onChanged: (_) => _scheduleValidation(_AccountField.weight),
+            hintText: '0.0',
+            label: '',
+            keyboardType: TextInputType.number,
+            errorText: _visibleError(_AccountField.weight),
+            isValid: _visiblyValid(_AccountField.weight),
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Karat *'),
         KaratPicker(
           value: _selectedKarat.value,
-          onChanged: (v) => _selectedKarat.value = v,
+          onChanged: (v) => setState(() => _selectedKarat.value = v),
         ),
         const SizedBox(height: AppSpacing.lg),
         LabeledToggle(
@@ -1082,13 +819,17 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Current Price per Gram *'),
-        CustomTextField(
-          controller: currentPriceController,
-          hintText: '80.00',
-          label: '',
-          keyboardType: TextInputType.number,
-          errorText: _goldPriceTouched.value ? _goldPriceError.value : null,
-          isValid: _goldPriceTouched.value ? _goldPriceValid.value : true,
+        _validateOnBlur(
+          _AccountField.currentPrice,
+          CustomTextField(
+            controller: currentPriceController,
+            onChanged: (_) => _scheduleValidation(_AccountField.currentPrice),
+            hintText: '80.00',
+            label: '',
+            keyboardType: TextInputType.number,
+            errorText: _visibleError(_AccountField.currentPrice),
+            isValid: _visiblyValid(_AccountField.currentPrice),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -1099,13 +840,17 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         ),
         const SizedBox(height: AppSpacing.lg),
         _buildSectionLabel('Purchase Price per Gram'),
-        CustomTextField(
-          controller: purchasePriceController,
-          hintText: '70.00',
-          label: '',
-          keyboardType: TextInputType.number,
-          errorText: _goldPriceTouched.value ? _goldPriceError.value : null,
-          isValid: _goldPriceTouched.value ? _goldPriceValid.value : true,
+        _validateOnBlur(
+          _AccountField.purchasePrice,
+          CustomTextField(
+            controller: purchasePriceController,
+            onChanged: (_) => _scheduleValidation(_AccountField.purchasePrice),
+            hintText: '70.00',
+            label: '',
+            keyboardType: TextInputType.number,
+            errorText: _visibleError(_AccountField.purchasePrice),
+            isValid: _visiblyValid(_AccountField.purchasePrice),
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
@@ -1315,6 +1060,37 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
     );
   }
 
+  Widget _buildSaveButton() {
+    final canSave = _canSave;
+    final hasError = _activeFields.any((field) => _visibleError(field) != null);
+    final color = canSave
+        ? AppColors.primaryAccent
+        : hasError
+        ? AppColors.danger
+        : Colors.white;
+
+    return IconButton(
+      tooltip: canSave
+          ? context.l10n.saveChanges
+          : context.l10n.pleaseFillRequiredFields,
+      onPressed: canSave ? _saveAccount : _showSaveBlocked,
+      style: canSave
+          ? null
+          : IconButton.styleFrom(
+              enabledMouseCursor: SystemMouseCursors.basic,
+              splashFactory: NoSplash.splashFactory,
+            ),
+      icon: Icon(
+        PhosphorIconsRegular.check,
+        size: 20,
+        color: color,
+        shadows: canSave || hasError
+            ? [Shadow(color: color.withValues(alpha: 0.4), blurRadius: 8)]
+            : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -1331,54 +1107,7 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
         children: [
           BottomSheetService.header(
             title: context.l10n.addAccountTitle,
-            actions: [
-              ValueListenableBuilder<bool>(
-                valueListenable: _isFormValid,
-                builder: (context, isValid, _) {
-                  final hasInput =
-                      accountNameController.text.isNotEmpty ||
-                      balanceController.text.isNotEmpty;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    decoration: BoxDecoration(
-                      boxShadow: isValid
-                          ? [
-                              BoxShadow(
-                                color: AppColors.primaryAccent.withValues(
-                                  alpha: 0.08,
-                                ),
-                                blurStyle: BlurStyle.normal,
-                                blurRadius: 6,
-                                spreadRadius: 0,
-                              ),
-                            ]
-                          : hasInput
-                          ? [
-                              BoxShadow(
-                                color: AppColors.danger.withValues(alpha: 0.08),
-                                blurStyle: BlurStyle.normal,
-                                blurRadius: 6,
-                                spreadRadius: 0,
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: IconButton(
-                      onPressed: isValid ? _saveAccount : null,
-                      icon: Icon(
-                        PhosphorIconsRegular.check,
-                        size: 20,
-                        color: !hasInput
-                            ? Colors.white
-                            : isValid
-                            ? AppColors.primaryAccent
-                            : AppColors.danger,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+            actions: [_buildSaveButton()],
           ),
           const SizedBox(height: AppSpacing.md),
           Expanded(
@@ -1388,22 +1117,21 @@ class _AddAccountBottomSheetState extends State<AddAccountBottomSheet> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AccountNameInput(
-                    accountNameController: accountNameController,
-                    errorTextNotifier: _accountNameError,
-                    isValidNotifier: _accountNameValid,
-                    touchedNotifier: _accountNameTouched,
+                  _validateOnBlur(
+                    _AccountField.name,
+                    AccountNameInput(
+                      accountNameController: accountNameController,
+                      onChanged: (_) => _scheduleValidation(_AccountField.name),
+                      errorText: _visibleError(_AccountField.name),
+                      isValid: _visiblyValid(_AccountField.name),
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   AccountTypeSelection(
                     selectedAccount: _selectedAccount,
                     onAccountTypeSelected: (type) {
                       _selectedAccount.value = type;
-                      if (type == AccountType.card) {
-                        _isInstaPay.value = false;
-                      } else {
-                        _isInstaPay.value = false;
-                      }
+                      _isInstaPay.value = false;
                     },
                   ),
                   const SizedBox(height: AppSpacing.lg),

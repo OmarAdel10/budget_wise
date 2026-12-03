@@ -1731,4 +1731,171 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sunday => 'الأحد';
+
+  @override
+  String get voiceMainAction => 'التسجيل بالزر الرئيسي';
+
+  @override
+  String get voiceMainActionDescription =>
+      'بدّل وظيفة زري التسجيل والإدخال اليدوي في الصفحة الرئيسية.';
+
+  @override
+  String get voiceTitle => 'معاملة بالصوت';
+
+  @override
+  String get voiceOffline => 'اتكلم بالمصري. التسجيل بيتعالج على جهازك.';
+
+  @override
+  String get voiceExample =>
+      'جرّب تقول «صرفت مية جنيه أكل وخمسين مواصلات». تقدر تراجع كل معاملة قبل الحفظ.';
+
+  @override
+  String get voiceStart => 'ابدأ التسجيل';
+
+  @override
+  String get voiceStop => 'وقّف التسجيل';
+
+  @override
+  String get voiceRecordAgain => 'سجّل تاني';
+
+  @override
+  String voiceRecording(int seconds) {
+    return 'بيسجّل · $seconds ثانية';
+  }
+
+  @override
+  String get voiceAudioLevel => 'مستوى صوت الميكروفون';
+
+  @override
+  String get voiceProcessing => 'جاري المعالجة على جهازك…';
+
+  @override
+  String get voiceSaving => 'جاري حفظ المعاملات على جهازك…';
+
+  @override
+  String get voicePermission => 'اسمح باستخدام الميكروفون عشان تسجّل المعاملة.';
+
+  @override
+  String get voicePermissionSettings =>
+      'اسمح باستخدام الميكروفون من إعدادات أندرويد وبعدين جرّب تاني.';
+
+  @override
+  String get voiceOpenSettings => 'افتح إعدادات أندرويد';
+
+  @override
+  String get voiceTooShort => 'التسجيل قصير. سجّل نص ثانية على الأقل.';
+
+  @override
+  String get voiceRecordingError => 'التسجيل وقف فجأة. جرّب تاني.';
+
+  @override
+  String get voiceModelError =>
+      'نموذج الصوت مقدرش يشتغل. فضّي مساحة على الجهاز وجرّب تاني.';
+
+  @override
+  String get voiceInferenceError => 'مقدرناش نحوّل التسجيل لنص. جرّب تاني.';
+
+  @override
+  String get voiceFinishingPrevious =>
+      'لسه بنعالج التسجيل اللي فات. جرّب كمان لحظة.';
+
+  @override
+  String get voiceInterrupted =>
+      'التسجيل اتقطع. ابدأ تسجيل جديد لما تكون جاهز.';
+
+  @override
+  String get voiceCancelled => 'التسجيل اتلغى.';
+
+  @override
+  String get voiceTranscript => 'النص اللي اتسجّل';
+
+  @override
+  String voiceDraftCount(int count) {
+    return 'مسودات · $count';
+  }
+
+  @override
+  String voiceSavedCount(int count) {
+    return 'اتحفظ على الجهاز · $count';
+  }
+
+  @override
+  String get voiceNoSpeech => 'مفيش كلام واضح في التسجيل. جرّب تسجّل تاني.';
+
+  @override
+  String get voiceUnsupported =>
+      'جزء من الكلام مكنش مصروف أو دخل حصل بالفعل. راجع المسودات اللي تحت.';
+
+  @override
+  String get voiceCheckAmount =>
+      'اكتب مبلغ أكبر من صفر بعدد الخانات العشرية المسموح للعملة.';
+
+  @override
+  String get voiceCheckCategory => 'اختار تصنيف مناسب لنوع المعاملة.';
+
+  @override
+  String get voiceCheckDate => 'راجع واختار تاريخ المعاملة.';
+
+  @override
+  String get voiceCheckCurrency => 'أكّد العملة من الحساب اللي اخترته.';
+
+  @override
+  String get voiceCurrencyMismatch => 'عملة المبلغ مختلفة عن عملة الحساب.';
+
+  @override
+  String voiceAccountCurrency(String currency) {
+    return 'عملة الحساب · $currency';
+  }
+
+  @override
+  String voiceUseAccountCurrency(String currency) {
+    return 'استخدم $currency من الحساب ده';
+  }
+
+  @override
+  String voiceCurrency(String currency) {
+    return 'العملة · $currency';
+  }
+
+  @override
+  String get voiceAmbiguousAmount =>
+      'المبلغ في التسجيل مش واضح. راجعه في النص.';
+
+  @override
+  String get voiceRemove => 'احذف المسودة';
+
+  @override
+  String get voiceSaved => 'اتحفظت';
+
+  @override
+  String get voiceUnconfirmed => 'الحفظ لسه مش مؤكّد';
+
+  @override
+  String voiceConfirm(int count) {
+    return 'أكّد واحفظ · $count';
+  }
+
+  @override
+  String get voiceSaveError =>
+      'مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.';
+
+  @override
+  String get voiceSessionChanged =>
+      'جلسة الدخول اتغيّرت. اقفل المراجعة وابدأ تاني.';
+
+  @override
+  String get voiceRecoveryConflict =>
+      'في معاملة صوتية تحتاج مراجعة الحساب. سجل الاستعادة محفوظ.';
+
+  @override
+  String get voiceRecoveryPending =>
+      'في معاملة صوتية مستنية الاستعادة المحلية.';
+
+  @override
+  String get voiceRecoveryGuest =>
+      'في معاملة صوتية للضيف مستنية الاستعادة. سجّل خروج وافتح وضع الضيف علشان تراجعها.';
+
+  @override
+  String get voiceRecoveryInstructions =>
+      'راجع المبالغ دي مع الحساب الأصلي. لو الحساب مش متاح، استعده قبل إعادة المحاولة.';
 }

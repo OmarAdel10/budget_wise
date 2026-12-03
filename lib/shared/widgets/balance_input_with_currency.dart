@@ -32,6 +32,9 @@ class BalanceInputWithCurrency extends StatelessWidget {
   final String? suffixText;
   final String? errorText;
   final bool isValid;
+  final ValueChanged<String>? onChanged;
+  final String? currencyErrorText;
+  final VoidCallback? onCurrencyPickerClosed;
 
   const BalanceInputWithCurrency({
     super.key,
@@ -42,6 +45,9 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
     this.errorText,
+    this.onChanged,
+    this.currencyErrorText,
+    this.onCurrencyPickerClosed,
     this.isValid = true,
     this.hasPadding = true,
     this.hasDecoration = true,
@@ -67,6 +73,9 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
     this.errorText,
+    this.onChanged,
+    this.currencyErrorText,
+    this.onCurrencyPickerClosed,
     this.isValid = true,
     this.hasPadding = false,
     this.hasDecoration = false,
@@ -92,6 +101,9 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
     this.errorText,
+    this.onChanged,
+    this.currencyErrorText,
+    this.onCurrencyPickerClosed,
     this.isValid = true,
     this.hasPadding = true,
     this.hasDecoration = true,
@@ -117,6 +129,9 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
     this.errorText,
+    this.onChanged,
+    this.currencyErrorText,
+    this.onCurrencyPickerClosed,
     this.isValid = true,
     this.hasPadding = true,
     this.hasDecoration = true,
@@ -142,6 +157,9 @@ class BalanceInputWithCurrency extends StatelessWidget {
     this.currencyIsSelectedNotifier,
     this.currencyIconBackgroundColor,
     this.errorText,
+    this.onChanged,
+    this.currencyErrorText,
+    this.onCurrencyPickerClosed,
     this.isValid = true,
     this.hasClearSuffix = false,
     this.hint,
@@ -187,6 +205,7 @@ class BalanceInputWithCurrency extends StatelessWidget {
         CustomTextField(
           bgColor: backgroundColor,
           controller: balanceController,
+          onChanged: onChanged,
           hintText: hint ?? context.l10n.addAccountInitialBalancePlaceholder,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
@@ -201,6 +220,8 @@ class BalanceInputWithCurrency extends StatelessWidget {
                   currencyIsSelectedNotifier: currencyIsSelectedNotifier,
                   currencyIconBackgroundColor: currencyIconBackgroundColor,
                   usePageNavigation: true,
+                  hasError: currencyErrorText != null,
+                  onPickerClosed: onCurrencyPickerClosed,
                 )
               : null,
           suffixIcon: hasClearSuffix
@@ -218,6 +239,14 @@ class BalanceInputWithCurrency extends StatelessWidget {
           errorText: errorText,
           isValid: isValid,
         ),
+        if (currencyErrorText case final message?)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(
+              message,
+              style: AppTextStyles.bodySmall.copyWith(color: AppColors.danger),
+            ),
+          ),
       ],
     );
 
