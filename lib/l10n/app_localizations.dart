@@ -2507,7 +2507,7 @@ abstract class AppLocalizations {
   /// No description provided for @subNote.
   ///
   /// In en, this message translates to:
-  /// **'{name} subscription, renewing on {date}'**
+  /// **'{name} subscription payment recorded on {date}.'**
   String subNote(String name, String date);
 
   /// No description provided for @activeStatus.

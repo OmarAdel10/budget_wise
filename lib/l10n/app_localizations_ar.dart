@@ -1264,7 +1264,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String subNote(String name, String date) {
-    return 'اشتراك $name، تم تجديد في $date';
+    return 'تم تسجيل دفعة اشتراك $name في $date.';
   }
 
   @override

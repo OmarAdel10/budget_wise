@@ -1275,7 +1275,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String subNote(String name, String date) {
-    return '$name subscription, renewing on $date';
+    return '$name subscription payment recorded on $date.';
   }
 
   @override

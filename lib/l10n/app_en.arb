@@ -461,7 +461,7 @@
       }
     }
   },
-  "subNote": "{name} subscription, renewing on {date}",
+  "subNote": "{name} subscription payment recorded on {date}.",
   "@subNote": {
     "placeholders": {
       "name": {

@@ -272,6 +272,7 @@ class _TypeTabBarState<T extends Enum> extends State<TypeTabBar<T>>
               isSelected: currentIndex == index,
               color: data.color,
               icon: currentIndex == index ? data.activeIcon : data.icon,
+              expandToFit: !widget.isScrollable,
             );
           }).toList(),
           onTap: (index) {
@@ -314,18 +315,20 @@ class _TypeTabBarItem extends StatelessWidget {
   final IconData icon;
   final Color color;
   final bool isSelected;
+  final bool expandToFit;
 
   const _TypeTabBarItem({
     required this.text,
     required this.icon,
     required this.color,
     required this.isSelected,
+    required this.expandToFit,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
+      width: expandToFit ? double.infinity : null,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,

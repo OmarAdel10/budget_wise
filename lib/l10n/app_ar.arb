@@ -453,7 +453,7 @@
       }
     }
   },
-  "subNote": "اشتراك {name}، تم تجديد في {date}",
+  "subNote": "تم تسجيل دفعة اشتراك {name} في {date}.",
   "@subNote": {
     "placeholders": {
       "name": {
