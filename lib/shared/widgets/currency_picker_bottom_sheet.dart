@@ -1,19 +1,22 @@
 import 'package:budget_wise/accounts/data/data_source/account_constants.dart';
-import 'package:budget_wise/l10n/app_localizations.dart';
+import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
+import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
 import 'package:flutter/material.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class CurrencyPickerBottomSheet extends StatelessWidget {
   final String selectedCurrency;
   final ValueChanged<String> onCurrencySelected;
+  final Color selectionColor;
 
   const CurrencyPickerBottomSheet({
     super.key,
     required this.selectedCurrency,
     required this.onCurrencySelected,
+    this.selectionColor = AppColors.primaryAccent,
   });
 
   @override
@@ -29,35 +32,31 @@ class CurrencyPickerBottomSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header Indicator
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.borderColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+          BottomSheetService.header(
+            title: context.l10n.selectCurrency,
+            onTap: () => Navigator.of(context).pop(),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            AppLocalizations.of(context)!.selectCurrency,
-            style: AppTextStyles.heading3,
-          ),
-          const SizedBox(height: AppSpacing.md),
-
           Flexible(
             child: ListView.separated(
               shrinkWrap: true,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              padding: const EdgeInsets.only(top: AppSpacing.md),
               itemCount: AccountConstants.supportedCurrencies.length,
               separatorBuilder: (context, index) =>
                   const Divider(color: AppColors.borderColor, height: 1),
               itemBuilder: (context, index) {
-                final code = AccountConstants.supportedCurrencies.keys
+                final flag = AccountConstants.supportedCurrencies.keys
                     .elementAt(index);
-                final name = AccountConstants.supportedCurrencies.values
+                final code = AccountConstants.supportedCurrencies.entries
+                    .map((entry) {
+                      return entry.value.keys;
+                    })
+                    .expand((i) => i)
+                    .elementAt(index);
+                final name = AccountConstants.supportedCurrencies.entries
+                    .map((entry) {
+                      return entry.value.values;
+                    })
+                    .expand((i) => i)
                     .elementAt(index);
                 final isSelected = code == selectedCurrency;
 
@@ -80,43 +79,58 @@ class CurrencyPickerBottomSheet extends StatelessWidget {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? AppColors.primaryAccent.withValues(alpha: 0.1)
+                                ? selectionColor.withValues(alpha: 0.1)
                                 : AppColors.inputBackground,
                             borderRadius: BorderRadius.circular(
                               AppSpacing.radiusMd,
                             ),
                             border: isSelected
-                                ? Border.all(color: AppColors.primaryAccent)
+                                ? Border.all(color: selectionColor)
                                 : null,
                           ),
                           child: Text(
-                            code,
+                            flag,
                             style: AppTextStyles.bodyMedium.copyWith(
                               fontWeight: FontWeight.bold,
                               color: isSelected
-                                  ? AppColors.primaryAccent
+                                  ? selectionColor
                                   : AppColors.textPrimary,
                             ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
-                          child: Text(
-                            name,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: isSelected
-                                  ? AppColors.primaryAccent
-                                  : AppColors.textPrimary,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: AppTextStyles.bodyMedium.copyWith(
+                                  color: isSelected
+                                      ? selectionColor
+                                      : AppColors.textPrimary,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
+                              ),
+                              Text(
+                                code,
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: isSelected
+                                      ? selectionColor.withValues(alpha: 0.6)
+                                      : AppColors.textSecondary,
+                                  fontWeight: FontWeight.w100,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (isSelected)
                           Icon(
-                            PhosphorIcons.checkCircle(PhosphorIconsStyle.fill),
-                            color: AppColors.primaryAccent,
+                            PhosphorIconsFill.checkCircle,
+                            color: selectionColor,
                             size: 24,
                           ),
                       ],

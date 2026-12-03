@@ -31,7 +31,9 @@ class NotificationRepository {
 
   @pragma('vm:entry-point')
   static void onReciveTap(NotificationResponse notificationResponse) {
-    log('Notification Tapped - ID: ${notificationResponse.id}, Payload: ${notificationResponse.payload}');
+    log(
+      'Notification Tapped - ID: ${notificationResponse.id}, Payload: ${notificationResponse.payload}',
+    );
     _payloadController.add(notificationResponse.payload);
   }
 
@@ -48,7 +50,7 @@ class NotificationRepository {
       tz.setLocalLocation(tz.getLocation(currentTimeZone.identifier));
 
       const AndroidInitializationSettings androidInit =
-          AndroidInitializationSettings('@mipmap/ic_launcher');
+          AndroidInitializationSettings('@drawable/app_icon_v2_transparent');
       final DarwinInitializationSettings darwinInit =
           DarwinInitializationSettings(
             requestAlertPermission: true,
@@ -70,6 +72,7 @@ class NotificationRepository {
       _isInitialized = true;
     } catch (e) {
       log('Notification initialization failed: $e');
+      rethrow;
     }
   }
 

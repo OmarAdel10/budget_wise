@@ -1,12 +1,12 @@
 class AccountConstants {
-  static const Map<String, String> supportedCurrencies = {
-    'EGP': 'Egyptian Pound',
-    'USD': 'United States Dollar',
-    'EUR': 'Euro',
-    'GBP': 'British Pound Sterling',
-    'SAR': 'Saudi Riyal',
-    'AED': 'United Arab Emirates Dirham',
-    'KWD': 'Kuwaiti Dinar',
+  static const Map<String, Map<String, String>> supportedCurrencies = {
+    '🇪🇬': {'EGP': 'Egyptian Pound'},
+    '🇺🇲': {'USD': 'United States Dollar'},
+    '🇪🇺': {'EUR': 'Euro'},
+    '🇬🇧': {'GBP': 'British Pound Sterling'},
+    '🇸🇦': {'SAR': 'Saudi Riyal'},
+    '🇦🇪': {'AED': 'United Arab Emirates Dirham'},
+    '🇰🇼': {'KWD': 'Kuwaiti Dinar'},
   };
 
   static const Map<String, List<String>> egyptBanks = {
@@ -25,5 +25,12 @@ class AccountConstants {
     "Housing and Development Bank": ["HDB", "HDBank"],
     "Suez Canal Bank": ["SCB", "SCBank"],
     "Al Ahli Bank of Kuwait": ["ABK", "ABK-KW"],
+  };
+
+  static const Map<String, String> walletProviders = {
+    "Vodafone Cash": "vodafone",
+    "WE Pay": "we",
+    "Orange Cash": "orange",
+    "Etisalat Cash": "etisalat",
   };
 }

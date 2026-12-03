@@ -1,5 +1,12 @@
+import '../data/models/transaction_input_mode.dart';
+
 sealed class SettingsEvent {
   const SettingsEvent();
+}
+
+class SettingsEventUpdateInputMode extends SettingsEvent {
+  final TransactionInputMode mode;
+  const SettingsEventUpdateInputMode(this.mode);
 }
 
 class SettingsEventLocalAuth extends SettingsEvent {
@@ -80,4 +87,32 @@ class SettingsEventSyncAccountsSnapshot extends SettingsEvent {
 class SettingsEventSyncSavingsSnapshot extends SettingsEvent {
   final List<Map<String, dynamic>> savings;
   const SettingsEventSyncSavingsSnapshot(this.savings);
+}
+
+class SettingsEventChangeRecentTransactionCount extends SettingsEvent {
+  final int newCount;
+  const SettingsEventChangeRecentTransactionCount(this.newCount);
+}
+
+class SettingsEventToggleMerchantRules extends SettingsEvent {
+  const SettingsEventToggleMerchantRules();
+}
+
+class SettingsEventUpdateHomeFilterAccount extends SettingsEvent {
+  final String? accountId;
+  const SettingsEventUpdateHomeFilterAccount(this.accountId);
+}
+
+class SettingsEventUpdateMonthStartDay extends SettingsEvent {
+  final int day;
+  const SettingsEventUpdateMonthStartDay(this.day);
+}
+
+class SettingsEventUpdateWeekStartDay extends SettingsEvent {
+  final int day;
+  const SettingsEventUpdateWeekStartDay(this.day);
+}
+
+class SettingsEventToggleCardExpiryReminders extends SettingsEvent {
+  const SettingsEventToggleCardExpiryReminders();
 }

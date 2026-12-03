@@ -164,6 +164,18 @@ abstract class AppLocalizations {
   /// **'Expenses'**
   String get expenses;
 
+  /// No description provided for @all.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get all;
+
+  /// No description provided for @transfer.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer'**
+  String get transfer;
+
   /// No description provided for @categories.
   ///
   /// In en, this message translates to:
@@ -716,11 +728,11 @@ abstract class AppLocalizations {
   /// **'Sync To Cloud'**
   String get syncToCloud;
 
-  /// No description provided for @recentTransactions.
+  /// No description provided for @recentActivity.
   ///
   /// In en, this message translates to:
-  /// **'Recent Transactions'**
-  String get recentTransactions;
+  /// **'Recent Activity'**
+  String get recentActivity;
 
   /// No description provided for @seeAll.
   ///
@@ -776,6 +788,12 @@ abstract class AppLocalizations {
   /// **'Title'**
   String get title;
 
+  /// No description provided for @titleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Title (optional)'**
+  String get titleLabel;
+
   /// No description provided for @transactionHistory.
   ///
   /// In en, this message translates to:
@@ -829,6 +847,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Transaction Deleted'**
   String get transactionDeleted;
+
+  /// No description provided for @undoDeletionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Undo to cancel deletion.'**
+  String get undoDeletionDescription;
+
+  /// No description provided for @transactionDeletedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction deleted successfully.'**
+  String get transactionDeletedSuccessfully;
+
+  /// No description provided for @transactionSavedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction saved successfully.'**
+  String get transactionSavedSuccessfully;
+
+  /// No description provided for @categoryDeletedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Category deleted successfully.'**
+  String get categoryDeletedSuccessfully;
+
+  /// No description provided for @categorySavedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Category saved successfully.'**
+  String get categorySavedSuccessfully;
 
   /// No description provided for @categoryDeleted.
   ///
@@ -944,6 +992,54 @@ abstract class AppLocalizations {
   /// **'Card'**
   String get addAccountTypeCard;
 
+  /// No description provided for @addAccountTypeWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile Wallet'**
+  String get addAccountTypeWallet;
+
+  /// Bank account type
+  ///
+  /// In en, this message translates to:
+  /// **'Bank'**
+  String get addAccountTypeBank;
+
+  /// Gold account type
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get addAccountTypeGold;
+
+  /// Card type selector header
+  ///
+  /// In en, this message translates to:
+  /// **'Card Type'**
+  String get addAccountCardTypeHeader;
+
+  /// Credit card type
+  ///
+  /// In en, this message translates to:
+  /// **'Credit'**
+  String get addAccountCardTypeCredit;
+
+  /// Prepaid (Meeza) card type
+  ///
+  /// In en, this message translates to:
+  /// **'Prepaid (Meeza)'**
+  String get addAccountCardTypePrepaid;
+
+  /// Debit card type
+  ///
+  /// In en, this message translates to:
+  /// **'Debit'**
+  String get addAccountCardTypeDebit;
+
+  /// Gold karat purity label
+  ///
+  /// In en, this message translates to:
+  /// **'Karat'**
+  String get addAccountKaratLabel;
+
   /// No description provided for @addAccountInitialBalanceLabel.
   ///
   /// In en, this message translates to:
@@ -967,6 +1063,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter Card Details'**
   String get addAccountCardTitle;
+
+  /// No description provided for @addAccountWalletTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Wallet Details'**
+  String get addAccountWalletTitle;
 
   /// No description provided for @addAccountCardNumberLabel.
   ///
@@ -998,6 +1100,30 @@ abstract class AppLocalizations {
   /// **'Tap To Select Bank'**
   String get addAccountBankNamePlaceholder;
 
+  /// No description provided for @addAccountPhoneNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone Number'**
+  String get addAccountPhoneNumberLabel;
+
+  /// No description provided for @addAccountPhoneNumberPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'01xxxxxxxxx'**
+  String get addAccountPhoneNumberPlaceholder;
+
+  /// No description provided for @addAccountProviderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet Provider'**
+  String get addAccountProviderLabel;
+
+  /// No description provided for @addAccountProviderPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap To Select Provider'**
+  String get addAccountProviderPlaceholder;
+
   /// No description provided for @addAccountCardExpiryLabel.
   ///
   /// In en, this message translates to:
@@ -1022,11 +1148,41 @@ abstract class AppLocalizations {
   /// **'Save Card'**
   String get addAccountButtonSaveCard;
 
+  /// No description provided for @addAccountButtonSaveWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Wallet'**
+  String get addAccountButtonSaveWallet;
+
   /// No description provided for @addAccountCardSecureNote.
   ///
   /// In en, this message translates to:
-  /// **'Your card information is encrypted and secure'**
+  /// **'Card details are stored on your device and synced to your cloud account'**
   String get addAccountCardSecureNote;
+
+  /// No description provided for @updateExpiryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Expiry'**
+  String get updateExpiryTitle;
+
+  /// Card expiry reminders toggle
+  ///
+  /// In en, this message translates to:
+  /// **'Card Expiry Reminders'**
+  String get cardExpiryReminders;
+
+  /// Card expiry reminders subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires'**
+  String get cardExpiryRemindersSubtitle;
+
+  /// No description provided for @disableCardExpiryRemindersWarningDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'You won\'t receive reminders before cards expire'**
+  String get disableCardExpiryRemindersWarningDesc;
 
   /// No description provided for @addAccountAccountNameRequired.
   ///
@@ -1046,11 +1202,23 @@ abstract class AppLocalizations {
   /// **'Card saved'**
   String get addAccountCardSaved;
 
+  /// No description provided for @addAccountWalletSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet saved'**
+  String get addAccountWalletSaved;
+
   /// No description provided for @netWorth.
   ///
   /// In en, this message translates to:
   /// **'Net Worth'**
   String get netWorth;
+
+  /// No description provided for @allAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'All Accounts'**
+  String get allAccounts;
 
   /// No description provided for @yourAssets.
   ///
@@ -1067,7 +1235,7 @@ abstract class AppLocalizations {
   /// No description provided for @linkMoreAccounts.
   ///
   /// In en, this message translates to:
-  /// **'Link More Accounts'**
+  /// **'Add/Link More Accounts'**
   String get linkMoreAccounts;
 
   /// No description provided for @continueWord.
@@ -1111,6 +1279,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You Should Enter A Valid Bank Name'**
   String get youShouldEnterAValidBankName;
+
+  /// No description provided for @phoneNumberCantLeftEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone Number Can\'t Left Empty'**
+  String get phoneNumberCantLeftEmpty;
+
+  /// No description provided for @youShouldEnterAValidPhoneNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'You Should Enter A Valid Phone Number'**
+  String get youShouldEnterAValidPhoneNumber;
+
+  /// No description provided for @providerCantLeftEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider Can\'t Left Empty'**
+  String get providerCantLeftEmpty;
+
+  /// No description provided for @youShouldEnterAValidProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'You Should Enter A Valid Provider'**
+  String get youShouldEnterAValidProvider;
 
   /// No description provided for @didYouMean.
   ///
@@ -1163,7 +1355,7 @@ abstract class AppLocalizations {
   /// No description provided for @disclaimer.
   ///
   /// In en, this message translates to:
-  /// **'Disclaimer: This card can not be used with any means cause the cvv is not provided so your card info is fully safe!'**
+  /// **'Disclaimer: CVV is not collected, so your card details are handled only for local account setup and cloud sync.'**
   String get disclaimer;
 
   /// No description provided for @accountDetailUpdatedAgo.
@@ -1433,13 +1625,19 @@ abstract class AppLocalizations {
   /// No description provided for @selectCategory.
   ///
   /// In en, this message translates to:
-  /// **'Please select a category'**
+  /// **'Select Category'**
   String get selectCategory;
+
+  /// No description provided for @mostUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most Used'**
+  String get mostUsed;
 
   /// No description provided for @selectAccount.
   ///
   /// In en, this message translates to:
-  /// **'Please select an account'**
+  /// **'Select Account'**
   String get selectAccount;
 
   /// No description provided for @editTransaction.
@@ -2333,7 +2531,7 @@ abstract class AppLocalizations {
   /// No description provided for @bankMargin.
   ///
   /// In en, this message translates to:
-  /// **'Bank Margin (%)'**
+  /// **'Bank Margin'**
   String get bankMargin;
 
   /// No description provided for @bankMarginInfo.
@@ -2341,6 +2539,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Added to conversion rates'**
   String get bankMarginInfo;
+
+  /// No description provided for @bankMarginValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String bankMarginValue(num value);
 
   /// No description provided for @subscriptionCreatedSuccessfully.
   ///
@@ -2599,6 +2803,834 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Made By Omar Adel'**
   String get madeByOmarAdel;
+
+  /// No description provided for @sttInputMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction Input'**
+  String get sttInputMode;
+
+  /// No description provided for @sttModeManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get sttModeManual;
+
+  /// No description provided for @sttModeVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get sttModeVoice;
+
+  /// No description provided for @voiceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice Note'**
+  String get voiceNote;
+
+  /// No description provided for @sttActivationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Activating Voice Search'**
+  String get sttActivationTitle;
+
+  /// No description provided for @sttActivationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading Egyptian language pack for offline performance'**
+  String get sttActivationDesc;
+
+  /// No description provided for @sttListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening...'**
+  String get sttListening;
+
+  /// No description provided for @sttDownloadSecure.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure Connection'**
+  String get sttDownloadSecure;
+
+  /// No description provided for @sttExampleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Example of what you can say'**
+  String get sttExampleHint;
+
+  /// No description provided for @sttPhrase1.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid 200 pounds for gas'**
+  String get sttPhrase1;
+
+  /// No description provided for @sttPhrase2.
+  ///
+  /// In en, this message translates to:
+  /// **'Bought indomie for 10 and cheese for 50'**
+  String get sttPhrase2;
+
+  /// No description provided for @sttPhrase3.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent 200 pounds at the cafe today'**
+  String get sttPhrase3;
+
+  /// No description provided for @sttPhrase4.
+  ///
+  /// In en, this message translates to:
+  /// **'Received 500 pounds from the association'**
+  String get sttPhrase4;
+
+  /// No description provided for @sttPhrase5.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid electricity and water bills for 400'**
+  String get sttPhrase5;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @preferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get preferences;
+
+  /// No description provided for @merchantRulesEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant Rules'**
+  String get merchantRulesEnabled;
+
+  /// No description provided for @merchantRulesEnabledInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-categorize transactions by merchant name'**
+  String get merchantRulesEnabledInfo;
+
+  /// No description provided for @merchantRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant Rules'**
+  String get merchantRules;
+
+  /// No description provided for @addMerchantRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Merchant Rule'**
+  String get addMerchantRule;
+
+  /// No description provided for @editMerchantRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Merchant Rule'**
+  String get editMerchantRule;
+
+  /// No description provided for @merchantName.
+  ///
+  /// In en, this message translates to:
+  /// **'Merchant Name'**
+  String get merchantName;
+
+  /// No description provided for @merchantNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Starbucks'**
+  String get merchantNameHint;
+
+  /// No description provided for @saveRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Rule'**
+  String get saveRule;
+
+  /// No description provided for @noMerchantRules.
+  ///
+  /// In en, this message translates to:
+  /// **'No merchant rules yet'**
+  String get noMerchantRules;
+
+  /// No description provided for @noMerchantRulesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to create your first rule'**
+  String get noMerchantRulesDesc;
+
+  /// No description provided for @deleteRuleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Rule'**
+  String get deleteRuleTitle;
+
+  /// No description provided for @rule.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule'**
+  String get rule;
+
+  /// No description provided for @ruleDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule Deleted Successfully'**
+  String get ruleDeleted;
+
+  /// No description provided for @deleteRuleConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this rule?'**
+  String get deleteRuleConfirmation;
+
+  /// No description provided for @searchByMerchantName.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by merchant name...'**
+  String get searchByMerchantName;
+
+  /// No description provided for @recentTransactionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent Transactions Display Count'**
+  String get recentTransactionsCount;
+
+  /// No description provided for @recentTransactionsCountInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of transactions shown on home screen'**
+  String get recentTransactionsCountInfo;
+
+  /// No description provided for @categoryNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Not Found'**
+  String get categoryNotFound;
+
+  /// No description provided for @returnToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Return To Home Screen'**
+  String get returnToHome;
+
+  /// No description provided for @dayCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day}'**
+  String dayCount(int day);
+
+  /// No description provided for @setAmountForDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Amount for Day {day}'**
+  String setAmountForDay(int day);
+
+  /// No description provided for @saveContribution.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Contribution'**
+  String get saveContribution;
+
+  /// No description provided for @exportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Export completed successfully.'**
+  String get exportSuccess;
+
+  /// No description provided for @importSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} items successfully!'**
+  String importSuccess(int count);
+
+  /// No description provided for @skippedDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {count} duplicate rows.'**
+  String skippedDuplicates(int count);
+
+  /// No description provided for @operationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation Failed'**
+  String get operationFailed;
+
+  /// No description provided for @dataManagement.
+  ///
+  /// In en, this message translates to:
+  /// **'Data Management'**
+  String get dataManagement;
+
+  /// No description provided for @permissionRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission Required'**
+  String get permissionRequired;
+
+  /// No description provided for @openSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
+
+  /// No description provided for @startFresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Fresh?'**
+  String get startFresh;
+
+  /// No description provided for @resetDataWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll start with a blank slate. we\'ll just clear your transactions, accounts, goals, subscriptions, budgets, and categories. This can\'t be undone'**
+  String get resetDataWarning;
+
+  /// No description provided for @resetAllData.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset All Data'**
+  String get resetAllData;
+
+  /// No description provided for @mainAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Main Action'**
+  String get mainAction;
+
+  /// No description provided for @mainActionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose What the big button at the bottom of the home screen does.'**
+  String get mainActionDesc;
+
+  /// No description provided for @exportToCSV.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to CSV'**
+  String get exportToCSV;
+
+  /// No description provided for @selectMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Month'**
+  String get selectMonth;
+
+  /// No description provided for @customRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Range'**
+  String get customRange;
+
+  /// No description provided for @balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance'**
+  String get balance;
+
+  /// No description provided for @appLock.
+  ///
+  /// In en, this message translates to:
+  /// **'App Lock'**
+  String get appLock;
+
+  /// No description provided for @incomeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What did you earn from?'**
+  String get incomeHint;
+
+  /// No description provided for @expenseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What did you spend on?'**
+  String get expenseHint;
+
+  /// No description provided for @transferNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note for this transfer'**
+  String get transferNoteHint;
+
+  /// No description provided for @noteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note or context...'**
+  String get noteHint;
+
+  /// No description provided for @note.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get note;
+
+  /// No description provided for @hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hint (optional)'**
+  String get hint;
+
+  /// No description provided for @selectToAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Select To Account'**
+  String get selectToAccount;
+
+  /// No description provided for @fromAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'From Account'**
+  String get fromAccount;
+
+  /// No description provided for @toAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'To Account'**
+  String get toAccount;
+
+  /// No description provided for @sameAccountError.
+  ///
+  /// In en, this message translates to:
+  /// **'From and To accounts cannot be the same'**
+  String get sameAccountError;
+
+  /// No description provided for @descriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get descriptionLabel;
+
+  /// No description provided for @categoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get categoryLabel;
+
+  /// No description provided for @categoryLabelOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Category (optional)'**
+  String get categoryLabelOptional;
+
+  /// No description provided for @accountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get accountLabel;
+
+  /// No description provided for @dateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get dateLabel;
+
+  /// No description provided for @pickDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick Date'**
+  String get pickDate;
+
+  /// No description provided for @transferFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer from {fromAccountName}'**
+  String transferFrom(String fromAccountName);
+
+  /// No description provided for @transferTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer to {toAccountName}'**
+  String transferTo(String toAccountName);
+
+  /// No description provided for @pendingReview.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} Pending Review'**
+  String pendingReview(int count);
+
+  /// No description provided for @review.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get review;
+
+  /// No description provided for @transactionsRequireReviewing.
+  ///
+  /// In en, this message translates to:
+  /// **'Transactions require reviewing'**
+  String get transactionsRequireReviewing;
+
+  /// No description provided for @deleteType.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {type}'**
+  String deleteType(String type);
+
+  /// No description provided for @deleteTypeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Are you sure you want to delete this {type}? This action cannot be undone.'**
+  String deleteTypeDesc(String type);
+
+  /// No description provided for @transactionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction'**
+  String get transactionLabel;
+
+  /// No description provided for @searchTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'Search transactions...'**
+  String get searchTransactions;
+
+  /// No description provided for @searchCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Search categories...'**
+  String get searchCategories;
+
+  /// No description provided for @monthStartDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Month Start Day'**
+  String get monthStartDay;
+
+  /// No description provided for @monthStartDayInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'The day your month starts (e.g. payday)'**
+  String get monthStartDayInfo;
+
+  /// No description provided for @weekStartDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Week Start Day'**
+  String get weekStartDay;
+
+  /// No description provided for @weekStartDayInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'The day your week starts'**
+  String get weekStartDayInfo;
+
+  /// No description provided for @monday.
+  ///
+  /// In en, this message translates to:
+  /// **'Monday'**
+  String get monday;
+
+  /// No description provided for @tuesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday'**
+  String get tuesday;
+
+  /// No description provided for @wednesday.
+  ///
+  /// In en, this message translates to:
+  /// **'Wednesday'**
+  String get wednesday;
+
+  /// No description provided for @thursday.
+  ///
+  /// In en, this message translates to:
+  /// **'Thursday'**
+  String get thursday;
+
+  /// No description provided for @friday.
+  ///
+  /// In en, this message translates to:
+  /// **'Friday'**
+  String get friday;
+
+  /// No description provided for @saturday.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturday'**
+  String get saturday;
+
+  /// No description provided for @sunday.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunday'**
+  String get sunday;
+
+  /// No description provided for @voiceMainAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Record with the main button'**
+  String get voiceMainAction;
+
+  /// No description provided for @voiceMainActionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap the Home buttons for recording and manual entry.'**
+  String get voiceMainActionDescription;
+
+  /// No description provided for @voiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice transaction'**
+  String get voiceTitle;
+
+  /// No description provided for @voiceOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Record in Egyptian Arabic. Your audio is processed on this device.'**
+  String get voiceOffline;
+
+  /// No description provided for @voiceExample.
+  ///
+  /// In en, this message translates to:
+  /// **'Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.'**
+  String get voiceExample;
+
+  /// No description provided for @voiceStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start recording'**
+  String get voiceStart;
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get voiceStop;
+
+  /// No description provided for @voiceRecordAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Record again'**
+  String get voiceRecordAgain;
+
+  /// No description provided for @voiceRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording · {seconds}s'**
+  String voiceRecording(int seconds);
+
+  /// No description provided for @voiceAudioLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone level'**
+  String get voiceAudioLevel;
+
+  /// No description provided for @voiceProcessing.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing on this device…'**
+  String get voiceProcessing;
+
+  /// No description provided for @voiceSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving transactions on this device…'**
+  String get voiceSaving;
+
+  /// No description provided for @voicePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone access to record a transaction.'**
+  String get voicePermission;
+
+  /// No description provided for @voicePermissionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow microphone access in Android settings, then try again.'**
+  String get voicePermissionSettings;
+
+  /// No description provided for @voiceOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Android settings'**
+  String get voiceOpenSettings;
+
+  /// No description provided for @voiceTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'The recording was too short. Record for at least half a second.'**
+  String get voiceTooShort;
+
+  /// No description provided for @voiceRecordingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped unexpectedly. Try again.'**
+  String get voiceRecordingError;
+
+  /// No description provided for @voiceModelError.
+  ///
+  /// In en, this message translates to:
+  /// **'The offline speech model could not load. Free some storage and try again.'**
+  String get voiceModelError;
+
+  /// No description provided for @voiceInferenceError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not transcribe this recording. Try again.'**
+  String get voiceInferenceError;
+
+  /// No description provided for @voiceFinishingPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous recording is still processing. Try again in a moment.'**
+  String get voiceFinishingPrevious;
+
+  /// No description provided for @voiceInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording was interrupted. Start a new recording when ready.'**
+  String get voiceInterrupted;
+
+  /// No description provided for @voiceCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording cancelled.'**
+  String get voiceCancelled;
+
+  /// No description provided for @voiceTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get voiceTranscript;
+
+  /// No description provided for @voiceDraftCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts · {count}'**
+  String voiceDraftCount(int count);
+
+  /// No description provided for @voiceSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved locally · {count}'**
+  String voiceSavedCount(int count);
+
+  /// No description provided for @voiceNoSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech was detected. Try recording again.'**
+  String get voiceNoSpeech;
+
+  /// No description provided for @voiceUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Some speech didn’t match a completed expense or income. Review any drafts below.'**
+  String get voiceUnsupported;
+
+  /// No description provided for @voiceCheckAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive amount with the currency’s allowed decimal places.'**
+  String get voiceCheckAmount;
+
+  /// No description provided for @voiceCheckCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a category for this transaction type.'**
+  String get voiceCheckCategory;
+
+  /// No description provided for @voiceCheckDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and select the transaction date.'**
+  String get voiceCheckDate;
+
+  /// No description provided for @voiceCheckCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the currency from the selected account.'**
+  String get voiceCheckCurrency;
+
+  /// No description provided for @voiceCurrencyMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The amount and account use different currencies.'**
+  String get voiceCurrencyMismatch;
+
+  /// No description provided for @voiceAccountCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Account currency · {currency}'**
+  String voiceAccountCurrency(String currency);
+
+  /// No description provided for @voiceUseAccountCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {currency} from this account'**
+  String voiceUseAccountCurrency(String currency);
+
+  /// No description provided for @voiceCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Currency · {currency}'**
+  String voiceCurrency(String currency);
+
+  /// No description provided for @voiceAmbiguousAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'The spoken amount was unclear. Verify it against the transcript.'**
+  String get voiceAmbiguousAmount;
+
+  /// No description provided for @voiceRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove draft'**
+  String get voiceRemove;
+
+  /// No description provided for @voiceSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get voiceSaved;
+
+  /// No description provided for @voiceUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save unconfirmed'**
+  String get voiceUnconfirmed;
+
+  /// No description provided for @voiceConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm and save · {count}'**
+  String voiceConfirm(int count);
+
+  /// No description provided for @voiceSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm the local save. Check the drafts and retry the remaining ones.'**
+  String get voiceSaveError;
+
+  /// No description provided for @voiceSessionChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session changed. Close this review and start again.'**
+  String get voiceSessionChanged;
+
+  /// No description provided for @voiceRecoveryConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice transaction needs reconciliation. Its recovery record is kept.'**
+  String get voiceRecoveryConflict;
+
+  /// No description provided for @voiceRecoveryPending.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice transaction is awaiting local recovery.'**
+  String get voiceRecoveryPending;
+
+  /// No description provided for @voiceRecoveryGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.'**
+  String get voiceRecoveryGuest;
+
+  /// No description provided for @voiceRecoveryInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare these amounts with the original account. If the account is unavailable, restore it before retrying.'**
+  String get voiceRecoveryInstructions;
 }
 
 class _AppLocalizationsDelegate

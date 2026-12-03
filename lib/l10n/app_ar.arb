@@ -11,6 +11,8 @@
   "income": "الدخل",
   "expense": "مصروف",
   "expenses": "المصروفات",
+  "all": "الكل",
+  "transfer": "تحويل",
   "categories": "التصنيفات",
   "addCategory": "إضافة تصنيف",
   "allSavingGoals": "كل أهداف الادخار",
@@ -103,7 +105,7 @@
   "saveChanges": "حفظ التغييرات",
   "newPassword": "كلمة المرور الجديدة",
   "syncToCloud": "مزامنة البيانات",
-  "recentTransactions": "أحدث العمليات",
+  "recentActivity": "النشاط الأخير",
   "seeAll": "عرض الكل",
   "expenseDetails": "تفاصيل المصروف",
   "incomeDetails": "تفاصيل الدخل",
@@ -113,6 +115,7 @@
   "delete": "حذف",
   "edit": "تعديل",
   "title": "العنوان",
+  "titleLabel": "العنوان (اختياري)",
   "transactionHistory": "تاريخ العمليات",
   "total": "إجمالي",
   "totalSpent": "إجمالي المصروفات",
@@ -122,6 +125,11 @@
   "hasNoBudget": "لا يوجد ميزانية",
   "undo": "تراجع",
   "transactionDeleted": "تم حذف العملية",
+  "undoDeletionDescription": "اضغط على تراجع لإلغاء الحذف.",
+  "transactionDeletedSuccessfully": "تم حذف العملية بنجاح.",
+  "transactionSavedSuccessfully": "تم حفظ العملية بنجاح.",
+  "categoryDeletedSuccessfully": "تم حذف التصنيف بنجاح.",
+  "categorySavedSuccessfully": "تم حفظ التصنيف بنجاح.",
   "categoryDeleted": "تم حذف التصنيف",
   "yourExpensesExceedYourIncome": "مصروفاتك تتجاوز دخلك",
   "noEarningsThisMonth": "لا توجد أرباح لهذا الشهر",
@@ -141,25 +149,71 @@
   "addAccountTypeHeader": "نوع الحساب",
   "addAccountTypeCash": "نقدي",
   "addAccountTypeCard": "بطاقة",
+  "addAccountTypeWallet": "محفظة هاتف",
+  "addAccountTypeBank": "بنك",
+  "@addAccountTypeBank": {
+    "description": "نوع الحساب البنكي"
+  },
+  "addAccountTypeGold": "ذهب",
+  "@addAccountTypeGold": {
+    "description": "نوع الحساب الذهبي"
+  },
+  "addAccountCardTypeHeader": "نوع البطاقة",
+  "@addAccountCardTypeHeader": {
+    "description": "رأس اختيار نوع البطاقة"
+  },
+  "addAccountCardTypeCredit": "ائتمانية",
+  "@addAccountCardTypeCredit": {
+    "description": "نوع بطاقة ائتمانية"
+  },
+  "addAccountCardTypePrepaid": "مدفوعة مقدماً (ميزة)",
+  "@addAccountCardTypePrepaid": {
+    "description": "نوع بطاقة مدفوعة مقدماً (ميزة)"
+  },
+  "addAccountCardTypeDebit": "مدينة",
+  "@addAccountCardTypeDebit": {
+    "description": "نوع بطاقة مدينة"
+  },
+  "addAccountKaratLabel": "القيراط",
+  "@addAccountKaratLabel": {
+    "description": "درجة نقاء الذهب"
+  },
   "addAccountInitialBalanceLabel": "الرصيد الابتدائي",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "إضافة حساب",
   "addAccountCardTitle": "إدخال تفاصيل البطاقة",
+  "addAccountWalletTitle": "إدخال تفاصيل المحفظة",
   "addAccountCardNumberLabel": "رقم البطاقة",
   "addAccountBankNameLabel": "اسم البنك",
   "addAccountBankNamePlaceholder": "اضغط لاختيار البنك",
+  "addAccountPhoneNumberLabel": "رقم الهاتف",
+  "addAccountPhoneNumberPlaceholder": "01xxxxxxxxx",
+  "addAccountProviderLabel": "مزود الخدمة",
+  "addAccountProviderPlaceholder": "اضغط لاختيار المزود",
   "addAccountCardExpiryLabel": "تاريخ الانتهاء",
   "addAccountCardExpiryPlaceholder": "MM/YY",
   "addAccountCardCvvLabel": "رمز التحقق",
   "addAccountButtonSaveCard": "حفظ البطاقة",
-  "addAccountCardSecureNote": "معلومات بطاقتك مشفرة ومأمونة",
+  "addAccountButtonSaveWallet": "حفظ المحفظة",
+  "addAccountCardSecureNote": "تفاصيل بطاقتك تُخزَّن على جهازك وتُرفع إلى حسابك السحابي",
+  "updateExpiryTitle": "تحديث تاريخ الانتهاء",
+  "cardExpiryReminders": "تذكيرات انتهاء صلاحية البطاقة",
+  "@cardExpiryReminders": {
+    "description": "زر تبديل تذكيرات انتهاء صلاحية البطاقة"
+  },
+  "cardExpiryRemindersSubtitle": "احصل على إشعارات قبل 10 و 5 و 2 ويوم واحد قبل انتهاء صلاحية أي بطاقة أو حساب بنكي",
+  "@cardExpiryRemindersSubtitle": {
+    "description": "نص فرعي لتذكيرات انتهاء صلاحية البطاقة"
+  },
+  "disableCardExpiryRemindersWarningDesc": "لن تتلقى تذكيرات قبل انتهاء صلاحية البطاقات",
   "addAccountAccountNameRequired": "اسم الحساب مطلوب",
   "addAccountAccountAdded": "تم إضافة الحساب",
   "addAccountCardSaved": "تم حفظ البطاقة",
+  "addAccountWalletSaved": "تم حفظ المحفظة",
   "netWorth": "صافي الثروة",
   "yourAssets": "أصولك",
   "account": "الحساب",
-  "linkMoreAccounts": "ربط المزيد من الحسابات",
+  "linkMoreAccounts": "ربط/اضافة المزيد من الحسابات",
   "continueWord": "متابعة",
   "accountNameCantLeftEmpty": "لا يمكن ترك اسم الحساب فارغاً",
   "youShouldEnterMoreThan3Characters": "يجب إدخال أكثر من 3 أحرف",
@@ -167,13 +221,17 @@
   "youShouldEnterAValidBalance": "يجب إدخال رصيد صالح",
   "bankNameCantLeftEmpty": "لا يمكن ترك اسم البنك فارغاً",
   "youShouldEnterAValidBankName": "يجب إدخال اسم بنك صالح",
+  "phoneNumberCantLeftEmpty": "لا يمكن ترك رقم الهاتف فارغاً",
+  "youShouldEnterAValidPhoneNumber": "يجب إدخال رقم هاتف صحيح",
+  "providerCantLeftEmpty": "لا يمكن ترك مزود الخدمة فارغاً",
+  "youShouldEnterAValidProvider": "يجب إدخال مزود خدمة صحيح",
   "didYouMean": "هل تقصد",
   "questionMark": "؟",
   "cardNumberCantLeftEmpty": "لا يمكن ترك رقم البطاقة فارغاً",
   "youShouldEnterAValidCardNumber": "يجب إدخال رقم بطاقة صالح",
   "expiryDateCantLeftEmpty": "لا يمكن ترك تاريخ الانتهاء فارغاً",
   "youShouldEnterAValidExpiryDate": "يجب إدخال تاريخ انتهاء صالح",
-  "disclaimer": "إخلاء مسؤولية: لا يمكن استخدام هذه البطاقة بأي وسيلة لعدم توفر رمز التحقق (CVV)، لذا فإن معلومات بطاقتك آمنة تماماً!",
+  "disclaimer": "إخلاء مسؤولية: لا يتم جمع رمز التحقق (CVV)، تُستخدم تفاصيل البطاقة فقط لإعداد الحساب محليًا ومزامنتها مع حسابك السحابي.",
   "accountDetailUpdatedAgo": "تم التحديث منذ {time}",
   "editAccount": "تعديل الحساب",
   "basicInformation": "المعلومات الأساسية",
@@ -218,8 +276,8 @@
   "monthlyBudget": "الميزانية الشهرية",
   "enterTitle": "يرجى إدخال العنوان",
   "enterValidAmount": "يرجى إدخال مبلغ صالح",
-  "selectCategory": "يرجى اختيار تصنيف",
-  "selectAccount": "يرجى اختيار حساب",
+  "selectCategory": "اختر الفئة",
+  "selectAccount": "اختر حساب",
   "editTransaction": "تعديل العملية",
   "editCategory": "تعديل التصنيف",
   "addTransactionTitle": "إضافة عملية",
@@ -409,8 +467,16 @@
   "activeStatus": "الحالة النشطة",
   "trackingStatus": "تتبع",
   "paused": "متوقف مؤقتاً",
-  "bankMargin": "هامش البنك (%)",
+  "bankMargin": "هامش البنك",
   "bankMarginInfo": "يضاف إلى أسعار التحويل",
+  "bankMarginValue": "{value}%",
+  "@bankMarginValue": {
+    "placeholders": {
+      "value": {
+        "type": "num"
+      }
+    }
+  },
   "subscriptionCreatedSuccessfully": "تم إنشاء الاشتراك بنجاح!",
   "subscriptionUpdatedSuccessfully": "تم تحديث الاشتراك بنجاح!",
   "budgetExceeded": "تجاوز الميزانية",
@@ -467,5 +533,208 @@
     }
   },
   "allAlertsSilenced": "جميع التنبيهات مُعطلة حالياً",
-  "madeByOmarAdel": "صنع بواسطة عمر عادل"
+  "madeByOmarAdel": "صنع بواسطة عمر عادل",
+  "sttInputMode": "طريقة إدخال المعاملات",
+  "sttModeManual": "يدوي",
+  "sttModeVoice": "صوتي",
+  "voiceNote": "ملاحظة صوتية",
+  "sttActivationTitle": "تفعيل البحث الصوتي",
+  "sttActivationDesc": "جاري تحميل حزمة اللغة المصرية لتحسين الأداء بدون إنترنت",
+  "sttListening": "جاري الاستماع...",
+  "sttDownloadSecure": "اتصال آمن ومستقر",
+  "sttExampleHint": "مثال لما يمكنك قوله",
+  "sttPhrase1": "دفعت 200 جنيه بنزين",
+  "sttPhrase2": "جبت ب 10 اندومي و ب 50 جبنه من السوبر ماركت",
+  "sttPhrase3": "صرفت انهارده 200 جنيه ف الكافيه",
+  "sttPhrase4": "استلمت 500 جنيه من الجمعية",
+  "sttPhrase5": "دفع فواتير الكهرباء والميه 400 جنيه",
+  "close": "إغلاق",
+  "preferences": "التفضيلات",
+  "merchantRulesEnabled": "قواعد التاجر",
+  "merchantRulesEnabledInfo": "تصنيف المعاملات تلقائياً حسب اسم التاجر",
+  "merchantRules": "قواعد التاجر",
+  "addMerchantRule": "إضافة قاعدة تاجر",
+  "editMerchantRule": "تعديل قاعدة التاجر",
+  "merchantName": "اسم التاجر",
+  "merchantNameHint": "مثال: ستاربكس",
+  "saveRule": "حفظ القاعدة",
+  "noMerchantRules": "لا توجد قواعد بعد",
+  "noMerchantRulesDesc": "اضغط + لإنشاء القاعدة الأولى",
+  "deleteRuleTitle": "حذف القاعدة",
+  "rule": "القاعدة",
+  "ruleDeleted": "تم حذف القاعدة بنجاح",
+  "deleteRuleConfirmation": "هل أنت متأكد من حذف هذه القاعدة؟",
+  "searchByMerchantName": "ابحث باسم التاجر...",
+  "recentTransactionsCount": "عدد العمليات المعروضة مؤخراً",
+  "recentTransactionsCountInfo": "عدد العمليات المعروضة في الشاشة الرئيسية",
+  "categoryNotFound": "لم يتم العثور على الفئة",
+  "returnToHome": "العودة للشاشة الرئيسية",
+  "dayCount": "يوم {day}",
+  "@dayCount": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "setAmountForDay": "تحديد مبلغ لليوم {day}",
+  "@setAmountForDay": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "saveContribution": "حفظ المساهمة",
+  "exportSuccess": "تم التصدير بنجاح.",
+  "importSuccess": "تم استيراد {count} عنصر بنجاح!",
+  "@importSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skippedDuplicates": "تم تخطي {count} صف مكرر.",
+  "@skippedDuplicates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "operationFailed": "فشلت العملية",
+  "dataManagement": "إدارة البيانات",
+  "permissionRequired": "الإذن مطلوب",
+  "openSettings": "فتح الإعدادات",
+  "startFresh": "البدء من جديد؟",
+  "resetDataWarning": "ستبدأ من جديد. سنقوم بمسح معاملاتك وحساباتك وأهدافك واشتراكاتك وميزانياتك وتصنيفاتك. لا يمكن التراجع عن هذا الإجراء",
+  "resetAllData": "إعادة تعيين كافة البيانات",
+  "mainAction": "الإجراء الرئيسي",
+  "mainActionDesc": "اختر ما يفعله الزر الكبير الموجود أسفل الشاشة الرئيسية.",
+  "exportToCSV": "تصدير إلى CSV",
+  "selectMonth": "اختر الشهر",
+  "customRange": "نطاق مخصص",
+  "allAccounts": "جميع الحسابات",
+  "balance": "رصيد حساب",
+  "appLock": "قفل التطبيق",
+  "incomeHint": "من أين ربحت هذا المال؟",
+  "expenseHint": "فيمَ أنفقت هذا المال؟",
+  "transferNoteHint": "أضف ملاحظة لهذا التحويل",
+  "noteHint": "أضف ملاحظة أو سياق...",
+  "note": "ملاحظة (اختياري)",
+  "hint": "تلميح (اختياري)",
+  "selectToAccount": "اختر الحساب المحول إليه",
+  "fromAccount": "من حساب",
+  "toAccount": "إلى حساب",
+  "sameAccountError": "لا يمكن أن يكون حساب المصدر والوجهة متطابقين",
+  "descriptionLabel": "الوصف (اختياري)",
+  "categoryLabel": "التصنيف",
+  "categoryLabelOptional": "التصنيف (اختياري)",
+  "accountLabel": "الحساب",
+  "dateLabel": "التاريخ",
+  "pickDate": "اختار تاريخ",
+  "mostUsed": "الأكثر استخداما",
+  "transferFrom": "تحويل من {fromAccountName}",
+  "@transferFrom": {
+    "placeholders": {
+      "fromAccountName": {
+        "type": "String"
+      }
+    }
+  },
+  "transferTo": "تحويل الي {toAccountName}",
+  "@transferTo": {
+    "placeholders": {
+      "toAccountName": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingReview": "{count} قيد المراجعة",
+  "@pendingReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "review": "مراجعة",
+  "transactionsRequireReviewing": "عمليات قيد المراجعة",
+  "deleteType": "حذف {type}",
+  "@deleteType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTypeDesc": "هل أنت متأكد أنك تريد حذف هذا {type}? لا يمكن التراجع عن هذا الإجراء.",
+  "@deleteTypeDesc": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionLabel": "عملية",
+  "searchTransactions": "ابحث عن المعاملات...",
+  "searchCategories": "ابحث عن الفئات...",
+  "monthStartDay": "يوم بداية الشهر",
+  "monthStartDayInfo": "اليوم الذي يبدأ فيه شهرك (مثل يوم الراتب)",
+  "weekStartDay": "يوم بداية الأسبوع",
+  "weekStartDayInfo": "اليوم الذي يبدأ فيه أسبوعك",
+  "monday": "الاثنين",
+  "tuesday": "الثلاثاء",
+  "wednesday": "الأربعاء",
+  "thursday": "الخميس",
+  "friday": "الجمعة",
+  "saturday": "السبت",
+  "sunday": "الأحد",
+  "voiceMainAction": "التسجيل بالزر الرئيسي",
+  "voiceMainActionDescription": "بدّل وظيفة زري التسجيل والإدخال اليدوي في الصفحة الرئيسية.",
+  "voiceTitle": "معاملة بالصوت",
+  "voiceOffline": "اتكلم بالمصري. التسجيل بيتعالج على جهازك.",
+  "voiceExample": "جرّب تقول «صرفت مية جنيه أكل وخمسين مواصلات». تقدر تراجع كل معاملة قبل الحفظ.",
+  "voiceStart": "ابدأ التسجيل",
+  "voiceStop": "وقّف التسجيل",
+  "voiceRecordAgain": "سجّل تاني",
+  "voiceRecording": "بيسجّل · {seconds} ثانية",
+  "voiceAudioLevel": "مستوى صوت الميكروفون",
+  "voiceProcessing": "جاري المعالجة على جهازك…",
+  "voiceSaving": "جاري حفظ المعاملات على جهازك…",
+  "voicePermission": "اسمح باستخدام الميكروفون عشان تسجّل المعاملة.",
+  "voicePermissionSettings": "اسمح باستخدام الميكروفون من إعدادات أندرويد وبعدين جرّب تاني.",
+  "voiceOpenSettings": "افتح إعدادات أندرويد",
+  "voiceTooShort": "التسجيل قصير. سجّل نص ثانية على الأقل.",
+  "voiceRecordingError": "التسجيل وقف فجأة. جرّب تاني.",
+  "voiceModelError": "نموذج الصوت مقدرش يشتغل. فضّي مساحة على الجهاز وجرّب تاني.",
+  "voiceInferenceError": "مقدرناش نحوّل التسجيل لنص. جرّب تاني.",
+  "voiceFinishingPrevious": "لسه بنعالج التسجيل اللي فات. جرّب كمان لحظة.",
+  "voiceInterrupted": "التسجيل اتقطع. ابدأ تسجيل جديد لما تكون جاهز.",
+  "voiceCancelled": "التسجيل اتلغى.",
+  "voiceTranscript": "النص اللي اتسجّل",
+  "voiceDraftCount": "مسودات · {count}",
+  "voiceSavedCount": "اتحفظ على الجهاز · {count}",
+  "voiceNoSpeech": "مفيش كلام واضح في التسجيل. جرّب تسجّل تاني.",
+  "voiceUnsupported": "جزء من الكلام مكنش مصروف أو دخل حصل بالفعل. راجع المسودات اللي تحت.",
+  "voiceCheckAmount": "اكتب مبلغ أكبر من صفر بعدد الخانات العشرية المسموح للعملة.",
+  "voiceCheckCategory": "اختار تصنيف مناسب لنوع المعاملة.",
+  "voiceCheckDate": "راجع واختار تاريخ المعاملة.",
+  "voiceCheckCurrency": "أكّد العملة من الحساب اللي اخترته.",
+  "voiceCurrencyMismatch": "عملة المبلغ مختلفة عن عملة الحساب.",
+  "voiceAccountCurrency": "عملة الحساب · {currency}",
+  "voiceUseAccountCurrency": "استخدم {currency} من الحساب ده",
+  "voiceCurrency": "العملة · {currency}",
+  "voiceAmbiguousAmount": "المبلغ في التسجيل مش واضح. راجعه في النص.",
+  "voiceRemove": "احذف المسودة",
+  "voiceSaved": "اتحفظت",
+  "voiceUnconfirmed": "الحفظ لسه مش مؤكّد",
+  "voiceConfirm": "أكّد واحفظ · {count}",
+  "voiceSaveError": "مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.",
+  "voiceSessionChanged": "جلسة الدخول اتغيّرت. اقفل المراجعة وابدأ تاني.",
+  "voiceRecoveryConflict": "في معاملة صوتية تحتاج مراجعة الحساب. سجل الاستعادة محفوظ.",
+  "voiceRecoveryPending": "في معاملة صوتية مستنية الاستعادة المحلية.",
+  "voiceRecoveryGuest": "في معاملة صوتية للضيف مستنية الاستعادة. سجّل خروج وافتح وضع الضيف علشان تراجعها.",
+  "voiceRecoveryInstructions": "راجع المبالغ دي مع الحساب الأصلي. لو الحساب مش متاح، استعده قبل إعادة المحاولة."
 }

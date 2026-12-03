@@ -42,6 +42,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get expenses => 'Expenses';
 
   @override
+  String get all => 'All';
+
+  @override
+  String get transfer => 'Transfer';
+
+  @override
   String get categories => 'Categories';
 
   @override
@@ -324,7 +330,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncToCloud => 'Sync To Cloud';
 
   @override
-  String get recentTransactions => 'Recent Transactions';
+  String get recentActivity => 'Recent Activity';
 
   @override
   String get seeAll => 'See All';
@@ -354,6 +360,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get title => 'Title';
 
   @override
+  String get titleLabel => 'Title (optional)';
+
+  @override
   String get transactionHistory => 'Transaction History';
 
   @override
@@ -379,6 +388,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transactionDeleted => 'Transaction Deleted';
+
+  @override
+  String get undoDeletionDescription => 'Tap Undo to cancel deletion.';
+
+  @override
+  String get transactionDeletedSuccessfully =>
+      'Transaction deleted successfully.';
+
+  @override
+  String get transactionSavedSuccessfully => 'Transaction saved successfully.';
+
+  @override
+  String get categoryDeletedSuccessfully => 'Category deleted successfully.';
+
+  @override
+  String get categorySavedSuccessfully => 'Category saved successfully.';
 
   @override
   String get categoryDeleted => 'Category Deleted';
@@ -439,6 +464,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountTypeCard => 'Card';
 
   @override
+  String get addAccountTypeWallet => 'Mobile Wallet';
+
+  @override
+  String get addAccountTypeBank => 'Bank';
+
+  @override
+  String get addAccountTypeGold => 'Gold';
+
+  @override
+  String get addAccountCardTypeHeader => 'Card Type';
+
+  @override
+  String get addAccountCardTypeCredit => 'Credit';
+
+  @override
+  String get addAccountCardTypePrepaid => 'Prepaid (Meeza)';
+
+  @override
+  String get addAccountCardTypeDebit => 'Debit';
+
+  @override
+  String get addAccountKaratLabel => 'Karat';
+
+  @override
   String get addAccountInitialBalanceLabel => 'Initial Balance';
 
   @override
@@ -449,6 +498,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addAccountCardTitle => 'Enter Card Details';
+
+  @override
+  String get addAccountWalletTitle => 'Enter Wallet Details';
 
   @override
   String get addAccountCardNumberLabel => 'Card Number';
@@ -466,6 +518,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountBankNamePlaceholder => 'Tap To Select Bank';
 
   @override
+  String get addAccountPhoneNumberLabel => 'Phone Number';
+
+  @override
+  String get addAccountPhoneNumberPlaceholder => '01xxxxxxxxx';
+
+  @override
+  String get addAccountProviderLabel => 'Wallet Provider';
+
+  @override
+  String get addAccountProviderPlaceholder => 'Tap To Select Provider';
+
+  @override
   String get addAccountCardExpiryLabel => 'Expiry Date';
 
   @override
@@ -478,8 +542,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountButtonSaveCard => 'Save Card';
 
   @override
+  String get addAccountButtonSaveWallet => 'Save Wallet';
+
+  @override
   String get addAccountCardSecureNote =>
-      'Your card information is encrypted and secure';
+      'Card details are stored on your device and synced to your cloud account';
+
+  @override
+  String get updateExpiryTitle => 'Update Expiry';
+
+  @override
+  String get cardExpiryReminders => 'Card Expiry Reminders';
+
+  @override
+  String get cardExpiryRemindersSubtitle =>
+      'Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires';
+
+  @override
+  String get disableCardExpiryRemindersWarningDesc =>
+      'You won\'t receive reminders before cards expire';
 
   @override
   String get addAccountAccountNameRequired => 'Account name is required';
@@ -491,7 +572,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountCardSaved => 'Card saved';
 
   @override
+  String get addAccountWalletSaved => 'Wallet saved';
+
+  @override
   String get netWorth => 'Net Worth';
+
+  @override
+  String get allAccounts => 'All Accounts';
 
   @override
   String get yourAssets => 'Your Assets';
@@ -500,7 +587,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get account => 'Account';
 
   @override
-  String get linkMoreAccounts => 'Link More Accounts';
+  String get linkMoreAccounts => 'Add/Link More Accounts';
 
   @override
   String get continueWord => 'Continue';
@@ -524,6 +611,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get youShouldEnterAValidBankName =>
       'You Should Enter A Valid Bank Name';
+
+  @override
+  String get phoneNumberCantLeftEmpty => 'Phone Number Can\'t Left Empty';
+
+  @override
+  String get youShouldEnterAValidPhoneNumber =>
+      'You Should Enter A Valid Phone Number';
+
+  @override
+  String get providerCantLeftEmpty => 'Provider Can\'t Left Empty';
+
+  @override
+  String get youShouldEnterAValidProvider =>
+      'You Should Enter A Valid Provider';
 
   @override
   String get didYouMean => 'Did you mean:';
@@ -554,7 +655,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get disclaimer =>
-      'Disclaimer: This card can not be used with any means cause the cvv is not provided so your card info is fully safe!';
+      'Disclaimer: CVV is not collected, so your card details are handled only for local account setup and cloud sync.';
 
   @override
   String accountDetailUpdatedAgo(Object time) {
@@ -696,10 +797,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enterValidAmount => 'Please enter a valid amount';
 
   @override
-  String get selectCategory => 'Please select a category';
+  String get selectCategory => 'Select Category';
 
   @override
-  String get selectAccount => 'Please select an account';
+  String get mostUsed => 'Most Used';
+
+  @override
+  String get selectAccount => 'Select Account';
 
   @override
   String get editTransaction => 'Edit Transaction';
@@ -1184,10 +1288,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get paused => 'Paused';
 
   @override
-  String get bankMargin => 'Bank Margin (%)';
+  String get bankMargin => 'Bank Margin';
 
   @override
   String get bankMarginInfo => 'Added to conversion rates';
+
+  @override
+  String bankMarginValue(num value) {
+    return '$value%';
+  }
 
   @override
   String get subscriptionCreatedSuccessfully =>
@@ -1336,4 +1445,479 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get madeByOmarAdel => 'Made By Omar Adel';
+
+  @override
+  String get sttInputMode => 'Transaction Input';
+
+  @override
+  String get sttModeManual => 'Manual';
+
+  @override
+  String get sttModeVoice => 'Voice';
+
+  @override
+  String get voiceNote => 'Voice Note';
+
+  @override
+  String get sttActivationTitle => 'Activating Voice Search';
+
+  @override
+  String get sttActivationDesc =>
+      'Downloading Egyptian language pack for offline performance';
+
+  @override
+  String get sttListening => 'Listening...';
+
+  @override
+  String get sttDownloadSecure => 'Secure Connection';
+
+  @override
+  String get sttExampleHint => 'Example of what you can say';
+
+  @override
+  String get sttPhrase1 => 'Paid 200 pounds for gas';
+
+  @override
+  String get sttPhrase2 => 'Bought indomie for 10 and cheese for 50';
+
+  @override
+  String get sttPhrase3 => 'Spent 200 pounds at the cafe today';
+
+  @override
+  String get sttPhrase4 => 'Received 500 pounds from the association';
+
+  @override
+  String get sttPhrase5 => 'Paid electricity and water bills for 400';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get preferences => 'Preferences';
+
+  @override
+  String get merchantRulesEnabled => 'Merchant Rules';
+
+  @override
+  String get merchantRulesEnabledInfo =>
+      'Auto-categorize transactions by merchant name';
+
+  @override
+  String get merchantRules => 'Merchant Rules';
+
+  @override
+  String get addMerchantRule => 'Add Merchant Rule';
+
+  @override
+  String get editMerchantRule => 'Edit Merchant Rule';
+
+  @override
+  String get merchantName => 'Merchant Name';
+
+  @override
+  String get merchantNameHint => 'e.g. Starbucks';
+
+  @override
+  String get saveRule => 'Save Rule';
+
+  @override
+  String get noMerchantRules => 'No merchant rules yet';
+
+  @override
+  String get noMerchantRulesDesc => 'Tap + to create your first rule';
+
+  @override
+  String get deleteRuleTitle => 'Delete Rule';
+
+  @override
+  String get rule => 'Rule';
+
+  @override
+  String get ruleDeleted => 'Rule Deleted Successfully';
+
+  @override
+  String get deleteRuleConfirmation =>
+      'Are you sure you want to delete this rule?';
+
+  @override
+  String get searchByMerchantName => 'Search by merchant name...';
+
+  @override
+  String get recentTransactionsCount => 'Recent Transactions Display Count';
+
+  @override
+  String get recentTransactionsCountInfo =>
+      'Number of transactions shown on home screen';
+
+  @override
+  String get categoryNotFound => 'Category Not Found';
+
+  @override
+  String get returnToHome => 'Return To Home Screen';
+
+  @override
+  String dayCount(int day) {
+    return 'Day $day';
+  }
+
+  @override
+  String setAmountForDay(int day) {
+    return 'Set Amount for Day $day';
+  }
+
+  @override
+  String get saveContribution => 'Save Contribution';
+
+  @override
+  String get exportSuccess => 'Export completed successfully.';
+
+  @override
+  String importSuccess(int count) {
+    return 'Imported $count items successfully!';
+  }
+
+  @override
+  String skippedDuplicates(int count) {
+    return 'Skipped $count duplicate rows.';
+  }
+
+  @override
+  String get operationFailed => 'Operation Failed';
+
+  @override
+  String get dataManagement => 'Data Management';
+
+  @override
+  String get permissionRequired => 'Permission Required';
+
+  @override
+  String get openSettings => 'Open Settings';
+
+  @override
+  String get startFresh => 'Start Fresh?';
+
+  @override
+  String get resetDataWarning =>
+      'You\'ll start with a blank slate. we\'ll just clear your transactions, accounts, goals, subscriptions, budgets, and categories. This can\'t be undone';
+
+  @override
+  String get resetAllData => 'Reset All Data';
+
+  @override
+  String get mainAction => 'Main Action';
+
+  @override
+  String get mainActionDesc =>
+      'Choose What the big button at the bottom of the home screen does.';
+
+  @override
+  String get exportToCSV => 'Export to CSV';
+
+  @override
+  String get selectMonth => 'Select Month';
+
+  @override
+  String get customRange => 'Custom Range';
+
+  @override
+  String get balance => 'Balance';
+
+  @override
+  String get appLock => 'App Lock';
+
+  @override
+  String get incomeHint => 'What did you earn from?';
+
+  @override
+  String get expenseHint => 'What did you spend on?';
+
+  @override
+  String get transferNoteHint => 'Add a note for this transfer';
+
+  @override
+  String get noteHint => 'Add a note or context...';
+
+  @override
+  String get note => 'Note (optional)';
+
+  @override
+  String get hint => 'Hint (optional)';
+
+  @override
+  String get selectToAccount => 'Select To Account';
+
+  @override
+  String get fromAccount => 'From Account';
+
+  @override
+  String get toAccount => 'To Account';
+
+  @override
+  String get sameAccountError => 'From and To accounts cannot be the same';
+
+  @override
+  String get descriptionLabel => 'Description (optional)';
+
+  @override
+  String get categoryLabel => 'Category';
+
+  @override
+  String get categoryLabelOptional => 'Category (optional)';
+
+  @override
+  String get accountLabel => 'Account';
+
+  @override
+  String get dateLabel => 'Date';
+
+  @override
+  String get pickDate => 'Pick Date';
+
+  @override
+  String transferFrom(String fromAccountName) {
+    return 'Transfer from $fromAccountName';
+  }
+
+  @override
+  String transferTo(String toAccountName) {
+    return 'Transfer to $toAccountName';
+  }
+
+  @override
+  String pendingReview(int count) {
+    return '$count Pending Review';
+  }
+
+  @override
+  String get review => 'Review';
+
+  @override
+  String get transactionsRequireReviewing => 'Transactions require reviewing';
+
+  @override
+  String deleteType(String type) {
+    return 'Delete $type';
+  }
+
+  @override
+  String deleteTypeDesc(String type) {
+    return 'Are you sure you want to delete this $type? This action cannot be undone.';
+  }
+
+  @override
+  String get transactionLabel => 'Transaction';
+
+  @override
+  String get searchTransactions => 'Search transactions...';
+
+  @override
+  String get searchCategories => 'Search categories...';
+
+  @override
+  String get monthStartDay => 'Month Start Day';
+
+  @override
+  String get monthStartDayInfo => 'The day your month starts (e.g. payday)';
+
+  @override
+  String get weekStartDay => 'Week Start Day';
+
+  @override
+  String get weekStartDayInfo => 'The day your week starts';
+
+  @override
+  String get monday => 'Monday';
+
+  @override
+  String get tuesday => 'Tuesday';
+
+  @override
+  String get wednesday => 'Wednesday';
+
+  @override
+  String get thursday => 'Thursday';
+
+  @override
+  String get friday => 'Friday';
+
+  @override
+  String get saturday => 'Saturday';
+
+  @override
+  String get sunday => 'Sunday';
+
+  @override
+  String get voiceMainAction => 'Record with the main button';
+
+  @override
+  String get voiceMainActionDescription =>
+      'Swap the Home buttons for recording and manual entry.';
+
+  @override
+  String get voiceTitle => 'Voice transaction';
+
+  @override
+  String get voiceOffline =>
+      'Record in Egyptian Arabic. Your audio is processed on this device.';
+
+  @override
+  String get voiceExample =>
+      'Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.';
+
+  @override
+  String get voiceStart => 'Start recording';
+
+  @override
+  String get voiceStop => 'Stop recording';
+
+  @override
+  String get voiceRecordAgain => 'Record again';
+
+  @override
+  String voiceRecording(int seconds) {
+    return 'Recording · ${seconds}s';
+  }
+
+  @override
+  String get voiceAudioLevel => 'Microphone level';
+
+  @override
+  String get voiceProcessing => 'Processing on this device…';
+
+  @override
+  String get voiceSaving => 'Saving transactions on this device…';
+
+  @override
+  String get voicePermission =>
+      'Allow microphone access to record a transaction.';
+
+  @override
+  String get voicePermissionSettings =>
+      'Allow microphone access in Android settings, then try again.';
+
+  @override
+  String get voiceOpenSettings => 'Open Android settings';
+
+  @override
+  String get voiceTooShort =>
+      'The recording was too short. Record for at least half a second.';
+
+  @override
+  String get voiceRecordingError =>
+      'Recording stopped unexpectedly. Try again.';
+
+  @override
+  String get voiceModelError =>
+      'The offline speech model could not load. Free some storage and try again.';
+
+  @override
+  String get voiceInferenceError =>
+      'Could not transcribe this recording. Try again.';
+
+  @override
+  String get voiceFinishingPrevious =>
+      'The previous recording is still processing. Try again in a moment.';
+
+  @override
+  String get voiceInterrupted =>
+      'Recording was interrupted. Start a new recording when ready.';
+
+  @override
+  String get voiceCancelled => 'Recording cancelled.';
+
+  @override
+  String get voiceTranscript => 'Transcript';
+
+  @override
+  String voiceDraftCount(int count) {
+    return 'Drafts · $count';
+  }
+
+  @override
+  String voiceSavedCount(int count) {
+    return 'Saved locally · $count';
+  }
+
+  @override
+  String get voiceNoSpeech => 'No speech was detected. Try recording again.';
+
+  @override
+  String get voiceUnsupported =>
+      'Some speech didn’t match a completed expense or income. Review any drafts below.';
+
+  @override
+  String get voiceCheckAmount =>
+      'Enter a positive amount with the currency’s allowed decimal places.';
+
+  @override
+  String get voiceCheckCategory =>
+      'Choose a category for this transaction type.';
+
+  @override
+  String get voiceCheckDate => 'Check and select the transaction date.';
+
+  @override
+  String get voiceCheckCurrency =>
+      'Confirm the currency from the selected account.';
+
+  @override
+  String get voiceCurrencyMismatch =>
+      'The amount and account use different currencies.';
+
+  @override
+  String voiceAccountCurrency(String currency) {
+    return 'Account currency · $currency';
+  }
+
+  @override
+  String voiceUseAccountCurrency(String currency) {
+    return 'Use $currency from this account';
+  }
+
+  @override
+  String voiceCurrency(String currency) {
+    return 'Currency · $currency';
+  }
+
+  @override
+  String get voiceAmbiguousAmount =>
+      'The spoken amount was unclear. Verify it against the transcript.';
+
+  @override
+  String get voiceRemove => 'Remove draft';
+
+  @override
+  String get voiceSaved => 'Saved';
+
+  @override
+  String get voiceUnconfirmed => 'Save unconfirmed';
+
+  @override
+  String voiceConfirm(int count) {
+    return 'Confirm and save · $count';
+  }
+
+  @override
+  String get voiceSaveError =>
+      'Could not confirm the local save. Check the drafts and retry the remaining ones.';
+
+  @override
+  String get voiceSessionChanged =>
+      'Your session changed. Close this review and start again.';
+
+  @override
+  String get voiceRecoveryConflict =>
+      'A voice transaction needs reconciliation. Its recovery record is kept.';
+
+  @override
+  String get voiceRecoveryPending =>
+      'A voice transaction is awaiting local recovery.';
+
+  @override
+  String get voiceRecoveryGuest =>
+      'A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.';
+
+  @override
+  String get voiceRecoveryInstructions =>
+      'Compare these amounts with the original account. If the account is unavailable, restore it before retrying.';
 }

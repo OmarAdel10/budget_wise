@@ -17,6 +17,8 @@
   "income": "Income",
   "expense": "Expense",
   "expenses": "Expenses",
+  "all": "All",
+  "transfer": "Transfer",
   "categories": "Categories",
   "addCategory": "Add Category",
   "allSavingGoals": "All Saving Goals",
@@ -109,7 +111,7 @@
   "saveChanges": "Save Changes",
   "newPassword": "New Password",
   "syncToCloud": "Sync To Cloud",
-  "recentTransactions": "Recent Transactions",
+  "recentActivity": "Recent Activity",
   "seeAll": "See All",
   "expenseDetails": "Expense Details",
   "incomeDetails": "Income Details",
@@ -119,6 +121,7 @@
   "delete": "Delete",
   "edit": "Edit",
   "title": "Title",
+  "titleLabel": "Title (optional)",
   "transactionHistory": "Transaction History",
   "total": "Total",
   "totalSpent": "Total Spent",
@@ -128,6 +131,11 @@
   "hasNoBudget": "Has No Budget",
   "undo": "Undo",
   "transactionDeleted": "Transaction Deleted",
+  "undoDeletionDescription": "Tap Undo to cancel deletion.",
+  "transactionDeletedSuccessfully": "Transaction deleted successfully.",
+  "transactionSavedSuccessfully": "Transaction saved successfully.",
+  "categoryDeletedSuccessfully": "Category deleted successfully.",
+  "categorySavedSuccessfully": "Category saved successfully.",
   "categoryDeleted": "Category Deleted",
   "yourExpensesExceedYourIncome": "Your expenses exceed your income",
   "noEarningsThisMonth": "No earnings for this month",
@@ -147,27 +155,74 @@
   "addAccountTypeHeader": "Account Type",
   "addAccountTypeCash": "Cash",
   "addAccountTypeCard": "Card",
+  "addAccountTypeWallet": "Mobile Wallet",
+  "addAccountTypeBank": "Bank",
+  "@addAccountTypeBank": {
+    "description": "Bank account type"
+  },
+  "addAccountTypeGold": "Gold",
+  "@addAccountTypeGold": {
+    "description": "Gold account type"
+  },
+  "addAccountCardTypeHeader": "Card Type",
+  "@addAccountCardTypeHeader": {
+    "description": "Card type selector header"
+  },
+  "addAccountCardTypeCredit": "Credit",
+  "@addAccountCardTypeCredit": {
+    "description": "Credit card type"
+  },
+  "addAccountCardTypePrepaid": "Prepaid (Meeza)",
+  "@addAccountCardTypePrepaid": {
+    "description": "Prepaid (Meeza) card type"
+  },
+  "addAccountCardTypeDebit": "Debit",
+  "@addAccountCardTypeDebit": {
+    "description": "Debit card type"
+  },
+  "addAccountKaratLabel": "Karat",
+  "@addAccountKaratLabel": {
+    "description": "Gold karat purity label"
+  },
   "addAccountInitialBalanceLabel": "Initial Balance",
   "addAccountInitialBalancePlaceholder": "0.00",
   "addAccountButtonAddAccount": "Add Account",
   "addAccountCardTitle": "Enter Card Details",
+  "addAccountWalletTitle": "Enter Wallet Details",
   "addAccountCardNumberLabel": "Card Number",
   "addAccountCardHolderLabel": "Card Holder",
   "addAccountCardHolderPlaceholder": "Enter Card Holder Name",
   "addAccountBankNameLabel": "Bank Name",
   "addAccountBankNamePlaceholder": "Tap To Select Bank",
+  "addAccountPhoneNumberLabel": "Phone Number",
+  "addAccountPhoneNumberPlaceholder": "01xxxxxxxxx",
+  "addAccountProviderLabel": "Wallet Provider",
+  "addAccountProviderPlaceholder": "Tap To Select Provider",
   "addAccountCardExpiryLabel": "Expiry Date",
   "addAccountCardExpiryPlaceholder": "MM/YY",
   "addAccountCardCvvLabel": "CVV",
   "addAccountButtonSaveCard": "Save Card",
-  "addAccountCardSecureNote": "Your card information is encrypted and secure",
+  "addAccountButtonSaveWallet": "Save Wallet",
+  "addAccountCardSecureNote": "Card details are stored on your device and synced to your cloud account",
+  "updateExpiryTitle": "Update Expiry",
+  "cardExpiryReminders": "Card Expiry Reminders",
+  "@cardExpiryReminders": {
+    "description": "Card expiry reminders toggle"
+  },
+  "cardExpiryRemindersSubtitle": "Get notified 10, 5, 2, and 1 day(s) before any card or bank account expires",
+  "@cardExpiryRemindersSubtitle": {
+    "description": "Card expiry reminders subtitle"
+  },
+  "disableCardExpiryRemindersWarningDesc": "You won't receive reminders before cards expire",
   "addAccountAccountNameRequired": "Account name is required",
   "addAccountAccountAdded": "Account added",
   "addAccountCardSaved": "Card saved",
+  "addAccountWalletSaved": "Wallet saved",
   "netWorth": "Net Worth",
+  "allAccounts": "All Accounts",
   "yourAssets": "Your Assets",
   "account": "Account",
-  "linkMoreAccounts": "Link More Accounts",
+  "linkMoreAccounts": "Add/Link More Accounts",
   "continueWord": "Continue",
   "accountNameCantLeftEmpty": "Account Name Can't Left Empty",
   "youShouldEnterMoreThan3Characters": "You Should Enter More Than 3 Characters",
@@ -175,6 +230,10 @@
   "youShouldEnterAValidBalance": "You Should Enter A Valid Balance",
   "bankNameCantLeftEmpty": "Bank Name Can't Left Empty",
   "youShouldEnterAValidBankName": "You Should Enter A Valid Bank Name",
+  "phoneNumberCantLeftEmpty": "Phone Number Can't Left Empty",
+  "youShouldEnterAValidPhoneNumber": "You Should Enter A Valid Phone Number",
+  "providerCantLeftEmpty": "Provider Can't Left Empty",
+  "youShouldEnterAValidProvider": "You Should Enter A Valid Provider",
   "didYouMean": "Did you mean:",
   "questionMark": "?",
   "cardNumberCantLeftEmpty": "Card Number Can't Left Empty",
@@ -183,7 +242,7 @@
   "youShouldEnterAValidCardHolderName": "You Should Enter A Valid Card Holder Name",
   "expiryDateCantLeftEmpty": "Expiry Date Can't Left Empty",
   "youShouldEnterAValidExpiryDate": "You Should Enter A Valid Expiry Date",
-  "disclaimer": "Disclaimer: This card can not be used with any means cause the cvv is not provided so your card info is fully safe!",
+  "disclaimer": "Disclaimer: CVV is not collected, so your card details are handled only for local account setup and cloud sync.",
   "accountDetailUpdatedAgo": "Updated {time} ago",
   "editAccount": "Edit Account",
   "basicInformation": "Basic Information",
@@ -228,8 +287,9 @@
   "monthlyBudget": "Monthly Budget",
   "enterTitle": "Please enter a title",
   "enterValidAmount": "Please enter a valid amount",
-  "selectCategory": "Please select a category",
-  "selectAccount": "Please select an account",
+  "selectCategory": "Select Category",
+  "mostUsed": "Most Used",
+  "selectAccount": "Select Account",
   "editTransaction": "Edit Transaction",
   "editCategory": "Edit Category",
   "addTransactionTitle": "Add Transaction",
@@ -415,8 +475,16 @@
   "activeStatus": "Active Status",
   "trackingStatus": "Tracking",
   "paused": "Paused",
-  "bankMargin": "Bank Margin (%)",
+  "bankMargin": "Bank Margin",
   "bankMarginInfo": "Added to conversion rates",
+  "bankMarginValue": "{value}%",
+  "@bankMarginValue": {
+    "placeholders": {
+      "value": {
+        "type": "num"
+      }
+    }
+  },
   "subscriptionCreatedSuccessfully": "Subscription created successfully!",
   "subscriptionUpdatedSuccessfully": "Subscription updated successfully!",
   "budgetExceeded": "Budget Exceeded",
@@ -473,5 +541,255 @@
     }
   },
   "allAlertsSilenced": "All alerts are currently silenced",
-  "madeByOmarAdel": "Made By Omar Adel"
-  }
+  "madeByOmarAdel": "Made By Omar Adel",
+  "sttInputMode": "Transaction Input",
+  "sttModeManual": "Manual",
+  "sttModeVoice": "Voice",
+  "voiceNote": "Voice Note",
+  "sttActivationTitle": "Activating Voice Search",
+  "sttActivationDesc": "Downloading Egyptian language pack for offline performance",
+  "sttListening": "Listening...",
+  "sttDownloadSecure": "Secure Connection",
+  "sttExampleHint": "Example of what you can say",
+  "sttPhrase1": "Paid 200 pounds for gas",
+  "sttPhrase2": "Bought indomie for 10 and cheese for 50",
+  "sttPhrase3": "Spent 200 pounds at the cafe today",
+  "sttPhrase4": "Received 500 pounds from the association",
+  "sttPhrase5": "Paid electricity and water bills for 400",
+  "close": "Close",
+  "preferences": "Preferences",
+  "merchantRulesEnabled": "Merchant Rules",
+  "merchantRulesEnabledInfo": "Auto-categorize transactions by merchant name",
+  "merchantRules": "Merchant Rules",
+  "addMerchantRule": "Add Merchant Rule",
+  "editMerchantRule": "Edit Merchant Rule",
+  "merchantName": "Merchant Name",
+  "merchantNameHint": "e.g. Starbucks",
+  "saveRule": "Save Rule",
+  "noMerchantRules": "No merchant rules yet",
+  "noMerchantRulesDesc": "Tap + to create your first rule",
+  "deleteRuleTitle": "Delete Rule",
+  "rule": "Rule",
+  "ruleDeleted": "Rule Deleted Successfully",
+  "deleteRuleConfirmation": "Are you sure you want to delete this rule?",
+  "searchByMerchantName": "Search by merchant name...",
+  "recentTransactionsCount": "Recent Transactions Display Count",
+  "recentTransactionsCountInfo": "Number of transactions shown on home screen",
+  "categoryNotFound": "Category Not Found",
+  "returnToHome": "Return To Home Screen",
+  "dayCount": "Day {day}",
+  "@dayCount": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "setAmountForDay": "Set Amount for Day {day}",
+  "@setAmountForDay": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "saveContribution": "Save Contribution",
+  "exportSuccess": "Export completed successfully.",
+  "importSuccess": "Imported {count} items successfully!",
+  "@importSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skippedDuplicates": "Skipped {count} duplicate rows.",
+  "@skippedDuplicates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "operationFailed": "Operation Failed",
+  "dataManagement": "Data Management",
+  "permissionRequired": "Permission Required",
+  "openSettings": "Open Settings",
+  "startFresh": "Start Fresh?",
+  "resetDataWarning": "You'll start with a blank slate. we'll just clear your transactions, accounts, goals, subscriptions, budgets, and categories. This can't be undone",
+  "resetAllData": "Reset All Data",
+  "mainAction": "Main Action",
+  "mainActionDesc": "Choose What the big button at the bottom of the home screen does.",
+  "exportToCSV": "Export to CSV",
+  "selectMonth": "Select Month",
+  "customRange": "Custom Range",
+  "balance": "Balance",
+  "appLock": "App Lock",
+  "incomeHint": "What did you earn from?",
+  "expenseHint": "What did you spend on?",
+  "transferNoteHint": "Add a note for this transfer",
+  "noteHint": "Add a note or context...",
+  "note": "Note (optional)",
+  "hint": "Hint (optional)",
+  "selectToAccount": "Select To Account",
+  "fromAccount": "From Account",
+  "toAccount": "To Account",
+  "sameAccountError": "From and To accounts cannot be the same",
+  "descriptionLabel": "Description (optional)",
+  "categoryLabel": "Category",
+  "categoryLabelOptional": "Category (optional)",
+  "accountLabel": "Account",
+  "dateLabel": "Date",
+  "pickDate": "Pick Date",
+  "transferFrom": "Transfer from {fromAccountName}",
+  "@transferFrom": {
+    "placeholders": {
+      "fromAccountName": {
+        "type": "String"
+      }
+    }
+  },
+  "transferTo": "Transfer to {toAccountName}",
+  "@transferTo": {
+    "placeholders": {
+      "toAccountName": {
+        "type": "String"
+      }
+    }
+  },
+  "pendingReview": "{count} Pending Review",
+  "@pendingReview": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "review": "Review",
+  "transactionsRequireReviewing": "Transactions require reviewing",
+  "deleteType": "Delete {type}",
+  "@deleteType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTypeDesc": "Are you sure you want to delete this {type}? This action cannot be undone.",
+  "@deleteTypeDesc": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "transactionLabel": "Transaction",
+  "searchTransactions": "Search transactions...",
+  "searchCategories": "Search categories...",
+  "monthStartDay": "Month Start Day",
+  "monthStartDayInfo": "The day your month starts (e.g. payday)",
+  "weekStartDay": "Week Start Day",
+  "weekStartDayInfo": "The day your week starts",
+  "monday": "Monday",
+  "tuesday": "Tuesday",
+  "wednesday": "Wednesday",
+  "thursday": "Thursday",
+  "friday": "Friday",
+  "saturday": "Saturday",
+  "sunday": "Sunday",
+  "voiceMainAction": "Record with the main button",
+  "voiceMainActionDescription": "Swap the Home buttons for recording and manual entry.",
+  "voiceTitle": "Voice transaction",
+  "voiceOffline": "Record in Egyptian Arabic. Your audio is processed on this device.",
+  "voiceExample": "Try “صرفت مية جنيه أكل وخمسين مواصلات”. You can review each transaction before saving.",
+  "voiceStart": "Start recording",
+  "voiceStop": "Stop recording",
+  "voiceRecordAgain": "Record again",
+  "voiceRecording": "Recording · {seconds}s",
+  "@voiceRecording": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceAudioLevel": "Microphone level",
+  "voiceProcessing": "Processing on this device…",
+  "voiceSaving": "Saving transactions on this device…",
+  "voicePermission": "Allow microphone access to record a transaction.",
+  "voicePermissionSettings": "Allow microphone access in Android settings, then try again.",
+  "voiceOpenSettings": "Open Android settings",
+  "voiceTooShort": "The recording was too short. Record for at least half a second.",
+  "voiceRecordingError": "Recording stopped unexpectedly. Try again.",
+  "voiceModelError": "The offline speech model could not load. Free some storage and try again.",
+  "voiceInferenceError": "Could not transcribe this recording. Try again.",
+  "voiceFinishingPrevious": "The previous recording is still processing. Try again in a moment.",
+  "voiceInterrupted": "Recording was interrupted. Start a new recording when ready.",
+  "voiceCancelled": "Recording cancelled.",
+  "voiceTranscript": "Transcript",
+  "voiceDraftCount": "Drafts · {count}",
+  "@voiceDraftCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceSavedCount": "Saved locally · {count}",
+  "@voiceSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceNoSpeech": "No speech was detected. Try recording again.",
+  "voiceUnsupported": "Some speech didn’t match a completed expense or income. Review any drafts below.",
+  "voiceCheckAmount": "Enter a positive amount with the currency’s allowed decimal places.",
+  "voiceCheckCategory": "Choose a category for this transaction type.",
+  "voiceCheckDate": "Check and select the transaction date.",
+  "voiceCheckCurrency": "Confirm the currency from the selected account.",
+  "voiceCurrencyMismatch": "The amount and account use different currencies.",
+  "voiceAccountCurrency": "Account currency · {currency}",
+  "@voiceAccountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceUseAccountCurrency": "Use {currency} from this account",
+  "@voiceUseAccountCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCurrency": "Currency · {currency}",
+  "@voiceCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceAmbiguousAmount": "The spoken amount was unclear. Verify it against the transcript.",
+  "voiceRemove": "Remove draft",
+  "voiceSaved": "Saved",
+  "voiceUnconfirmed": "Save unconfirmed",
+  "voiceConfirm": "Confirm and save · {count}",
+  "@voiceConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceSaveError": "Could not confirm the local save. Check the drafts and retry the remaining ones.",
+  "voiceSessionChanged": "Your session changed. Close this review and start again.",
+  "voiceRecoveryConflict": "A voice transaction needs reconciliation. Its recovery record is kept.",
+  "voiceRecoveryPending": "A voice transaction is awaiting local recovery.",
+  "voiceRecoveryGuest": "A guest voice transaction is awaiting recovery. To review it, sign out and open the guest session.",
+  "voiceRecoveryInstructions": "Compare these amounts with the original account. If the account is unavailable, restore it before retrying."
+}

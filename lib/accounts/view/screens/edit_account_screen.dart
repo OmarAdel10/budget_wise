@@ -4,12 +4,13 @@ import 'package:budget_wise/accounts/view/widgets/account_basic_info_card.dart';
 import 'package:budget_wise/accounts/view/widgets/account_delete_card.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
-import 'package:budget_wise/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
-import 'package:budget_wise/shared/constants/text_styles.dart';
+import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:budget_wise/accounts/view/widgets/section_header.dart';
 import 'package:budget_wise/accounts/view/widgets/edit_account_bottom_nav_bar.dart';
 import 'package:budget_wise/shared/widgets/alert_setting_card.dart';
@@ -33,6 +34,7 @@ class _EditAccountScreenState extends State<EditAccountScreen>
   late TextEditingController lowBalanceAlertAmountController;
   late TextEditingController cardNumberController;
   late TextEditingController expiryController;
+  late TextEditingController phoneNumberController;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
 
   final ValueNotifier<String> selectedCurrencyNotifier = ValueNotifier<String>(
@@ -44,6 +46,14 @@ class _EditAccountScreenState extends State<EditAccountScreen>
       ValueNotifier<String?>(null);
   final ValueNotifier<List<String>?> selectedBankSenderIdsNotifier =
       ValueNotifier<List<String>?>(null);
+  final ValueNotifier<String?> selectedWalletProviderNotifier =
+      ValueNotifier<String?>(null);
+  final ValueNotifier<String> walletProviderTitleNotifier =
+      ValueNotifier<String>('');
+  final ValueNotifier<IconData> walletProviderIconNotifier =
+      ValueNotifier<IconData>(PhosphorIconsRegular.deviceMobile);
+  final ValueNotifier<bool> walletProviderIsSelectedNotifier =
+      ValueNotifier<bool>(false);
 
   @override
   void initState() {
@@ -62,12 +72,16 @@ class _EditAccountScreenState extends State<EditAccountScreen>
     expiryController = TextEditingController(
       text: widget.account.cardExpiryDate,
     );
+    phoneNumberController = TextEditingController(
+      text: widget.account.phoneNumber,
+    );
 
     selectedCurrencyNotifier.value = widget.account.currency;
     lowBalanceAlertEnabledNotifier.value =
         widget.account.lowBalanceAlertEnabled;
     selectedBankNameNotifier.value = widget.account.cardBankName;
     selectedBankSenderIdsNotifier.value = widget.account.smsSenderIds;
+    selectedWalletProviderNotifier.value = widget.account.walletProvider;
 
     if (widget.account.accountType == AccountType.card) {
       selectedCardBrandNotifier.value =
@@ -83,16 +97,22 @@ class _EditAccountScreenState extends State<EditAccountScreen>
     balanceController.dispose();
     cardNumberController.dispose();
     expiryController.dispose();
+    phoneNumberController.dispose();
     selectedCurrencyNotifier.dispose();
     lowBalanceAlertEnabledNotifier.dispose();
     selectedBankNameNotifier.dispose();
     selectedBankSenderIdsNotifier.dispose();
+    selectedWalletProviderNotifier.dispose();
+    walletProviderTitleNotifier.dispose();
+    walletProviderIconNotifier.dispose();
+    walletProviderIsSelectedNotifier.dispose();
     disposeCardValidationNotifiers();
     super.dispose();
   }
 
   void _onSave() {
     bool isCard = widget.account.accountType == AccountType.card;
+    bool isWallet = widget.account.accountType == AccountType.wallet;
     if (_formKey.currentState!.validate()) {
       final updatedAccount = widget.account.copyWith(
         title: accountNameController.text.trim(),
@@ -108,6 +128,8 @@ class _EditAccountScreenState extends State<EditAccountScreen>
         cardNumber: isCard ? cardNumberController.text.trim() : null,
         cardExpiryDate: isCard ? expiryController.text.trim() : null,
         cardBrand: isCard ? selectedCardBrandNotifier.value : null,
+        phoneNumber: isWallet ? phoneNumberController.text.trim() : null,
+        walletProvider: isWallet ? selectedWalletProviderNotifier.value : null,
         lowBalanceAlertEnabled: lowBalanceAlertEnabledNotifier.value,
         lowBalanceAlertAmount:
             double.tryParse(
@@ -115,7 +137,8 @@ class _EditAccountScreenState extends State<EditAccountScreen>
             ) ??
             0.0,
         smsSenderIds: selectedBankSenderIdsNotifier.value,
-        smsIdentifier: cardNumberController.text.replaceAll(' ', '').length >= 4
+        smsIdentifier:
+            isCard && cardNumberController.text.replaceAll(' ', '').length >= 4
             ? cardNumberController.text
                   .replaceAll(' ', '')
                   .substring(
@@ -127,7 +150,10 @@ class _EditAccountScreenState extends State<EditAccountScreen>
       );
 
       context.read<AccountBloc>().add(
-        AccountEventEditAccount(model: updatedAccount),
+        AccountEventEditAccount(
+          model: updatedAccount,
+          expectedUpdatedAt: widget.account.updatedAt,
+        ),
       );
       Navigator.of(context).pop(updatedAccount);
     }
@@ -135,68 +161,65 @@ class _EditAccountScreenState extends State<EditAccountScreen>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
     return Scaffold(
       backgroundColor: AppColors.primaryBackground,
-      appBar: AppBar(
-        backgroundColor: AppColors.primaryBackground,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(l10n.editAccount, style: AppTextStyles.heading2),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: () => Navigator.of(context).pop(),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
-          ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                //* Basic Information Section
-                SectionHeader(title: l10n.basicInformation),
-                AccountBasicInfoCard(
-                  accountType: widget.account.accountType,
-                  accountNameController: accountNameController,
-                  cardNumberController: cardNumberController,
-                  expiryController: expiryController,
-                  selectedBankNameNotifier: selectedBankNameNotifier,
-                  selectedBankSenderIdsNotifier: selectedBankSenderIdsNotifier,
-                  cardValidationMixin: this,
-                ),
-                const SizedBox(height: AppSpacing.lg),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BottomSheetService.header(
+                title: context.l10n.editAccount,
+                padding: EdgeInsets.only(bottom: AppSpacing.lg),
+                hasPadding: true,
+              ),
+              //* Basic Information Section
+              SectionHeader(title: context.l10n.basicInformation),
+              AccountBasicInfoCard(
+                accountType: widget.account.accountType,
+                accountNameController: accountNameController,
+                cardNumberController: cardNumberController,
+                expiryController: expiryController,
+                phoneNumberController: phoneNumberController,
+                selectedBankNameNotifier: selectedBankNameNotifier,
+                selectedBankSenderIdsNotifier: selectedBankSenderIdsNotifier,
+                selectedWalletProviderNotifier: selectedWalletProviderNotifier,
+                walletProviderTitleNotifier: walletProviderTitleNotifier,
+                walletProviderIconNotifier: walletProviderIconNotifier,
+                walletProviderIsSelectedNotifier:
+                    walletProviderIsSelectedNotifier,
+                cardValidationMixin: this,
+              ),
+              const SizedBox(height: AppSpacing.lg),
 
-                //* Financials Section
-                SectionHeader(title: l10n.financials),
-                AccountFinancialsCard(
-                  balanceController: balanceController,
-                  selectedCurrencyNotifier: selectedCurrencyNotifier,
-                ),
+              //* Financials Section
+              SectionHeader(title: context.l10n.financials),
+              AccountFinancialsCard(
+                balanceController: balanceController,
+                selectedCurrencyNotifier: selectedCurrencyNotifier,
+              ),
 
-                const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.lg),
 
-                //* Settings Section
-                SectionHeader(title: l10n.navSettings),
-                AlertSettingCard(
-                  enabledNotifier: lowBalanceAlertEnabledNotifier,
-                  alertAmountController: lowBalanceAlertAmountController,
-                ),
+              //* Settings Section
+              SectionHeader(title: context.l10n.navSettings),
+              AlertSettingCard(
+                enabledNotifier: lowBalanceAlertEnabledNotifier,
+                alertAmountController: lowBalanceAlertAmountController,
+              ),
 
-                const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.lg),
 
-                //* Delete Action
-                AccountDeleteCard(accountId: widget.account.id),
+              //* Delete Action
+              AccountDeleteCard(accountId: widget.account.id),
 
-                const SizedBox(height: AppSpacing.xxl * 2),
-              ],
-            ),
+              const SizedBox(height: AppSpacing.xxl * 2),
+            ],
           ),
         ),
       ),

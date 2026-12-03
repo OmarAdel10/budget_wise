@@ -1,4 +1,4 @@
-import 'package:budget_wise/l10n/app_localizations.dart';
+import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
@@ -8,53 +8,46 @@ import 'package:flutter/material.dart';
 class AccountNameInput extends StatelessWidget {
   const AccountNameInput({
     super.key,
-    required this.l10n,
     required this.accountNameController,
     this.hasPadding = true,
+    this.errorText,
+    this.onChanged,
+    this.isValid = true,
   });
 
-  final AppLocalizations l10n;
   final TextEditingController accountNameController;
   final bool hasPadding;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
+  final bool isValid;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: hasPadding ? const EdgeInsets.all(AppSpacing.lg) : null,
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.addAccountAccountNameLabel,
-            style: AppTextStyles.bodySmall.copyWith(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: Text(
+            context.l10n.addAccountAccountNameLabel,
+            style: AppTextStyles.bodyMedium.copyWith(
               color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+              fontSize: 14,
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          CustomTextField(
-            activeColor: AppColors.primaryAccent,
-            bgColor: AppColors.inputBackground,
-            keyboardType: TextInputType.name,
-            controller: accountNameController,
-            hintText: l10n.addAccountAccountNamePlaceholder,
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return l10n.accountNameCantLeftEmpty;
-              }
-
-              if (value.length < 3) {
-                return l10n.youShouldEnterMoreThan3Characters;
-              }
-
-              return null;
-            },
-          ),
-        ],
-      ),
+        ),
+        CustomTextField(
+          activeColor: AppColors.primaryAccent,
+          bgColor: AppColors.cardBackground,
+          keyboardType: TextInputType.name,
+          controller: accountNameController,
+          onChanged: onChanged,
+          hintText: context.l10n.addAccountAccountNamePlaceholder,
+          errorText: errorText,
+          isValid: isValid,
+        ),
+      ],
     );
   }
 }

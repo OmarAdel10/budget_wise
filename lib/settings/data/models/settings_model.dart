@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'package:equatable/equatable.dart';
+import 'transaction_input_mode.dart';
 
 class SettingsModel extends Equatable {
   final bool localAuthEnabled;
@@ -19,6 +20,13 @@ class SettingsModel extends Equatable {
   final bool savingsNotificationsEnabled;
   final bool categoryBudgetNotificationsEnabled;
   final bool dailyReminderNotificationsEnabled;
+  final TransactionInputMode transactionInputMode;
+  final int recentTransactionDisplayedCount;
+  final String? homeFilterAccountId;
+  final bool merchantRulesEnabled;
+  final int monthStartDay;
+  final int weekStartDay;
+  final bool cardExpiryRemindersEnabled;
 
   const SettingsModel({
     this.localAuthEnabled = false,
@@ -36,6 +44,13 @@ class SettingsModel extends Equatable {
     this.savingsNotificationsEnabled = true,
     this.categoryBudgetNotificationsEnabled = true,
     this.dailyReminderNotificationsEnabled = true,
+    this.transactionInputMode = TransactionInputMode.voice,
+    this.recentTransactionDisplayedCount = 50,
+    this.homeFilterAccountId,
+    this.merchantRulesEnabled = false,
+    this.monthStartDay = 1,
+    this.weekStartDay = 6,
+    this.cardExpiryRemindersEnabled = false,
   });
 
   bool get isPasscodeSet => passcode != null && passcode!.length == 4;
@@ -57,6 +72,14 @@ class SettingsModel extends Equatable {
     bool? savingsNotificationsEnabled,
     bool? categoryBudgetNotificationsEnabled,
     bool? dailyReminderNotificationsEnabled,
+    TransactionInputMode? transactionInputMode,
+    int? recentTransactionDisplayedCount,
+    String? homeFilterAccountId,
+    bool clearHomeFilterAccountId = false,
+    bool? merchantRulesEnabled,
+    int? monthStartDay,
+    int? weekStartDay,
+    bool? cardExpiryRemindersEnabled,
   }) {
     return SettingsModel(
       localAuthEnabled: localAuthEnabled ?? this.localAuthEnabled,
@@ -85,6 +108,18 @@ class SettingsModel extends Equatable {
       dailyReminderNotificationsEnabled:
           dailyReminderNotificationsEnabled ??
           this.dailyReminderNotificationsEnabled,
+      transactionInputMode: transactionInputMode ?? this.transactionInputMode,
+      recentTransactionDisplayedCount:
+          recentTransactionDisplayedCount ??
+          this.recentTransactionDisplayedCount,
+      homeFilterAccountId: clearHomeFilterAccountId
+          ? null
+          : (homeFilterAccountId ?? this.homeFilterAccountId),
+      merchantRulesEnabled: merchantRulesEnabled ?? this.merchantRulesEnabled,
+      monthStartDay: monthStartDay ?? this.monthStartDay,
+      weekStartDay: weekStartDay ?? this.weekStartDay,
+      cardExpiryRemindersEnabled:
+          cardExpiryRemindersEnabled ?? this.cardExpiryRemindersEnabled,
     );
   }
 
@@ -106,6 +141,13 @@ class SettingsModel extends Equatable {
       'savingsNotificationsEnabled': savingsNotificationsEnabled,
       'categoryBudgetNotificationsEnabled': categoryBudgetNotificationsEnabled,
       'dailyReminderNotificationsEnabled': dailyReminderNotificationsEnabled,
+      'transactionInputMode': transactionInputMode.index,
+      'recentTransactionDisplayedCount': recentTransactionDisplayedCount,
+      'homeFilterAccountId': homeFilterAccountId,
+      'merchantRulesEnabled': merchantRulesEnabled,
+      'monthStartDay': monthStartDay,
+      'weekStartDay': weekStartDay,
+      'cardExpiryRemindersEnabled': cardExpiryRemindersEnabled,
     };
   }
 
@@ -133,6 +175,17 @@ class SettingsModel extends Equatable {
           map['categoryBudgetNotificationsEnabled'] as bool? ?? true,
       dailyReminderNotificationsEnabled:
           map['dailyReminderNotificationsEnabled'] as bool? ?? true,
+      transactionInputMode: map['transactionInputMode'] != null
+          ? TransactionInputMode.values[map['transactionInputMode'] as int]
+          : TransactionInputMode.voice,
+      recentTransactionDisplayedCount:
+          map['recentTransactionDisplayedCount'] as int? ?? 50,
+      homeFilterAccountId: map['homeFilterAccountId'] as String?,
+      merchantRulesEnabled: map['merchantRulesEnabled'] as bool? ?? false,
+      monthStartDay: map['monthStartDay'] as int? ?? 1,
+      weekStartDay: map['weekStartDay'] as int? ?? 6,
+      cardExpiryRemindersEnabled:
+          map['cardExpiryRemindersEnabled'] as bool? ?? false,
     );
   }
 
@@ -143,20 +196,27 @@ class SettingsModel extends Equatable {
 
   @override
   List<Object?> get props => [
-        localAuthEnabled,
-        language,
-        isOnboardingCompleted,
-        hasLoggedIn,
-        lastForegroundActivityDateTime,
-        defaultCurrency,
-        passcode,
-        useBiometrics,
-        bankMargin,
-        allNotificationsEnabled,
-        smsNotificationsEnabled,
-        subscriptionNotificationsEnabled,
-        savingsNotificationsEnabled,
-        categoryBudgetNotificationsEnabled,
-        dailyReminderNotificationsEnabled,
-      ];
+    localAuthEnabled,
+    language,
+    isOnboardingCompleted,
+    hasLoggedIn,
+    lastForegroundActivityDateTime,
+    defaultCurrency,
+    passcode,
+    useBiometrics,
+    bankMargin,
+    allNotificationsEnabled,
+    smsNotificationsEnabled,
+    subscriptionNotificationsEnabled,
+    savingsNotificationsEnabled,
+    categoryBudgetNotificationsEnabled,
+    dailyReminderNotificationsEnabled,
+    transactionInputMode,
+    recentTransactionDisplayedCount,
+    monthStartDay,
+    weekStartDay,
+    homeFilterAccountId,
+    merchantRulesEnabled,
+    cardExpiryRemindersEnabled,
+  ];
 }

@@ -1,5 +1,8 @@
+import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'dart:ui';
 import 'package:budget_wise/transaction/data/models/sms_draft_model.dart';
+import 'dart:async';
+
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:equatable/equatable.dart';
 
@@ -10,16 +13,74 @@ sealed class TransactionEvent extends Equatable {
 class TransactionEventCreateTransaction extends TransactionEvent {
   final TransactionModel transaction;
   final double? convertedAmount;
+  final bool skipBalanceUpdate;
+  final Completer<void>? localCompletion;
+  final VoiceTrace? trace;
   final VoidCallback toastCallback;
 
   const TransactionEventCreateTransaction(
     this.transaction, {
     this.convertedAmount,
+    this.skipBalanceUpdate = false,
+    this.localCompletion,
+    this.trace,
     required this.toastCallback,
   });
 
   @override
-  List<Object?> get props => [transaction, convertedAmount, toastCallback];
+  List<Object?> get props => [
+    transaction,
+    convertedAmount,
+    skipBalanceUpdate,
+    localCompletion,
+    toastCallback,
+  ];
+}
+
+class TransactionEventCreateTransfer extends TransactionEvent {
+  final String fromAccountId;
+  final String toAccountId;
+  final double amount;
+  final String fromCurrency;
+  final double destinationAmount;
+  final String destinationCurrency;
+  final DateTime transactionDate;
+  final String? transactionNotes;
+  final String fromDescription;
+  final String toDescription;
+  final String? categoryId;
+  final VoidCallback toastCallback;
+
+  const TransactionEventCreateTransfer({
+    required this.fromAccountId,
+    required this.toAccountId,
+    required this.amount,
+    required this.fromCurrency,
+    required this.destinationAmount,
+    required this.destinationCurrency,
+    required this.transactionDate,
+    this.transactionNotes,
+    required this.fromDescription,
+    required this.toDescription,
+    this.categoryId,
+    required this.toastCallback,
+  });
+
+  @override
+  List<Object?> get props => [
+    fromAccountId,
+    toAccountId,
+    amount,
+    fromCurrency,
+    destinationAmount,
+    destinationCurrency,
+    transactionDate,
+    transactionNotes,
+    fromDescription,
+    toDescription,
+    categoryId,
+    toastCallback,
+  ];
 }
 
 class TransactionEventUpdateTransaction extends TransactionEvent {
@@ -39,10 +100,16 @@ class TransactionEventUpdateTransaction extends TransactionEvent {
 
 class TransactionEventMarkSynced extends TransactionEvent {
   final String transactionId;
-  const TransactionEventMarkSynced({required this.transactionId});
+  final DateTime? expectedUpdatedAt;
+  final String? owner;
+  const TransactionEventMarkSynced({
+    required this.transactionId,
+    this.expectedUpdatedAt,
+    this.owner,
+  });
 
   @override
-  List<Object?> get props => [transactionId];
+  List<Object?> get props => [transactionId, expectedUpdatedAt, owner];
 }
 
 class TransactionEventSyncUnsynced extends TransactionEvent {
@@ -138,4 +205,25 @@ class TransactionEventSelectAccount extends TransactionEvent {
 
   @override
   List<Object?> get props => [accountId];
+}
+
+class TransactionEventBulkCreate extends TransactionEvent {
+  final List<TransactionModel> transactions;
+  final Completer<void>? completer;
+
+  const TransactionEventBulkCreate({
+    required this.transactions,
+    this.completer,
+  });
+
+  @override
+  List<Object?> get props => [transactions];
+}
+
+class TransactionEventActivateVoiceOwner extends TransactionEvent {
+  const TransactionEventActivateVoiceOwner(this.owner);
+  final String owner;
+
+  @override
+  List<Object?> get props => [owner];
 }

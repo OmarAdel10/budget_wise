@@ -5,20 +5,23 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "budget_wise",
-      "request": "launch",
-      "type": "dart"
-    },
-    {
-      "name": "budget_wise (profile mode)",
+      "name": "BudgetWise (Debug)",
       "request": "launch",
       "type": "dart",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "BudgetWise (profile)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/main.dart",
       "flutterMode": "profile"
     },
     {
-      "name": "budget_wise (release mode)",
+      "name": "BudgetWise (release)",
       "request": "launch",
       "type": "dart",
+      "program": "lib/main.dart",
       "flutterMode": "release"
     }
   ]

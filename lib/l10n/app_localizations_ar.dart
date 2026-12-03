@@ -42,6 +42,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get expenses => 'المصروفات';
 
   @override
+  String get all => 'الكل';
+
+  @override
+  String get transfer => 'تحويل';
+
+  @override
   String get categories => 'التصنيفات';
 
   @override
@@ -323,7 +329,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get syncToCloud => 'مزامنة البيانات';
 
   @override
-  String get recentTransactions => 'أحدث العمليات';
+  String get recentActivity => 'النشاط الأخير';
 
   @override
   String get seeAll => 'عرض الكل';
@@ -353,6 +359,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get title => 'العنوان';
 
   @override
+  String get titleLabel => 'العنوان (اختياري)';
+
+  @override
   String get transactionHistory => 'تاريخ العمليات';
 
   @override
@@ -378,6 +387,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get transactionDeleted => 'تم حذف العملية';
+
+  @override
+  String get undoDeletionDescription => 'اضغط على تراجع لإلغاء الحذف.';
+
+  @override
+  String get transactionDeletedSuccessfully => 'تم حذف العملية بنجاح.';
+
+  @override
+  String get transactionSavedSuccessfully => 'تم حفظ العملية بنجاح.';
+
+  @override
+  String get categoryDeletedSuccessfully => 'تم حذف التصنيف بنجاح.';
+
+  @override
+  String get categorySavedSuccessfully => 'تم حفظ التصنيف بنجاح.';
 
   @override
   String get categoryDeleted => 'تم حذف التصنيف';
@@ -438,6 +462,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountTypeCard => 'بطاقة';
 
   @override
+  String get addAccountTypeWallet => 'محفظة هاتف';
+
+  @override
+  String get addAccountTypeBank => 'بنك';
+
+  @override
+  String get addAccountTypeGold => 'ذهب';
+
+  @override
+  String get addAccountCardTypeHeader => 'نوع البطاقة';
+
+  @override
+  String get addAccountCardTypeCredit => 'ائتمانية';
+
+  @override
+  String get addAccountCardTypePrepaid => 'مدفوعة مقدماً (ميزة)';
+
+  @override
+  String get addAccountCardTypeDebit => 'مدينة';
+
+  @override
+  String get addAccountKaratLabel => 'القيراط';
+
+  @override
   String get addAccountInitialBalanceLabel => 'الرصيد الابتدائي';
 
   @override
@@ -448,6 +496,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get addAccountCardTitle => 'إدخال تفاصيل البطاقة';
+
+  @override
+  String get addAccountWalletTitle => 'إدخال تفاصيل المحفظة';
 
   @override
   String get addAccountCardNumberLabel => 'رقم البطاقة';
@@ -465,6 +516,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountBankNamePlaceholder => 'اضغط لاختيار البنك';
 
   @override
+  String get addAccountPhoneNumberLabel => 'رقم الهاتف';
+
+  @override
+  String get addAccountPhoneNumberPlaceholder => '01xxxxxxxxx';
+
+  @override
+  String get addAccountProviderLabel => 'مزود الخدمة';
+
+  @override
+  String get addAccountProviderPlaceholder => 'اضغط لاختيار المزود';
+
+  @override
   String get addAccountCardExpiryLabel => 'تاريخ الانتهاء';
 
   @override
@@ -477,7 +540,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountButtonSaveCard => 'حفظ البطاقة';
 
   @override
-  String get addAccountCardSecureNote => 'معلومات بطاقتك مشفرة ومأمونة';
+  String get addAccountButtonSaveWallet => 'حفظ المحفظة';
+
+  @override
+  String get addAccountCardSecureNote =>
+      'تفاصيل بطاقتك تُخزَّن على جهازك وتُرفع إلى حسابك السحابي';
+
+  @override
+  String get updateExpiryTitle => 'تحديث تاريخ الانتهاء';
+
+  @override
+  String get cardExpiryReminders => 'تذكيرات انتهاء صلاحية البطاقة';
+
+  @override
+  String get cardExpiryRemindersSubtitle =>
+      'احصل على إشعارات قبل 10 و 5 و 2 ويوم واحد قبل انتهاء صلاحية أي بطاقة أو حساب بنكي';
+
+  @override
+  String get disableCardExpiryRemindersWarningDesc =>
+      'لن تتلقى تذكيرات قبل انتهاء صلاحية البطاقات';
 
   @override
   String get addAccountAccountNameRequired => 'اسم الحساب مطلوب';
@@ -489,7 +570,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addAccountCardSaved => 'تم حفظ البطاقة';
 
   @override
+  String get addAccountWalletSaved => 'تم حفظ المحفظة';
+
+  @override
   String get netWorth => 'صافي الثروة';
+
+  @override
+  String get allAccounts => 'جميع الحسابات';
 
   @override
   String get yourAssets => 'أصولك';
@@ -498,7 +585,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get account => 'الحساب';
 
   @override
-  String get linkMoreAccounts => 'ربط المزيد من الحسابات';
+  String get linkMoreAccounts => 'ربط/اضافة المزيد من الحسابات';
 
   @override
   String get continueWord => 'متابعة';
@@ -521,6 +608,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get youShouldEnterAValidBankName => 'يجب إدخال اسم بنك صالح';
+
+  @override
+  String get phoneNumberCantLeftEmpty => 'لا يمكن ترك رقم الهاتف فارغاً';
+
+  @override
+  String get youShouldEnterAValidPhoneNumber => 'يجب إدخال رقم هاتف صحيح';
+
+  @override
+  String get providerCantLeftEmpty => 'لا يمكن ترك مزود الخدمة فارغاً';
+
+  @override
+  String get youShouldEnterAValidProvider => 'يجب إدخال مزود خدمة صحيح';
 
   @override
   String get didYouMean => 'هل تقصد';
@@ -549,7 +648,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get disclaimer =>
-      'إخلاء مسؤولية: لا يمكن استخدام هذه البطاقة بأي وسيلة لعدم توفر رمز التحقق (CVV)، لذا فإن معلومات بطاقتك آمنة تماماً!';
+      'إخلاء مسؤولية: لا يتم جمع رمز التحقق (CVV)، تُستخدم تفاصيل البطاقة فقط لإعداد الحساب محليًا ومزامنتها مع حسابك السحابي.';
 
   @override
   String accountDetailUpdatedAgo(Object time) {
@@ -692,10 +791,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get enterValidAmount => 'يرجى إدخال مبلغ صالح';
 
   @override
-  String get selectCategory => 'يرجى اختيار تصنيف';
+  String get selectCategory => 'اختر الفئة';
 
   @override
-  String get selectAccount => 'يرجى اختيار حساب';
+  String get mostUsed => 'الأكثر استخداما';
+
+  @override
+  String get selectAccount => 'اختر حساب';
 
   @override
   String get editTransaction => 'تعديل العملية';
@@ -1175,10 +1277,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get paused => 'متوقف مؤقتاً';
 
   @override
-  String get bankMargin => 'هامش البنك (%)';
+  String get bankMargin => 'هامش البنك';
 
   @override
   String get bankMarginInfo => 'يضاف إلى أسعار التحويل';
+
+  @override
+  String bankMarginValue(num value) {
+    return '$value%';
+  }
 
   @override
   String get subscriptionCreatedSuccessfully => 'تم إنشاء الاشتراك بنجاح!';
@@ -1325,4 +1432,470 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get madeByOmarAdel => 'صنع بواسطة عمر عادل';
+
+  @override
+  String get sttInputMode => 'طريقة إدخال المعاملات';
+
+  @override
+  String get sttModeManual => 'يدوي';
+
+  @override
+  String get sttModeVoice => 'صوتي';
+
+  @override
+  String get voiceNote => 'ملاحظة صوتية';
+
+  @override
+  String get sttActivationTitle => 'تفعيل البحث الصوتي';
+
+  @override
+  String get sttActivationDesc =>
+      'جاري تحميل حزمة اللغة المصرية لتحسين الأداء بدون إنترنت';
+
+  @override
+  String get sttListening => 'جاري الاستماع...';
+
+  @override
+  String get sttDownloadSecure => 'اتصال آمن ومستقر';
+
+  @override
+  String get sttExampleHint => 'مثال لما يمكنك قوله';
+
+  @override
+  String get sttPhrase1 => 'دفعت 200 جنيه بنزين';
+
+  @override
+  String get sttPhrase2 => 'جبت ب 10 اندومي و ب 50 جبنه من السوبر ماركت';
+
+  @override
+  String get sttPhrase3 => 'صرفت انهارده 200 جنيه ف الكافيه';
+
+  @override
+  String get sttPhrase4 => 'استلمت 500 جنيه من الجمعية';
+
+  @override
+  String get sttPhrase5 => 'دفع فواتير الكهرباء والميه 400 جنيه';
+
+  @override
+  String get close => 'إغلاق';
+
+  @override
+  String get preferences => 'التفضيلات';
+
+  @override
+  String get merchantRulesEnabled => 'قواعد التاجر';
+
+  @override
+  String get merchantRulesEnabledInfo =>
+      'تصنيف المعاملات تلقائياً حسب اسم التاجر';
+
+  @override
+  String get merchantRules => 'قواعد التاجر';
+
+  @override
+  String get addMerchantRule => 'إضافة قاعدة تاجر';
+
+  @override
+  String get editMerchantRule => 'تعديل قاعدة التاجر';
+
+  @override
+  String get merchantName => 'اسم التاجر';
+
+  @override
+  String get merchantNameHint => 'مثال: ستاربكس';
+
+  @override
+  String get saveRule => 'حفظ القاعدة';
+
+  @override
+  String get noMerchantRules => 'لا توجد قواعد بعد';
+
+  @override
+  String get noMerchantRulesDesc => 'اضغط + لإنشاء القاعدة الأولى';
+
+  @override
+  String get deleteRuleTitle => 'حذف القاعدة';
+
+  @override
+  String get rule => 'القاعدة';
+
+  @override
+  String get ruleDeleted => 'تم حذف القاعدة بنجاح';
+
+  @override
+  String get deleteRuleConfirmation => 'هل أنت متأكد من حذف هذه القاعدة؟';
+
+  @override
+  String get searchByMerchantName => 'ابحث باسم التاجر...';
+
+  @override
+  String get recentTransactionsCount => 'عدد العمليات المعروضة مؤخراً';
+
+  @override
+  String get recentTransactionsCountInfo =>
+      'عدد العمليات المعروضة في الشاشة الرئيسية';
+
+  @override
+  String get categoryNotFound => 'لم يتم العثور على الفئة';
+
+  @override
+  String get returnToHome => 'العودة للشاشة الرئيسية';
+
+  @override
+  String dayCount(int day) {
+    return 'يوم $day';
+  }
+
+  @override
+  String setAmountForDay(int day) {
+    return 'تحديد مبلغ لليوم $day';
+  }
+
+  @override
+  String get saveContribution => 'حفظ المساهمة';
+
+  @override
+  String get exportSuccess => 'تم التصدير بنجاح.';
+
+  @override
+  String importSuccess(int count) {
+    return 'تم استيراد $count عنصر بنجاح!';
+  }
+
+  @override
+  String skippedDuplicates(int count) {
+    return 'تم تخطي $count صف مكرر.';
+  }
+
+  @override
+  String get operationFailed => 'فشلت العملية';
+
+  @override
+  String get dataManagement => 'إدارة البيانات';
+
+  @override
+  String get permissionRequired => 'الإذن مطلوب';
+
+  @override
+  String get openSettings => 'فتح الإعدادات';
+
+  @override
+  String get startFresh => 'البدء من جديد؟';
+
+  @override
+  String get resetDataWarning =>
+      'ستبدأ من جديد. سنقوم بمسح معاملاتك وحساباتك وأهدافك واشتراكاتك وميزانياتك وتصنيفاتك. لا يمكن التراجع عن هذا الإجراء';
+
+  @override
+  String get resetAllData => 'إعادة تعيين كافة البيانات';
+
+  @override
+  String get mainAction => 'الإجراء الرئيسي';
+
+  @override
+  String get mainActionDesc =>
+      'اختر ما يفعله الزر الكبير الموجود أسفل الشاشة الرئيسية.';
+
+  @override
+  String get exportToCSV => 'تصدير إلى CSV';
+
+  @override
+  String get selectMonth => 'اختر الشهر';
+
+  @override
+  String get customRange => 'نطاق مخصص';
+
+  @override
+  String get balance => 'رصيد حساب';
+
+  @override
+  String get appLock => 'قفل التطبيق';
+
+  @override
+  String get incomeHint => 'من أين ربحت هذا المال؟';
+
+  @override
+  String get expenseHint => 'فيمَ أنفقت هذا المال؟';
+
+  @override
+  String get transferNoteHint => 'أضف ملاحظة لهذا التحويل';
+
+  @override
+  String get noteHint => 'أضف ملاحظة أو سياق...';
+
+  @override
+  String get note => 'ملاحظة (اختياري)';
+
+  @override
+  String get hint => 'تلميح (اختياري)';
+
+  @override
+  String get selectToAccount => 'اختر الحساب المحول إليه';
+
+  @override
+  String get fromAccount => 'من حساب';
+
+  @override
+  String get toAccount => 'إلى حساب';
+
+  @override
+  String get sameAccountError => 'لا يمكن أن يكون حساب المصدر والوجهة متطابقين';
+
+  @override
+  String get descriptionLabel => 'الوصف (اختياري)';
+
+  @override
+  String get categoryLabel => 'التصنيف';
+
+  @override
+  String get categoryLabelOptional => 'التصنيف (اختياري)';
+
+  @override
+  String get accountLabel => 'الحساب';
+
+  @override
+  String get dateLabel => 'التاريخ';
+
+  @override
+  String get pickDate => 'اختار تاريخ';
+
+  @override
+  String transferFrom(String fromAccountName) {
+    return 'تحويل من $fromAccountName';
+  }
+
+  @override
+  String transferTo(String toAccountName) {
+    return 'تحويل الي $toAccountName';
+  }
+
+  @override
+  String pendingReview(int count) {
+    return '$count قيد المراجعة';
+  }
+
+  @override
+  String get review => 'مراجعة';
+
+  @override
+  String get transactionsRequireReviewing => 'عمليات قيد المراجعة';
+
+  @override
+  String deleteType(String type) {
+    return 'حذف $type';
+  }
+
+  @override
+  String deleteTypeDesc(String type) {
+    return 'هل أنت متأكد أنك تريد حذف هذا $type? لا يمكن التراجع عن هذا الإجراء.';
+  }
+
+  @override
+  String get transactionLabel => 'عملية';
+
+  @override
+  String get searchTransactions => 'ابحث عن المعاملات...';
+
+  @override
+  String get searchCategories => 'ابحث عن الفئات...';
+
+  @override
+  String get monthStartDay => 'يوم بداية الشهر';
+
+  @override
+  String get monthStartDayInfo => 'اليوم الذي يبدأ فيه شهرك (مثل يوم الراتب)';
+
+  @override
+  String get weekStartDay => 'يوم بداية الأسبوع';
+
+  @override
+  String get weekStartDayInfo => 'اليوم الذي يبدأ فيه أسبوعك';
+
+  @override
+  String get monday => 'الاثنين';
+
+  @override
+  String get tuesday => 'الثلاثاء';
+
+  @override
+  String get wednesday => 'الأربعاء';
+
+  @override
+  String get thursday => 'الخميس';
+
+  @override
+  String get friday => 'الجمعة';
+
+  @override
+  String get saturday => 'السبت';
+
+  @override
+  String get sunday => 'الأحد';
+
+  @override
+  String get voiceMainAction => 'التسجيل بالزر الرئيسي';
+
+  @override
+  String get voiceMainActionDescription =>
+      'بدّل وظيفة زري التسجيل والإدخال اليدوي في الصفحة الرئيسية.';
+
+  @override
+  String get voiceTitle => 'معاملة بالصوت';
+
+  @override
+  String get voiceOffline => 'اتكلم بالمصري. التسجيل بيتعالج على جهازك.';
+
+  @override
+  String get voiceExample =>
+      'جرّب تقول «صرفت مية جنيه أكل وخمسين مواصلات». تقدر تراجع كل معاملة قبل الحفظ.';
+
+  @override
+  String get voiceStart => 'ابدأ التسجيل';
+
+  @override
+  String get voiceStop => 'وقّف التسجيل';
+
+  @override
+  String get voiceRecordAgain => 'سجّل تاني';
+
+  @override
+  String voiceRecording(int seconds) {
+    return 'بيسجّل · $seconds ثانية';
+  }
+
+  @override
+  String get voiceAudioLevel => 'مستوى صوت الميكروفون';
+
+  @override
+  String get voiceProcessing => 'جاري المعالجة على جهازك…';
+
+  @override
+  String get voiceSaving => 'جاري حفظ المعاملات على جهازك…';
+
+  @override
+  String get voicePermission => 'اسمح باستخدام الميكروفون عشان تسجّل المعاملة.';
+
+  @override
+  String get voicePermissionSettings =>
+      'اسمح باستخدام الميكروفون من إعدادات أندرويد وبعدين جرّب تاني.';
+
+  @override
+  String get voiceOpenSettings => 'افتح إعدادات أندرويد';
+
+  @override
+  String get voiceTooShort => 'التسجيل قصير. سجّل نص ثانية على الأقل.';
+
+  @override
+  String get voiceRecordingError => 'التسجيل وقف فجأة. جرّب تاني.';
+
+  @override
+  String get voiceModelError =>
+      'نموذج الصوت مقدرش يشتغل. فضّي مساحة على الجهاز وجرّب تاني.';
+
+  @override
+  String get voiceInferenceError => 'مقدرناش نحوّل التسجيل لنص. جرّب تاني.';
+
+  @override
+  String get voiceFinishingPrevious =>
+      'لسه بنعالج التسجيل اللي فات. جرّب كمان لحظة.';
+
+  @override
+  String get voiceInterrupted =>
+      'التسجيل اتقطع. ابدأ تسجيل جديد لما تكون جاهز.';
+
+  @override
+  String get voiceCancelled => 'التسجيل اتلغى.';
+
+  @override
+  String get voiceTranscript => 'النص اللي اتسجّل';
+
+  @override
+  String voiceDraftCount(int count) {
+    return 'مسودات · $count';
+  }
+
+  @override
+  String voiceSavedCount(int count) {
+    return 'اتحفظ على الجهاز · $count';
+  }
+
+  @override
+  String get voiceNoSpeech => 'مفيش كلام واضح في التسجيل. جرّب تسجّل تاني.';
+
+  @override
+  String get voiceUnsupported =>
+      'جزء من الكلام مكنش مصروف أو دخل حصل بالفعل. راجع المسودات اللي تحت.';
+
+  @override
+  String get voiceCheckAmount =>
+      'اكتب مبلغ أكبر من صفر بعدد الخانات العشرية المسموح للعملة.';
+
+  @override
+  String get voiceCheckCategory => 'اختار تصنيف مناسب لنوع المعاملة.';
+
+  @override
+  String get voiceCheckDate => 'راجع واختار تاريخ المعاملة.';
+
+  @override
+  String get voiceCheckCurrency => 'أكّد العملة من الحساب اللي اخترته.';
+
+  @override
+  String get voiceCurrencyMismatch => 'عملة المبلغ مختلفة عن عملة الحساب.';
+
+  @override
+  String voiceAccountCurrency(String currency) {
+    return 'عملة الحساب · $currency';
+  }
+
+  @override
+  String voiceUseAccountCurrency(String currency) {
+    return 'استخدم $currency من الحساب ده';
+  }
+
+  @override
+  String voiceCurrency(String currency) {
+    return 'العملة · $currency';
+  }
+
+  @override
+  String get voiceAmbiguousAmount =>
+      'المبلغ في التسجيل مش واضح. راجعه في النص.';
+
+  @override
+  String get voiceRemove => 'احذف المسودة';
+
+  @override
+  String get voiceSaved => 'اتحفظت';
+
+  @override
+  String get voiceUnconfirmed => 'الحفظ لسه مش مؤكّد';
+
+  @override
+  String voiceConfirm(int count) {
+    return 'أكّد واحفظ · $count';
+  }
+
+  @override
+  String get voiceSaveError =>
+      'مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.';
+
+  @override
+  String get voiceSessionChanged =>
+      'جلسة الدخول اتغيّرت. اقفل المراجعة وابدأ تاني.';
+
+  @override
+  String get voiceRecoveryConflict =>
+      'في معاملة صوتية تحتاج مراجعة الحساب. سجل الاستعادة محفوظ.';
+
+  @override
+  String get voiceRecoveryPending =>
+      'في معاملة صوتية مستنية الاستعادة المحلية.';
+
+  @override
+  String get voiceRecoveryGuest =>
+      'في معاملة صوتية للضيف مستنية الاستعادة. سجّل خروج وافتح وضع الضيف علشان تراجعها.';
+
+  @override
+  String get voiceRecoveryInstructions =>
+      'راجع المبالغ دي مع الحساب الأصلي. لو الحساب مش متاح، استعده قبل إعادة المحاولة.';
 }
