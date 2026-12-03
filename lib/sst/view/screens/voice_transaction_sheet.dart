@@ -5,6 +5,8 @@ import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
+import 'package:budget_wise/shared/constants/spacing.dart';
+import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../data/diagnostics/voice_diagnostics.dart';
@@ -23,9 +26,16 @@ import '../../data/service/voice_input.dart';
 enum _Phase { idle, requesting, recording, processing, review, saving }
 
 class VoiceTransactionSheet extends StatefulWidget {
-  const VoiceTransactionSheet({super.key, this.showWaveform = false});
+  const VoiceTransactionSheet({
+    super.key,
+    this.showWaveform = false,
+    this.onReviewExpanded,
+  });
+
+  static const overlayTransitionDuration = Duration(milliseconds: 340);
 
   final bool showWaveform;
+  final Future<void> Function(bool)? onReviewExpanded;
 
   @override
   State<VoiceTransactionSheet> createState() => _VoiceTransactionSheetState();
@@ -69,6 +79,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   _Phase _phase = _Phase.idle;
   VoiceParseResult? _parsed;
   Timer? _levelTimer;
+  Animation<double>? _openingAnimation;
+  bool _autoStarted = false;
+  bool _overlayCallbackScheduled = false;
   int _request = 0;
   double _level = 0;
   List<double> _waveform = const [];
@@ -169,6 +182,51 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.showWaveform) return;
+    final isCurrent = ModalRoute.isCurrentOf(context) == true;
+    final animation = ModalRoute.of(context)?.animation;
+    if (!_autoStarted && !identical(animation, _openingAnimation)) {
+      _openingAnimation?.removeStatusListener(_startWhenOpen);
+      _openingAnimation = animation;
+      animation?.addStatusListener(_startWhenOpen);
+    }
+    if (isCurrent) {
+      _startWhenOpen(animation?.status ?? AnimationStatus.completed);
+    }
+  }
+
+  void _startWhenOpen(AnimationStatus status) {
+    if (status != AnimationStatus.completed ||
+        _overlayCallbackScheduled ||
+        (_autoStarted && (_phase != _Phase.idle || _message == null))) {
+      return;
+    }
+    _overlayCallbackScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _overlayCallbackScheduled = false;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (_autoStarted) {
+        final message = _message;
+        if (_phase == _Phase.idle && message != null) {
+          _dismissWithRecordingError(message, showSettings: _openSettings);
+        }
+        return;
+      }
+      _autoStarted = true;
+      _openingAnimation?.removeStatusListener(_startWhenOpen);
+      _openingAnimation = null;
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+        _dismissWithRecordingError(context.l10n.voiceInterrupted);
+        return;
+      }
+      unawaited(_start());
+    });
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _trace?.event(
       'Voice',
@@ -211,6 +269,22 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       _message = message;
     });
     _finishSession(outcome);
+    if (widget.showWaveform) _dismissWithRecordingError(message);
+  }
+
+  void _dismissWithRecordingError(String message, {bool showSettings = false}) {
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final settingsLabel = context.l10n.voiceOpenSettings;
+    Navigator.of(context).pop(_savedCount);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(message),
+        action: showSettings
+            ? SnackBarAction(label: settingsLabel, onPressed: openAppSettings)
+            : null,
+      ),
+    );
   }
 
   @override
@@ -228,6 +302,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           : 'CANCELLED',
     );
     WidgetsBinding.instance.removeObserver(this);
+    _openingAnimation?.removeStatusListener(_startWhenOpen);
     _stopActiveRequest();
     for (final draft in _drafts) {
       draft.dispose();
@@ -252,6 +327,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     );
     final request = ++_request;
     final l10n = context.l10n;
+    unawaited(widget.onReviewExpanded?.call(false));
     setState(() {
       for (final draft in _drafts) {
         draft.dispose();
@@ -259,6 +335,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       _drafts.clear();
       _parsed = null;
       _waveform = const [];
+      _elapsed.reset();
       _transition(_Phase.requesting, 'record_requested');
       _message = null;
       _openSettings = false;
@@ -302,6 +379,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               : l10n.voicePermission;
         });
         _finishSession('PERMISSION_DENIED');
+        if (widget.showWaveform) {
+          _dismissWithRecordingError(_message!, showSettings: _openSettings);
+        }
         return;
       }
       await VoiceInput.start(sessionId);
@@ -393,6 +473,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     _levelTimer?.cancel();
     _elapsed.stop();
     setState(() => _transition(_Phase.processing, 'recording_stopped'));
+    final expansion = widget.onReviewExpanded?.call(true);
     try {
       final result = await VoiceInput.stop(sessionId);
       if (!mounted || request != _request) {
@@ -473,9 +554,16 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         );
         return;
       }
+      final parserDuration = parserStarted == null
+          ? null
+          : trace!.elapsedMs! - parserStarted;
+      if (expansion != null) {
+        await expansion;
+        if (!mounted || request != _request) return;
+      }
       final resolutionStarted = trace?.elapsedMs;
-      if (parserStarted != null) {
-        _recordingMetrics['parser_ms'] = resolutionStarted! - parserStarted;
+      if (parserDuration != null) {
+        _recordingMetrics['parser_ms'] = parserDuration;
       }
       final userId =
           context.read<TransactionBloc>().authRepository.currentUser?.uid ?? '';
@@ -862,6 +950,149 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     }
   }
 
+  Widget _recordingOverlay(BuildContext context) {
+    final l10n = context.l10n;
+    final recording = _phase == _Phase.recording;
+    final milliseconds = _elapsed.elapsedMilliseconds;
+    final seconds = (milliseconds ~/ 1000).toString().padLeft(2, '0');
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final dotVisible =
+        recording && (reduceMotion || milliseconds ~/ 500 % 2 == 0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Align(
+            alignment: const Alignment(0, .4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: l10n.close,
+                    onPressed: () => Navigator.of(context).pop(_savedCount),
+                    icon: const Icon(Icons.close, color: Colors.white),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        children: [
+                          AnimatedOpacity(
+                            opacity: dotVisible ? 1 : 0,
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 140),
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: AppColors.danger,
+                                shape: BoxShape.circle,
+                              ),
+                              child: SizedBox.square(dimension: 8),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Semantics(
+                            label: recording
+                                ? l10n.voiceRecording(milliseconds ~/ 1000)
+                                : null,
+                            excludeSemantics: recording,
+                            child: Text(
+                              '00:$seconds',
+                              style: AppTextStyles.heading2.copyWith(
+                                color: Colors.white,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: l10n.voiceStop,
+                    color: Colors.white,
+                    onPressed: recording ? _stop : null,
+                    icon: const Icon(Icons.stop_rounded),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Semantics(
+            label: l10n.voiceAudioLevel,
+            child: RepaintBoundary(
+              child: CustomPaint(painter: _WaveformPainter(_waveform)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _processingOverlay(BuildContext context) {
+    final l10n = context.l10n;
+    final loading = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var card = 0; card < 3; card++) ...[
+          Container(
+            height: card == 0 ? 92 : 148,
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: IconButton(
+            tooltip: l10n.close,
+            onPressed: () => Navigator.of(context).pop(_savedCount),
+            icon: const Icon(Icons.close),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Semantics(
+              label: l10n.voiceProcessing,
+              liveRegion: true,
+              child: MediaQuery.disableAnimationsOf(context)
+                  ? loading
+                  : Shimmer.fromColors(
+                      baseColor: AppColors.cardBackground,
+                      highlightColor: AppColors.borderColor,
+                      child: loading,
+                    ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dismissible({required bool canPop, required Widget child}) =>
+      PopScope<int>(
+        canPop: canPop,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) _stopActiveRequest();
+        },
+        child: child,
+      );
+
   @override
   Widget build(BuildContext context) {
     context.watch<AccountBloc>();
@@ -871,6 +1102,14 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final recording = _phase == _Phase.recording;
     final saving = _phase == _Phase.saving;
     final inReview = _phase == _Phase.review || saving;
+    if (widget.showWaveform && !inReview) {
+      return _dismissible(
+        canPop: true,
+        child: _phase == _Phase.processing
+            ? _processingOverlay(context)
+            : _recordingOverlay(context),
+      );
+    }
     final busy =
         _phase == _Phase.processing || _phase == _Phase.requesting || saving;
     final keyboard = widget.showWaveform
@@ -989,40 +1228,18 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     );
     const bodyPadding = EdgeInsets.fromLTRB(20, 8, 20, 20);
 
-    Widget controls({required bool compact}) {
-      if (compact) {
-        return ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            header,
-            if (!inReview) actions,
-            Padding(
-              padding: bodyPadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: body,
-              ),
-            ),
-            if (inReview) actions,
-          ],
-        );
-      }
-      return Column(
-        children: [
-          header,
-          Expanded(
-            child: ListView(padding: bodyPadding, children: body),
-          ),
-          actions,
-        ],
-      );
-    }
+    final controls = Column(
+      children: [
+        header,
+        Expanded(
+          child: ListView(padding: bodyPadding, children: body),
+        ),
+        actions,
+      ],
+    );
 
-    return PopScope<int>(
+    return _dismissible(
       canPop: !saving,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _stopActiveRequest();
-      },
       child: SafeArea(
         top: false,
         bottom: !widget.showWaveform,
@@ -1033,23 +1250,21 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           child: FractionallySizedBox(
             heightFactor: widget.showWaveform ? 1 : .92,
             child: widget.showWaveform
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                ? ListView(
+                    padding: EdgeInsets.zero,
                     children: [
-                      Expanded(flex: 2, child: controls(compact: true)),
-                      Expanded(
-                        child: Semantics(
-                          label: l10n.voiceAudioLevel,
-                          child: RepaintBoundary(
-                            child: CustomPaint(
-                              painter: _WaveformPainter(_waveform),
-                            ),
-                          ),
+                      header,
+                      Padding(
+                        padding: bodyPadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: body,
                         ),
                       ),
+                      actions,
                     ],
                   )
-                : controls(compact: false),
+                : controls,
           ),
         ),
       ),
@@ -1060,18 +1275,33 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final l10n = context.l10n;
     final parsed = _parsed!;
     return [
-      if (parsed.transcript.isNotEmpty) ...[
-        Text(
-          l10n.voiceTranscript,
-          style: Theme.of(context).textTheme.titleSmall,
+      if (parsed.transcript.isNotEmpty)
+        Card(
+          color: AppColors.cardBackground,
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.voiceTranscript,
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.primaryAccent,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: SelectableText(
+                    parsed.transcript,
+                    style: AppTextStyles.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 4),
-        Directionality(
-          textDirection: TextDirection.rtl,
-          child: SelectableText(parsed.transcript),
-        ),
-        const SizedBox(height: 16),
-      ],
       Semantics(
         liveRegion: true,
         child: Text(l10n.voiceDraftCount(_drafts.length)),
@@ -1099,13 +1329,18 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final currency = draft.currency ?? account?.currency;
     final editable = _phase == _Phase.review && draft.submitted == null;
     final issue = draft.saved ? null : _issue(draft);
-    final type = draft.type == TransactionType.income
-        ? l10n.income
-        : l10n.expense;
+    final isIncome = draft.type == TransactionType.income;
+    final type = isIncome ? l10n.income : l10n.expense;
+    final accent = isIncome ? AppColors.income : AppColors.expense;
 
     return Card(
       key: ValueKey(draft.id),
-      margin: const EdgeInsets.only(top: 12),
+      color: AppColors.cardBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+        side: const BorderSide(color: AppColors.borderColor),
+      ),
+      margin: const EdgeInsets.only(top: AppSpacing.md),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Column(
@@ -1113,7 +1348,20 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           children: [
             Row(
               children: [
-                Expanded(child: Text(type, style: theme.textTheme.titleMedium)),
+                Icon(
+                  isIncome
+                      ? Icons.south_west_rounded
+                      : Icons.north_east_rounded,
+                  size: 18,
+                  color: accent,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    type,
+                    style: theme.textTheme.titleMedium?.copyWith(color: accent),
+                  ),
+                ),
                 if (draft.saved) Text(l10n.voiceSaved),
                 if (!draft.saved && draft.submitted != null)
                   Text(l10n.voiceUnconfirmed),

@@ -84,3 +84,13 @@ Heavy operations use `/tmp/budgetwise-voice-io.lock`. Licensed recordings and ma
 - The waveform uses real microphone level samples and fills the bottom third
   of the overlay. Both button assignments were exercised on the Android emulator
   without starting capture or saving any transactions. Strict Flutter analysis passed.
+
+## Automatic recording and expanded review
+
+- The main overlay starts recording after its opening animation. It shows the
+  timer, recording indicator, waveform, and icon controls. Stop expands the
+  panel and shows a shimmer until both transcription and expansion finish.
+- Transcript and transaction drafts use BudgetWise cards and income/expense
+  colors. The existing validation and explicit confirmation remain in use.
+- Strict Flutter analysis passed. A muted emulator capture verified automatic
+  recording and the transition to expanded review. No transaction was saved.
