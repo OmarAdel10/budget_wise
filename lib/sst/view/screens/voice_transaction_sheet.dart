@@ -959,63 +959,64 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final dotVisible =
         recording && (reduceMotion || milliseconds ~/ 500 % 2 == 0);
 
-    final controls = Padding(
-      padding: const EdgeInsets.only(
-        top: AppSpacing.xs,
-        left: AppSpacing.md,
-        right: AppSpacing.md,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: l10n.close,
-            onPressed: () => Navigator.of(context).pop(_savedCount),
-            icon: const Icon(Icons.close, color: Colors.white),
-          ),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                children: [
-                  AnimatedOpacity(
-                    opacity: dotVisible ? 1 : 0,
-                    duration: reduceMotion
-                        ? Duration.zero
-                        : const Duration(milliseconds: 140),
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.danger,
-                        shape: BoxShape.circle,
-                      ),
-                      child: SizedBox.square(dimension: 8),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Semantics(
-                    label: recording
-                        ? l10n.voiceRecording(milliseconds ~/ 1000)
-                        : null,
-                    excludeSemantics: recording,
-                    child: Text(
-                      '00:$seconds',
-                      style: AppTextStyles.heading2.copyWith(
-                        color: Colors.white,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    final controls = Row(
+      children: [
+        Expanded(
+          child: Center(
+            child: IconButton(
+              tooltip: l10n.close,
+              onPressed: () => Navigator.of(context).pop(_savedCount),
+              icon: const Icon(Icons.close, color: Colors.white),
             ),
           ),
-          IconButton(
-            tooltip: l10n.voiceStop,
-            color: Colors.white,
-            onPressed: recording ? _stop : null,
-            icon: const Icon(Icons.stop_rounded),
+        ),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              children: [
+                AnimatedOpacity(
+                  opacity: dotVisible ? 1 : 0,
+                  duration: reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 140),
+                  child: const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.danger,
+                      shape: BoxShape.circle,
+                    ),
+                    child: SizedBox.square(dimension: 8),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Semantics(
+                  label: recording
+                      ? l10n.voiceRecording(milliseconds ~/ 1000)
+                      : null,
+                  excludeSemantics: recording,
+                  child: Text(
+                    '00:$seconds',
+                    style: AppTextStyles.heading2.copyWith(
+                      color: Colors.white,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        ),
+        Expanded(
+          child: Center(
+            child: IconButton(
+              tooltip: l10n.voiceStop,
+              color: Colors.white,
+              onPressed: recording ? _stop : null,
+              icon: const Icon(Icons.stop_rounded),
+            ),
+          ),
+        ),
+      ],
     );
     final waveform = Semantics(
       label: l10n.voiceAudioLevel,
@@ -1025,25 +1026,40 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     );
 
     return LayoutBuilder(
-      builder: (_, bounds) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: math.min(48 + AppSpacing.xs, bounds.maxHeight),
-            child: controls,
-          ),
-          Expanded(
-            child: Align(
-              alignment: const Alignment(0, -.25),
-              child: SizedBox(
-                width: double.infinity,
-                height: bounds.maxHeight / 3,
+      builder: (_, bounds) {
+        final height = bounds.maxHeight;
+        final controlsHeight = math.min(kMinInteractiveDimension, height);
+        final controlsTop = (height * .30 - controlsHeight / 2).clamp(
+          0.0,
+          height - controlsHeight,
+        );
+        final controlsBottom = controlsTop + controlsHeight;
+        final waveformHeight = math.min(height / 3, height - controlsBottom);
+        final waveformTop = (height * .64 - waveformHeight / 2).clamp(
+          controlsBottom,
+          height - waveformHeight,
+        );
+
+        return Stack(
+          children: [
+            Positioned(
+              top: controlsTop,
+              height: controlsHeight,
+              left: AppSpacing.sm,
+              right: AppSpacing.sm,
+              child: controls,
+            ),
+            if (waveformHeight > 0)
+              Positioned(
+                top: waveformTop,
+                height: waveformHeight,
+                left: 0,
+                right: 0,
                 child: waveform,
               ),
-            ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
