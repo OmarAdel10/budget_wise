@@ -1,7 +1,3 @@
-import 'package:budget_wise/auth/view_model/auth_event.dart';
-import 'package:budget_wise/auth/view_model/auth_state.dart';
-import 'package:budget_wise/auth/view_model/auth_view_model.dart';
-
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/main_navigation/view/screens/main_screen.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
@@ -14,6 +10,7 @@ import 'package:budget_wise/shared/widgets/passcode_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class LocalAuthScreen extends StatefulWidget {
@@ -30,6 +27,8 @@ class _LocalAuthScreenState extends State<LocalAuthScreen>
   late final ValueNotifier<bool> _isErrorNotifier;
   late final ValueNotifier<bool> _isSuccessNotifier;
   bool _isBiometricTriggered = false;
+  bool _authenticating = false;
+  final _localAuth = LocalAuthentication();
   late AnimationController _shakeController;
   late Animation<double> _shakeAnimation;
 
@@ -70,13 +69,33 @@ class _LocalAuthScreenState extends State<LocalAuthScreen>
     }
   }
 
-  void _triggerBiometrics() {
-    context.read<AuthBloc>().add(
-      AuthEventLocalAuth(
-        localizedReason: context.l10n.biometricReason,
-        biometricNotAvailableErrorMessage: context.l10n.biometricNotAvailable,
-      ),
-    );
+  Future<void> _triggerBiometrics() async {
+    if (_authenticating || _isSuccessNotifier.value) return;
+    _authenticating = true;
+    final reason = context.l10n.biometricReason;
+    try {
+      final authenticated = await _localAuth.authenticate(
+        localizedReason: reason,
+        biometricOnly: true,
+      );
+      if (!mounted || !authenticated || _isSuccessNotifier.value) return;
+      _passcodeNotifier.value = '****';
+      _isSuccessNotifier.value = true;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (mounted) {
+        Navigator.of(context).pushReplacementNamed(MainScreen.routeName);
+      }
+    } on Exception {
+      if (mounted) {
+        AppToast.show(
+          context,
+          type: AppToastType.error,
+          title: context.l10n.biometricNotAvailable,
+        );
+      }
+    } finally {
+      _authenticating = false;
+    }
   }
 
   void _onDigitPressed(String digit) {
@@ -139,95 +158,82 @@ class _LocalAuthScreenState extends State<LocalAuthScreen>
       (bloc) => bloc.state.model.useBiometrics,
     );
 
-    return BlocListener<AuthBloc, AuthState>(
-      listener: (context, state) async {
-        if (state is AuthStateSuccess) {
-          // Fill circles visually on biometric success
-          _passcodeNotifier.value = '****';
-          _isSuccessNotifier.value = true;
-          await Future.delayed(const Duration(milliseconds: 300));
-          if (context.mounted) {
-            Navigator.of(context).pushReplacementNamed(MainScreen.routeName);
-          }
-        }
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.primaryBackground,
-        body: SafeArea(
-          child: Column(
-            children: [
-              const Spacer(),
-              const Icon(
-                PhosphorIconsRegular.lock,
-                size: 80,
-                color: AppColors.primaryAccent,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(context.l10n.enterPasscode, style: AppTextStyles.heading2),
-              const SizedBox(height: AppSpacing.xl),
-              ValueListenableBuilder<String>(
-                valueListenable: _passcodeNotifier,
-                builder: (context, passcode, child) {
-                  return ValueListenableBuilder<bool>(
-                    valueListenable: _isErrorNotifier,
-                    builder: (context, isError, child) {
-                      return ValueListenableBuilder<bool>(
-                        valueListenable: _isSuccessNotifier,
-                        builder: (context, isSuccess, child) {
-                          return AnimatedBuilder(
-                            animation: _shakeAnimation,
-                            builder: (context, child) {
-                              return Transform.translate(
-                                offset: Offset(_shakeAnimation.value, 0),
-                                child: PasscodeIndicator(
-                                  inputLength: passcode.length,
-                                  isError: isError,
-                                  isSuccess: isSuccess,
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
-                  );
-                },
-              ),
-              const Spacer(),
-              ValueListenableBuilder<bool>(
-                valueListenable: _isSuccessNotifier,
-                builder: (context, success, child) {
-                  if (success) {
-                    return SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        color: AppColors.primaryAccent.withValues(alpha: 0.7),
-                        strokeWidth: 3,
-                      ),
+    return Scaffold(
+      backgroundColor: AppColors.primaryBackground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const Spacer(),
+            const Icon(
+              PhosphorIconsRegular.lock,
+              size: 80,
+              color: AppColors.primaryAccent,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(context.l10n.enterPasscode, style: AppTextStyles.heading2),
+            const SizedBox(height: AppSpacing.xl),
+            ValueListenableBuilder<String>(
+              valueListenable: _passcodeNotifier,
+              builder: (context, passcode, child) {
+                return ValueListenableBuilder<bool>(
+                  valueListenable: _isErrorNotifier,
+                  builder: (context, isError, child) {
+                    return ValueListenableBuilder<bool>(
+                      valueListenable: _isSuccessNotifier,
+                      builder: (context, isSuccess, child) {
+                        return AnimatedBuilder(
+                          animation: _shakeAnimation,
+                          builder: (context, child) {
+                            return Transform.translate(
+                              offset: Offset(_shakeAnimation.value, 0),
+                              child: PasscodeIndicator(
+                                inputLength: passcode.length,
+                                isError: isError,
+                                isSuccess: isSuccess,
+                              ),
+                            );
+                          },
+                        );
+                      },
                     );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-              const Spacer(),
-              NumericKeypad(
-                onDigitPressed: _onDigitPressed,
-                onBackspacePressed: _onBackspacePressed,
-                leftButton: useBiometrics
-                    ? IconButton(
-                        icon: const Icon(
-                          PhosphorIconsRegular.fingerprint,
-                          color: AppColors.primaryAccent,
-                          size: 32,
-                        ),
-                        onPressed: _triggerBiometrics,
-                      )
-                    : null,
-              ),
-              const SizedBox(height: AppSpacing.xxl),
-            ],
-          ),
+                  },
+                );
+              },
+            ),
+            const Spacer(),
+            ValueListenableBuilder<bool>(
+              valueListenable: _isSuccessNotifier,
+              builder: (context, success, child) {
+                if (success) {
+                  return SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryAccent.withValues(alpha: 0.7),
+                      strokeWidth: 3,
+                    ),
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+            const Spacer(),
+            NumericKeypad(
+              onDigitPressed: _onDigitPressed,
+              onBackspacePressed: _onBackspacePressed,
+              leftButton: useBiometrics
+                  ? IconButton(
+                      icon: const Icon(
+                        PhosphorIconsRegular.fingerprint,
+                        color: AppColors.primaryAccent,
+                        size: 32,
+                      ),
+                      onPressed: _triggerBiometrics,
+                    )
+                  : null,
+            ),
+            const SizedBox(height: AppSpacing.xxl),
+          ],
         ),
       ),
     );

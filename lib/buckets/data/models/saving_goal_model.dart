@@ -1,6 +1,6 @@
 import 'dart:convert';
+
 import 'package:budget_wise/shared/data/models/statistics_representable.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
@@ -96,11 +96,13 @@ class SavingGoalModel implements FinancialRepresentable {
   List<int>? _allDaysCache;
   List<int> get allDaysList {
     if (_allDaysCache != null) return _allDaysCache!;
-    if (method == SavingGoalMethod.custom) {
-      _allDaysCache = customAmounts.keys.toList()..sort();
-    } else {
-      _allDaysCache = List.generate(targetDays, (i) => i + 1);
-    }
+    _allDaysCache = {
+      ...completedDays.where((day) => day > 0),
+      if (method == SavingGoalMethod.custom)
+        ...customAmounts.keys
+      else
+        for (var day = 1; day <= targetDays; day++) day,
+    }.toList()..sort();
     return _allDaysCache!;
   }
 
@@ -200,24 +202,15 @@ class SavingGoalModel implements FinancialRepresentable {
       targetAmount: (map['targetAmount'] as num).toDouble(),
       currentAmount: (map['currentAmount'] as num).toDouble(),
       currency: map['currency'] as String,
-      targetDate: map['targetDate'] is Timestamp
-          ? (map['targetDate'] as Timestamp).toDate()
-          : DateTime.parse(map['targetDate'] as String),
+      targetDate: DateTime.parse(map['targetDate'] as String),
       colorValue: map['colorValue'] as int,
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.parse(map['createdAt'] as String),
-      updatedAt: map['updatedAt'] is Timestamp
-          ? (map['updatedAt'] as Timestamp).toDate()
-          : DateTime.parse(map['updatedAt'] as String),
+      createdAt: DateTime.parse(map['createdAt'] as String),
+      updatedAt: DateTime.parse(map['updatedAt'] as String),
       isSynced: map['isSynced'] as bool,
       completedDays: List<int>.from(map['completedDays'] ?? []),
       contributionDates:
           (map['contributionDates'] as Map<String, dynamic>?)?.map(
-            (k, v) => MapEntry(
-              int.parse(k),
-              v is Timestamp ? v.toDate() : DateTime.parse(v as String),
-            ),
+            (k, v) => MapEntry(int.parse(k), DateTime.parse(v as String)),
           ) ??
           {},
       method: SavingGoalMethod.values.firstWhere(

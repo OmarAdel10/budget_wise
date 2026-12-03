@@ -1,9 +1,9 @@
+import 'package:budget_wise/transaction/data/models/transaction_extensions.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
-import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
 import 'package:budget_wise/shared/utils/app_box_shadow.dart';
 import 'package:budget_wise/shared/utils/app_toast.dart';
@@ -21,7 +21,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
-import 'package:shimmer/shimmer.dart';
 
 class TransactionListItem extends StatelessWidget {
   final TransactionModel model;
@@ -39,10 +38,6 @@ class TransactionListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool hasLoggedIn = context.select<SettingsBloc, bool>(
-      (settingsBloc) => settingsBloc.state.model.hasLoggedIn,
-    );
-
     final accountTitle = context.select<AccountBloc, String>((accBloc) {
       final account = accBloc.state.accountsList
           .where((a) => a.id == model.accountId)
@@ -79,23 +74,25 @@ class TransactionListItem extends StatelessWidget {
     }
 
     Widget content = GestureDetector(
-      onTap: () => isRoot != null && !isRoot!
-          ? Navigator.of(context).push(
-              BottomSheetService.pageRoute(
-                child: (context) => AddTransactionBottomSheet(
-                  transactionToEdit: model,
-                  isRoot: isRoot ?? true,
-                ),
-              ),
-            )
-          : showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) =>
-                  AddTransactionBottomSheet(transactionToEdit: model),
-            ),
+      onTap: model.isManagedLedgerRow
+          ? null
+          : () => isRoot != null && !isRoot!
+                ? Navigator.of(context).push(
+                    BottomSheetService.pageRoute(
+                      child: (context) => AddTransactionBottomSheet(
+                        transactionToEdit: model,
+                        isRoot: isRoot ?? true,
+                      ),
+                    ),
+                  )
+                : showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (context) =>
+                        AddTransactionBottomSheet(transactionToEdit: model),
+                  ),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.sm),
@@ -176,33 +173,6 @@ class TransactionListItem extends StatelessWidget {
                     ),
                   ],
                 ),
-
-                // Sync text
-                hasLoggedIn
-                    ? AnimatedCrossFade(
-                        firstChild: Shimmer.fromColors(
-                          baseColor: AppColors.textSecondary,
-                          highlightColor: Colors.grey.shade100,
-                          enabled: true,
-                          child: Text(
-                            context.l10n.syncing,
-                            style: AppTextStyles.bodySmall.copyWith(
-                              letterSpacing: 2,
-                            ),
-                          ),
-                        ),
-                        secondChild: Text(
-                          context.l10n.synced,
-                          style: AppTextStyles.bodySmall.copyWith(
-                            letterSpacing: 2,
-                          ),
-                        ),
-                        crossFadeState: !model.isSynced
-                            ? CrossFadeState.showFirst
-                            : CrossFadeState.showSecond,
-                        duration: const Duration(milliseconds: 300),
-                      )
-                    : const SizedBox.shrink(),
               ],
             ),
 
@@ -234,7 +204,7 @@ class TransactionListItem extends StatelessWidget {
       ),
     );
 
-    if (onDelete != null) {
+    if (onDelete != null && !model.isManagedLedgerRow) {
       return Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Slidable(

@@ -46,16 +46,6 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
     });
 
-    on<SettingsEventLoggedIn>((event, emit) {
-      final newModel = state.model.copyWith(hasLoggedIn: true);
-      emit(SettingsStateSuccess(newModel, state.currencySymbol));
-    });
-
-    on<SettingsEventLoggedOut>((event, emit) {
-      final newModel = state.model.copyWith(hasLoggedIn: false);
-      emit(SettingsStateSuccess(newModel, state.currencySymbol));
-    });
-
     on<SettingsEventUpdateLastForegroundActivityDateTime>((event, emit) {
       final newModel = state.model.copyWith(
         lastForegroundActivityDateTime: event.dateTime,

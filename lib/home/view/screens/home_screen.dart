@@ -101,9 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = context.select<SettingsBloc, String>(
-      (bloc) => bloc.state.currencySymbol,
-    );
     final voiceOnMain =
         VoiceInput.isSupported &&
         context.select(
@@ -230,7 +227,7 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, state) => HomeStaticHeader(
                 totalIncome: state.model.totalIncome,
                 totalExpenses: state.model.totalExpenses,
-                currencySymbol: currencySymbol,
+                currencyCode: state.model.summaryCurrency,
               ),
             ),
             BlocSelector<

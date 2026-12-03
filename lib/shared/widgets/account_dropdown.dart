@@ -15,25 +15,30 @@ import '../constants/text_styles.dart';
 class AccountDropdown extends StatelessWidget {
   final ValueNotifier<String?> selectedAccountId;
   final ValueNotifier<String?>? selectedCurrency;
+  final bool Function(AccountModel)? accountFilter;
 
   const AccountDropdown({
     super.key,
     required this.selectedAccountId,
     this.selectedCurrency,
+    this.accountFilter,
   });
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<AccountBloc, AccountState>(
       builder: (context, state) {
+        final eligible = accountFilter == null
+            ? state.accountsList
+            : state.accountsList.where(accountFilter!).toList();
         if (selectedCurrency == null) {
-          return _buildDropdown(context, state.accountsList, null);
+          return _buildDropdown(context, eligible, null);
         }
 
         return ValueListenableBuilder<String?>(
           valueListenable: selectedCurrency!,
           builder: (context, currency, child) {
-            final accounts = state.accountsList
+            final accounts = eligible
                 .where((acc) => acc.currency == currency)
                 .toList();
             return _buildDropdown(context, accounts, currency);
@@ -57,7 +62,9 @@ class AccountDropdown extends StatelessWidget {
 
         if (!isSelectionValid && accountId != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            selectedAccountId.value = null;
+            if (context.mounted && selectedAccountId.value == accountId) {
+              selectedAccountId.value = null;
+            }
           });
         }
 

@@ -8,7 +8,6 @@ class SettingsModel extends Equatable {
   final bool localAuthEnabled;
   final String language;
   final bool isOnboardingCompleted;
-  final bool hasLoggedIn;
   final DateTime? lastForegroundActivityDateTime;
   final String defaultCurrency;
   final String? passcode;
@@ -33,7 +32,6 @@ class SettingsModel extends Equatable {
     this.localAuthEnabled = false,
     this.language = 'en',
     this.isOnboardingCompleted = false,
-    this.hasLoggedIn = false,
     this.lastForegroundActivityDateTime,
     this.defaultCurrency = 'EGP',
     this.passcode,
@@ -62,7 +60,6 @@ class SettingsModel extends Equatable {
     String? language,
     bool? isOnboardingCompleted,
     bool? isDataSyncSuccess,
-    bool? hasLoggedIn,
     DateTime? lastForegroundActivityDateTime,
     String? defaultCurrency,
     String? passcode,
@@ -89,7 +86,6 @@ class SettingsModel extends Equatable {
       language: language ?? this.language,
       isOnboardingCompleted:
           isOnboardingCompleted ?? this.isOnboardingCompleted,
-      hasLoggedIn: hasLoggedIn ?? this.hasLoggedIn,
       lastForegroundActivityDateTime:
           lastForegroundActivityDateTime ?? this.lastForegroundActivityDateTime,
       defaultCurrency: defaultCurrency ?? this.defaultCurrency,
@@ -132,7 +128,6 @@ class SettingsModel extends Equatable {
       'localAuthEnabled': localAuthEnabled,
       'language': language,
       'isOnboardingCompleted': isOnboardingCompleted,
-      'hasLoggedIn': hasLoggedIn,
       'lastForegroundActivityDateTime': lastForegroundActivityDateTime
           ?.toIso8601String(),
       'defaultCurrency': defaultCurrency,
@@ -162,7 +157,6 @@ class SettingsModel extends Equatable {
       localAuthEnabled: map['localAuthEnabled'] as bool,
       language: map['language'] as String,
       isOnboardingCompleted: map['isOnboardingCompleted'] as bool,
-      hasLoggedIn: map['hasLoggedIn'] as bool,
       lastForegroundActivityDateTime:
           map['lastForegroundActivityDateTime'] != null
           ? DateTime.parse(map['lastForegroundActivityDateTime'] as String)
@@ -208,7 +202,6 @@ class SettingsModel extends Equatable {
     localAuthEnabled,
     language,
     isOnboardingCompleted,
-    hasLoggedIn,
     lastForegroundActivityDateTime,
     defaultCurrency,
     passcode,

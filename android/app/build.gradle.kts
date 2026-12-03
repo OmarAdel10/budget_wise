@@ -2,11 +2,9 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services") apply false
 }
 
 val voiceBenchmark = providers.environmentVariable("BUDGETWISE_VOICE_BENCHMARK").orNull == "1"
-if (!voiceBenchmark) apply(plugin = "com.google.gms.google-services")
 
 android {
     namespace = "com.example.budget_wise"
@@ -68,9 +66,6 @@ dependencies {
     implementation("androidx.window:window:1.0.0")
     implementation("androidx.window:window-java:1.0.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
-    implementation("com.google.firebase:firebase-auth")
-    implementation("com.google.firebase:firebase-firestore")    
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.annotation:annotation:1.7.1")
 }

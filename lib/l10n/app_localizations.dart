@@ -467,7 +467,7 @@ abstract class AppLocalizations {
   /// No description provided for @onboardingDesc3.
   ///
   /// In en, this message translates to:
-  /// **'Create an account to sync your savings across devices and never lose progress.'**
+  /// **'Your budget stays on this device. Use Settings to export a CSV copy of your records.'**
   String get onboardingDesc3;
 
   /// No description provided for @onboardingDisclaimer.
@@ -2593,6 +2593,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please enter a valid amount'**
   String get invalidAmount;
+
+  /// No description provided for @cachedExchangeRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached exchange rate'**
+  String get cachedExchangeRate;
 
   /// No description provided for @conversionError.
   ///

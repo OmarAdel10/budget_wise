@@ -1,4 +1,7 @@
 import 'dart:math';
+import 'dart:async';
+import 'package:budget_wise/accounts/data/models/account_model.dart';
+import 'package:budget_wise/shared/widgets/account_dropdown.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
 import 'package:budget_wise/buckets/view_model/buckets_event.dart';
 import 'package:budget_wise/buckets/view_model/buckets_view_model.dart';
@@ -36,6 +39,8 @@ class AddSavingGoalScreen extends StatefulWidget {
 
 class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
   final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+  String? _draftId;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _daysController = TextEditingController();
@@ -88,7 +93,16 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
   }
 
   void _updateCalculations() {
-    if (_selectedMethodNotifier.value == SavingGoalMethod.custom) return;
+    if (_selectedMethodNotifier.value == SavingGoalMethod.custom) {
+      _targetAmountNotifier.value =
+          double.tryParse(_amountController.text.replaceAll(',', '')) ?? 0;
+      final days = int.tryParse(_daysController.text) ?? 0;
+      _targetDaysNotifier.value = days;
+      if (days > 0) {
+        _targetDateNotifier.value = DateTime.now().add(Duration(days: days));
+      }
+      return;
+    }
 
     if (_isByAmountNotifier.value) {
       // Amount -> Days
@@ -230,12 +244,12 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
                     GoalNameInput(controller: _nameController),
                     const SizedBox(height: AppSpacing.lg),
 
-                    // Source Account Field
-                    // AccountField(
-                    //   // iconBackgroundColor: AppColors.primaryAccent,
-                    //   selectedAccountIdNotifier:
-                    //       _selectedSourceAccountIdNotifier,
-                    // ),
+                    AccountDropdown(
+                      selectedAccountId: _selectedSourceAccountIdNotifier,
+                      selectedCurrency: _selectedCurrency,
+                      accountFilter: (account) =>
+                          account.accountType != AccountType.gold,
+                    ),
                     const SizedBox(height: AppSpacing.lg),
 
                     // Target Amount Input
@@ -256,7 +270,9 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
                       controller: _daysController,
                       focusNode: _daysFocusNode,
                       onChanged: () {
-                        if (!_isByAmountNotifier.value) {
+                        if (!_isByAmountNotifier.value ||
+                            _selectedMethodNotifier.value ==
+                                SavingGoalMethod.custom) {
                           _updateCalculations();
                         }
                       },
@@ -349,6 +365,7 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     CustomButton(
                       text: context.l10n.createGoal,
+                      isLoading: _saving,
                       onPressed: _submit,
                     ),
                   ]),
@@ -361,13 +378,14 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_saving) return;
+    _updateCalculations();
     if (_formKey.currentState!.validate()) {
       final amount = _targetAmountNotifier.value;
       final days = _targetDaysNotifier.value;
 
-      if (amount <= 0 && _isByAmountNotifier.value) return;
-      if (days <= 0 && !_isByAmountNotifier.value) return;
+      if (!amount.isFinite || amount <= 0 || days <= 0) return;
 
       if (_selectedSourceAccountIdNotifier.value == null) {
         AppToast.show(
@@ -379,7 +397,7 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
       }
 
       final model = SavingGoalModel(
-        id: const Uuid().v4(),
+        id: _draftId ??= const Uuid().v4(),
         name: _nameController.text.trim(),
         targetAmount: amount,
         targetDays: days,
@@ -393,8 +411,25 @@ class _AddSavingGoalScreenState extends State<AddSavingGoalScreen> {
         sourceAccountId: _selectedSourceAccountIdNotifier.value!,
       );
 
-      context.read<BucketsBloc>().add(BucketsEventCreateGoal(model: model));
-      Navigator.pop(context);
+      final completion = Completer<void>();
+      setState(() => _saving = true);
+      context.read<BucketsBloc>().add(
+        BucketsEventCreateGoal(model: model, completer: completion),
+      );
+      try {
+        await completion.future;
+        if (mounted) Navigator.pop(context);
+      } catch (_) {
+        if (mounted) {
+          AppToast.show(
+            context,
+            type: AppToastType.error,
+            title: context.l10n.operationFailed,
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
     }
   }
 }

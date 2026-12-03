@@ -3,7 +3,9 @@ import 'package:budget_wise/accounts/view_model/account_state.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/home/view_model/home_event.dart';
 import 'package:budget_wise/home/view_model/home_view_model.dart';
+import 'package:budget_wise/home/view/widgets/home_balance_format.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
+import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/settings/view/widgets/bottom_sheets/accounts_bottom_sheet.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
@@ -13,11 +15,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class HomeTopSheet extends StatelessWidget {
-  final Function(String, double, IconData) ontap;
-  const HomeTopSheet({super.key, required this.ontap});
+  const HomeTopSheet({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final defaultCurrency = context.select<SettingsBloc, String>(
+      (bloc) => bloc.state.model.defaultCurrency,
+    );
     return Container(
       padding: EdgeInsets.only(
         top: MediaQuery.of(context).padding.top + AppSpacing.md,
@@ -75,17 +79,14 @@ class HomeTopSheet extends StatelessWidget {
                         context.read<HomeBloc>().add(
                           const HomeEventChangeAccountFilter(null),
                         );
-                        ontap(
-                          context.l10n.allAccounts,
-                          accountState.netWorth,
-                          PhosphorIconsBold.wallet,
-                        );
                         Navigator.pop(context);
                       },
                       child: AssetItem.selectable(
                         icon: PhosphorIconsBold.wallet,
-                        title: context.l10n.allAccounts,
-                        amount: '${accountState.netWorth}',
+                        title: '${context.l10n.allAccounts} ($defaultCurrency)',
+                        amount: homeMoney(context, defaultCurrency).format(
+                          accountState.balanceInCurrency(defaultCurrency),
+                        ),
                         isSelected:
                             context
                                 .watch<HomeBloc>()
@@ -101,17 +102,12 @@ class HomeTopSheet extends StatelessWidget {
                           context.read<HomeBloc>().add(
                             HomeEventChangeAccountFilter(account.id),
                           );
-                          ontap(
-                            account.title,
-                            account.balance,
-                            account.accountIcon,
-                          );
                           Navigator.pop(context);
                         },
                         child: AssetItem.selectable(
                           icon: account.accountIcon,
                           title: account.title,
-                          amount: '${account.balance}',
+                          amount: homeAccountBalance(context, account),
                           isSelected:
                               context
                                   .watch<HomeBloc>()

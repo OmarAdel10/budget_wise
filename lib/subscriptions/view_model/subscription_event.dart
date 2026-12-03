@@ -12,8 +12,6 @@ abstract class SubscriptionEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class SubscriptionsLoadRequested extends SubscriptionEvent {}
-
 class SubscriptionAdded extends SubscriptionEvent {
   final SubscriptionModel subscription;
   const SubscriptionAdded(this.subscription);

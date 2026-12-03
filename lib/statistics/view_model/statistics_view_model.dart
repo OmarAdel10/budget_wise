@@ -1,3 +1,4 @@
+import 'package:budget_wise/buckets/data/models/savings_movement.dart';
 import 'dart:async';
 
 import 'package:budget_wise/buckets/view_model/buckets_view_model.dart';
@@ -134,9 +135,10 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
       Map<K, double> amounts,
       List<double> trend,
       K key,
-      TransactionModel transaction,
-    ) {
-      final amount = transaction.transactionAmount;
+      TransactionModel transaction, {
+      int direction = 1,
+    }) {
+      final amount = transaction.transactionAmount * direction;
       amounts.update(
         key,
         (previous) => previous + amount,
@@ -152,10 +154,18 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
         continue;
       }
       if (isSavingsContribution(transaction)) {
-        if (transaction.type == TransactionType.income) {
-          // The receiving ledger leg represents the contribution once.
-          final accountId = transaction.accountId;
-          add(savingAmounts, savingTrend, accountId, transaction);
+        final reversal = SavingsMovement.isReversalLeg(transaction);
+        final goalLeg = reversal
+            ? TransactionType.expense
+            : TransactionType.income;
+        if (transaction.type == goalLeg) {
+          add(
+            savingAmounts,
+            savingTrend,
+            transaction.accountId,
+            transaction,
+            direction: reversal ? -1 : 1,
+          );
         }
         continue;
       }
@@ -227,7 +237,12 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
 
     final savingBreakdown = <FinancialBreakdownItem>[];
     var unlinkedSavings = 0.0;
+    final savingMovementMagnitude = savingAmounts.values.fold(
+      0.0,
+      (total, amount) => total + amount.abs(),
+    );
     for (final entry in savingAmounts.entries) {
+      if (entry.value == 0) continue;
       final matches = goals.where(
         (goal) =>
             goal.savingAccountId.isNotEmpty &&
@@ -240,20 +255,20 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
             source: matches.single,
             sourceType: StatisticsSourceType.savings,
             amount: entry.value,
-            percentage: entry.value / saved * 100,
+            percentage: entry.value.abs() / savingMovementMagnitude * 100,
           ),
         );
       } else {
         unlinkedSavings += entry.value;
       }
     }
-    if (unlinkedSavings > 0) {
+    if (unlinkedSavings != 0) {
       savingBreakdown.add(
         _fallback(
           savingsLabel,
           Icons.savings_outlined,
           unlinkedSavings,
-          saved,
+          savingMovementMagnitude,
           month,
         ),
       );
@@ -335,7 +350,7 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
     ),
     sourceType: StatisticsSourceType.category,
     amount: amount,
-    percentage: amount / total * 100,
+    percentage: amount.abs() / total * 100,
   );
 
   static List<FinancialBreakdownItem> _sorted(
@@ -345,10 +360,8 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
     ..sort(switch (type) {
       StatisticsSorting.highestAmount => (a, b) => b.amount.compareTo(a.amount),
       StatisticsSorting.lowestAmount => (a, b) => a.amount.compareTo(b.amount),
-      StatisticsSorting.alphabetical => (
-        a,
-        b,
-      ) => a.source.financialTitle.compareTo(b.source.financialTitle),
+      StatisticsSorting.alphabetical =>
+        (a, b) => a.source.financialTitle.compareTo(b.source.financialTitle),
     });
 
   @override

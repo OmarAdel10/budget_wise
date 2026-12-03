@@ -33,7 +33,11 @@ class SavingDayItem extends StatelessWidget {
           _showCustomAmountSheet(context, goal, dayNum);
         } else {
           context.read<BucketsBloc>().add(
-            BucketsEventToggleDayContribution(goalId: goal.id, day: dayNum),
+            BucketsEventToggleDayContribution(
+              goalId: goal.id,
+              day: dayNum,
+              expectedCompleted: isCompleted,
+            ),
           );
         }
       },
@@ -113,8 +117,10 @@ class SavingDayItem extends StatelessWidget {
     SavingGoalModel goal,
     int day,
   ) {
-    final controller = TextEditingController();
-    showModalBottomSheet(
+    final controller = TextEditingController(
+      text: isCompleted ? amount.toString() : '',
+    );
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -137,15 +143,19 @@ class SavingDayItem extends StatelessWidget {
             CustomTextField(
               hintText: context.l10n.enterAmount,
               controller: controller,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               suffixIcon: CloseButton(onPressed: controller.clear),
             ),
             const SizedBox(height: 20),
             CustomButton(
               text: context.l10n.saveContribution,
               onPressed: () {
-                final val = double.tryParse(controller.text) ?? 0;
-                if (val > 0) {
+                final val = double.tryParse(controller.text.trim());
+                if (val != null &&
+                    val.isFinite &&
+                    (val > 0 || val == 0 && isCompleted)) {
                   context.read<BucketsBloc>().add(
                     BucketsEventUpdateCustomAmount(
                       goalId: goal.id,
@@ -161,6 +171,6 @@ class SavingDayItem extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:developer';
+
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:workmanager/workmanager.dart';
@@ -10,15 +11,15 @@ class BackgroundTasks {
   static const String morningCheckTask = "morningCheckTask";
   static const String periodicBalanceCheckTask = "periodicBalanceCheckTask";
 
-  static void initialize() {
-    Workmanager().initialize(callbackDispatcher);
+  static Future<void> initialize() async {
+    await Workmanager().initialize(callbackDispatcher);
     // Retire the job name used by the old, network-provisioned voice model.
-    Workmanager().cancelByUniqueName("stt_download_unique");
+    await Workmanager().cancelByUniqueName("stt_download_unique");
   }
 
-  static void scheduleTasks() {
+  static Future<void> scheduleTasks() async {
     // Periodic check every 3 hours
-    Workmanager().registerPeriodicTask(
+    await Workmanager().registerPeriodicTask(
       "1",
       periodicBalanceCheckTask,
       frequency: const Duration(hours: 3),
@@ -26,10 +27,10 @@ class BackgroundTasks {
     );
 
     // Morning check (One-off that schedules itself for tomorrow)
-    _scheduleNextMorningCheck();
+    await _scheduleNextMorningCheck();
   }
 
-  static void _scheduleNextMorningCheck() {
+  static Future<void> _scheduleNextMorningCheck() {
     final now = DateTime.now();
     var scheduledDate = DateTime(now.year, now.month, now.day, 9, 0); // 9:00 AM
     if (scheduledDate.isBefore(now)) {
@@ -38,7 +39,7 @@ class BackgroundTasks {
 
     final delay = scheduledDate.difference(now);
 
-    Workmanager().registerOneOffTask(
+    return Workmanager().registerOneOffTask(
       "morning_check_unique",
       morningCheckTask,
       initialDelay: delay,

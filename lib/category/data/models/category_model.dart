@@ -2,7 +2,6 @@
 import 'dart:convert';
 
 import 'package:budget_wise/shared/data/models/statistics_representable.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
@@ -85,12 +84,8 @@ class CategoryModel implements FinancialRepresentable {
       isSynced: map['isSynced'] as bool,
       isDefault: map['isDefault'] as bool? ?? false,
       isSystem: map['isSystem'] as bool? ?? false,
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.parse(map['createdAt'] as String),
-      updatedAt: map['updatedAt'] is Timestamp
-          ? (map['updatedAt'] as Timestamp).toDate()
-          : DateTime.parse(map['updatedAt'] as String),
+      createdAt: DateTime.parse(map['createdAt'] as String),
+      updatedAt: DateTime.parse(map['updatedAt'] as String),
     );
   }
 

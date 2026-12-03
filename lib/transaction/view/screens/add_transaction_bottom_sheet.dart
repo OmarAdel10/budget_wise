@@ -66,7 +66,6 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
   late final ValueNotifier<TransactionType> _selectedType;
   final FocusNode _descriptionFocusNode = FocusNode();
   final ValueNotifier<bool> _isBudgetWarningShown = ValueNotifier(false);
-  double _convertedAmount = 0.0;
   bool get _isEditMode => widget.transactionToEdit != null;
   final ValueNotifier<bool> _canSave = ValueNotifier(true);
   final ValueNotifier<bool> _includeFee = ValueNotifier(false);
@@ -251,7 +250,13 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
   }
 
   void _onDelete() {
-    _saveService.deleteTransaction(widget.transactionToEdit!.id);
+    final existing = widget.transactionToEdit!;
+    if (_hasHistoricalCurrencyMismatch(existing)) {
+      _showCurrencyMismatch();
+      return;
+    }
+
+    _saveService.deleteTransaction(existing.id);
 
     AppToast.show(
       context,
@@ -259,6 +264,18 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       title: context.l10n.transactionDeletedSuccessfully,
     );
     Navigator.of(context, rootNavigator: true).pop();
+  }
+
+  bool _hasHistoricalCurrencyMismatch(TransactionModel transaction) => context
+      .read<TransactionBloc>()
+      .hasAccountCurrencyMismatch(transaction, includeTransferGroup: true);
+
+  void _showCurrencyMismatch() {
+    AppToast.show(
+      context,
+      type: AppToastType.error,
+      title: context.l10n.voiceCurrencyMismatch,
+    );
   }
 
   bool _isSavingOrSubscriptionCategory() {
@@ -314,16 +331,20 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       return;
     }
 
-    // If editing, delete the old transaction first
-    if (_isEditMode) {
-      _saveService.deleteTransaction(widget.transactionToEdit!.id);
-    }
-
     final fromAccount = context
         .read<AccountBloc>()
         .state
         .accountsList
         .firstWhere((a) => a.id == _fromAccountId.value);
+    if (fromAccount.currency != defaultCashAccount.currency) {
+      _showCurrencyMismatch();
+      return;
+    }
+
+    // If editing, delete the old transaction first
+    if (_isEditMode) {
+      _saveService.deleteTransaction(widget.transactionToEdit!.id);
+    }
 
     final fromDesc = 'ATM Withdrawal - ${fromAccount.title}';
     final toDesc = 'Cash Deposit - ATM Withdrawal';
@@ -457,23 +478,12 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       }
     }
 
-    final selectedAccount = context
-        .read<AccountBloc>()
-        .state
-        .accountsList
-        .firstWhere((a) => a.id == _fromAccountId.value);
-
-    final finalAmountForAccount =
-        (_selectedCurrency.value == selectedAccount.currency)
-        ? saveAmount
-        : _convertedAmount;
-
     if (_isEditMode &&
         (_selectedType.value == TransactionType.transfer ||
             _isAccountTransfer)) {
       _saveService.updateTransfer(
         existing: widget.transactionToEdit!,
-        amount: finalAmountForAccount,
+        amount: saveAmount,
         notes: _notesController.text.trim(),
         date: _selectedDate.value,
       );
@@ -495,9 +505,9 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       _saveService.saveTransfer(
         fromAccountId: _fromAccountId.value!,
         toAccountId: _toAccountId.value!,
-        amount: finalAmountForAccount,
+        amount: saveAmount,
         fromCurrency: fromAccount.currency,
-        destinationAmount: finalAmountForAccount,
+        destinationAmount: saveAmount,
         destinationCurrency: toAccount.currency,
         date: _selectedDate.value,
         notes: _notesController.text.trim(),
@@ -516,7 +526,7 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
         type: _selectedType.value,
         amount: amount,
         feeAmount: feeAmount,
-        convertedAmount: finalAmountForAccount,
+        convertedAmount: saveAmount,
         currency: _selectedCurrency.value ?? defaultCurrencySymbol,
         categoryId: _selectedCategoryId.value,
         accountId: _fromAccountId.value!,
@@ -558,7 +568,7 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     final amountText = _amountController.text.replaceAll(',', '').trim();
     final amount = double.tryParse(amountText);
 
-    if (amount == null || amount <= 0) {
+    if (amount == null || !amount.isFinite || amount <= 0) {
       AppToast.show(
         context,
         type: AppToastType.error,
@@ -635,6 +645,22 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
         _canSave.value = false;
         return;
       }
+    }
+
+    final accounts = context.read<AccountBloc>().state.accountsList;
+    final source = accounts.firstWhere(
+      (account) => account.id == _fromAccountId.value,
+    );
+    final destination = accounts
+        .where((account) => account.id == _toAccountId.value)
+        .firstOrNull;
+    final existing = widget.transactionToEdit;
+    if (_selectedCurrency.value != source.currency ||
+        (_selectedType.value == TransactionType.transfer &&
+            destination?.currency != source.currency) ||
+        (existing != null && _hasHistoricalCurrencyMismatch(existing))) {
+      _showCurrencyMismatch();
+      return;
     }
 
     _canSave.value = true;
@@ -718,7 +744,6 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
                 isBalanceAdjustment: _isBalanceAdjustment,
                 isAccountTransfer: _isAccountTransfer,
                 defaultCurrencySymbol: defaultCurrencySymbol,
-                onConvertedAmountChanged: (val) => _convertedAmount = val,
                 categoryTitleNotifier: _categoryTitleNotifier,
                 categoryIconNotifier: _categoryIconNotifier,
                 categoryIsSelectedNotifier: _categoryIsSelectedNotifier,
@@ -755,7 +780,6 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
       isBalanceAdjustment: _isBalanceAdjustment,
       isAccountTransfer: _isAccountTransfer,
       defaultCurrencySymbol: defaultCurrencySymbol,
-      onConvertedAmountChanged: (val) => _convertedAmount = val,
       categoryTitleNotifier: _categoryTitleNotifier,
       categoryIconNotifier: _categoryIconNotifier,
       categoryIsSelectedNotifier: _categoryIsSelectedNotifier,
@@ -792,7 +816,6 @@ class _TransactionFormBody extends StatelessWidget {
   final bool isBalanceAdjustment;
   final bool isAccountTransfer;
   final String defaultCurrencySymbol;
-  final ValueChanged<double> onConvertedAmountChanged;
   final ValueNotifier<String> categoryTitleNotifier;
   final ValueNotifier<IconData> categoryIconNotifier;
   final ValueNotifier<bool> categoryIsSelectedNotifier;
@@ -823,7 +846,6 @@ class _TransactionFormBody extends StatelessWidget {
     required this.isBalanceAdjustment,
     required this.isAccountTransfer,
     required this.defaultCurrencySymbol,
-    required this.onConvertedAmountChanged,
     required this.categoryTitleNotifier,
     required this.categoryIconNotifier,
     required this.categoryIsSelectedNotifier,
@@ -1029,8 +1051,6 @@ class _TransactionFormBody extends StatelessWidget {
                                       amount: amount,
                                       fromCurrency: currency,
                                       toCurrency: account.currency,
-                                      onConvertedAmountChanged:
-                                          onConvertedAmountChanged,
                                     ),
                                   );
                                 },

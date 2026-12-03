@@ -1,8 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum TransactionType { income, expense, transfer }
 
 class TransactionModel {
@@ -77,17 +75,11 @@ class TransactionModel {
       accountId: map['accountId'] as String,
       toAccountId: map['toAccountId'] as String?,
       transferGroupId: map['transferGroupId'] as String?,
-      transactionDate: map['transactionDate'] is Timestamp
-          ? (map['transactionDate'] as Timestamp).toDate()
-          : DateTime.parse(map['transactionDate'] as String),
+      transactionDate: DateTime.parse(map['transactionDate'] as String),
       transactionNotes: map['transactionNotes'] as String?,
       isSynced: map['isSynced'] as bool,
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : DateTime.parse(map['createdAt'] as String),
-      updatedAt: map['updatedAt'] is Timestamp
-          ? (map['updatedAt'] as Timestamp).toDate()
-          : DateTime.parse(map['updatedAt'] as String),
+      createdAt: DateTime.parse(map['createdAt'] as String),
+      updatedAt: DateTime.parse(map['updatedAt'] as String),
       feeAmount: map['feeAmount'] is num ? map['feeAmount'].toDouble() : 0.0,
     );
   }

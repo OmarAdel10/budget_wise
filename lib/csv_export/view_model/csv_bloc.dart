@@ -93,7 +93,7 @@ class CsvBloc extends Bloc<CsvEvent, CsvState> {
       emit(const CsvLoading('Importing items...'));
 
       final now = DateTime.now();
-      final userId = transactionBloc.authRepository.currentUser?.uid ?? '';
+      final userId = transactionBloc.ledgerOwnerId;
       int skippedCount = 0;
 
       final existingTransactionKeys = transactionBloc.state.transactionsList

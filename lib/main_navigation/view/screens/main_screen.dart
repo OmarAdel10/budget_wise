@@ -10,12 +10,8 @@ import 'package:budget_wise/buckets/view/screens/saving_goal_detail_screen.dart'
 import 'package:budget_wise/buckets/view/screens/buckets_screen.dart';
 import 'package:budget_wise/subscriptions/view/screens/subscription_details_screen.dart';
 import 'package:budget_wise/transaction/data/models/sms_draft_model.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
-import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/view/screens/category_detail_screen.dart';
-import 'package:budget_wise/category/view_model/category_event.dart';
-import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/transaction/view/screens/add_transaction_bottom_sheet.dart';
 import 'package:budget_wise/transaction/view/widgets/all_transactions_bottom_sheet.dart';
 import 'package:budget_wise/transaction/view/widgets/pending_sms_bottom_sheet.dart';
@@ -44,9 +40,6 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   final ValueNotifier<int> _currentIndexNotifier = ValueNotifier(0);
-  DateTime _lastSyncTime = DateTime.now();
-  final Duration _syncInterval = const Duration(minutes: 15);
-  Timer? _periodicCheckTimer;
   NotificationPending? _routedNotification;
   final SmsService _smsService = SmsService();
   final Map<int, Widget> _screenCache = {};
@@ -73,10 +66,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _performInitialSync();
       Future.microtask(() => _initSmsService());
       Future.microtask(() => _checkBackgroundSmsDrafts());
-      Future.microtask(() => _startPeriodicCheck());
 
       final pending = context.read<NotificationBloc>().state;
       if (pending is NotificationPending) {
@@ -162,7 +153,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _stopPeriodicCheck();
     _currentIndexNotifier.dispose();
     super.dispose();
   }
@@ -170,8 +160,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _triggerSyncIfNecessary();
-      _startPeriodicCheck();
       unawaited(context.read<SettingsBloc>().reconcileDailyReminder());
 
       // Targeted SMS scan for messages missed while app was inactive
@@ -196,7 +184,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _initSmsService(); // Re-initialize SMS service on resume to ensure listener is active
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
-      _stopPeriodicCheck();
       // Store current time when app leaves foreground
       context.read<SettingsBloc>().add(
         SettingsEventUpdateLastForegroundActivityDateTime(DateTime.now()),
@@ -258,51 +245,6 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } else {
       log("SMS permissions denied or setup failed.");
     }
-  }
-
-  void _performInitialSync() {
-    if (context.read<SettingsBloc>().state.model.hasLoggedIn &&
-        context.read<AuthRepository>().currentUser != null) {
-      context.read<TransactionBloc>().add(
-        const TransactionEventCheckAndSyncPending(),
-      );
-      context.read<CategoryBloc>().add(
-        const CategoryEventCheckAndSyncPending(),
-      );
-      context.read<AccountBloc>().add(const AccountEventCheckAndSyncPending());
-    }
-  }
-
-  void _triggerSyncIfNecessary() {
-    final now = DateTime.now();
-    if (now.difference(_lastSyncTime) >= _syncInterval) {
-      _performSync();
-      _lastSyncTime = now;
-    }
-  }
-
-  void _performSync() {
-    if (context.read<AuthRepository>().currentUser != null) {
-      context.read<TransactionBloc>().add(
-        const TransactionEventCheckAndSyncPending(),
-      );
-      context.read<CategoryBloc>().add(
-        const CategoryEventCheckAndSyncPending(),
-      );
-      context.read<AccountBloc>().add(const AccountEventCheckAndSyncPending());
-    }
-  }
-
-  void _startPeriodicCheck() {
-    _periodicCheckTimer?.cancel();
-    _periodicCheckTimer = Timer.periodic(const Duration(minutes: 3), (timer) {
-      _triggerSyncIfNecessary();
-    });
-  }
-
-  void _stopPeriodicCheck() {
-    _periodicCheckTimer?.cancel();
-    _periodicCheckTimer = null;
   }
 
   @override

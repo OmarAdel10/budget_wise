@@ -6,6 +6,15 @@ abstract class AccountState extends Equatable {
   final List<AccountModel> accountsList;
   const AccountState({required this.accountsList, required this.netWorth});
 
+  double balanceInCurrency(String currency) => accountsList
+      .where(
+        (account) =>
+            account.accountType != AccountType.gold &&
+            account.currency == currency &&
+            account.balance.isFinite,
+      )
+      .fold(0.0, (total, account) => total + account.balance);
+
   @override
   List<Object> get props => [accountsList];
 }

@@ -21,13 +21,7 @@ class MainActivity : FlutterFragmentActivity() {
 
         super.onCreate(savedInstanceState)
 
-        val startTime = System.currentTimeMillis()
-
-        // Tells Android to keep the splash screen visible until the flutter engine say so
-        splashScreen.setKeepOnScreenCondition { 
-          val elapsed = System.currentTimeMillis() - startTime
-          !isFlutterReady || elapsed < 1000L
-        }
+        splashScreen.setKeepOnScreenCondition { !isFlutterReady }
 
         // Exit Animation
         splashScreen.setOnExitAnimationListener { splashScreenView ->
@@ -87,9 +81,16 @@ class MainActivity : FlutterFragmentActivity() {
 
         // Set up the bridge between kotlin and flutter
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.budget_wise/init").setMethodCallHandler { call, result ->
-            if (call.method == "onFlutterReady") {
-                isFlutterReady = true
-                result.success(null)
+            when (call.method) {
+                "onFlutterReady" -> {
+                    isFlutterReady = true
+                    result.success(null)
+                }
+                "onLocalAppDrawn" -> {
+                    reportFullyDrawn()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
             }
         }
     }

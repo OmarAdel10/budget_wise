@@ -195,7 +195,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingDesc3 =>
-      'Create an account to sync your savings across devices and never lose progress.';
+      'Your budget stays on this device. Use Settings to export a CSV copy of your records.';
 
   @override
   String get onboardingDisclaimer =>
@@ -1325,6 +1325,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invalidAmount => 'Please enter a valid amount';
+
+  @override
+  String get cachedExchangeRate => 'Cached exchange rate';
 
   @override
   String get conversionError => 'Could not load exchange rates';

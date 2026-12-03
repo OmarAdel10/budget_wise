@@ -6,16 +6,13 @@ import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
 import 'package:budget_wise/l10n/app_localizations.dart';
 import 'package:budget_wise/settings/view_model/settings_state.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
-import 'package:budget_wise/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:budget_wise/subscriptions/data/utils/billing_utils.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_event.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_state.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:intl/intl.dart';
@@ -25,8 +22,7 @@ import 'package:budget_wise/notifications/data/repositories/notification_reposit
 
 class SubscriptionBloc
     extends HydratedBloc<SubscriptionEvent, SubscriptionState> {
-  final SubscriptionRepository subscriptionRepository;
-  final AuthRepository authRepository;
+  final String ledgerOwnerId;
   final SettingsBloc settingsBloc;
   final AccountBloc accountBloc;
   final TransactionBloc transactionBloc;
@@ -37,7 +33,6 @@ class SubscriptionBloc
   static const _reminderChannelId = 'subscription_alerts';
   static const _legacyReminderChannelId = 'subscription_transactions';
 
-  late final StreamSubscription<User?> _authSubscription;
   late final StreamSubscription<SettingsState> _settingsSubscription;
   Future<void> _reminderQueue = Future<void>.value();
   final _paymentsInProgress = <String>{};
@@ -47,18 +42,11 @@ class SubscriptionBloc
       settingsBloc.state.model.subscriptionNotificationsEnabled;
 
   SubscriptionBloc({
-    required this.subscriptionRepository,
-    required this.authRepository,
+    required this.ledgerOwnerId,
     required this.settingsBloc,
     required this.accountBloc,
     required this.transactionBloc,
   }) : super(const SubscriptionInitial()) {
-    _authSubscription = authRepository.authStateChanges.listen((user) {
-      if (user != null && settingsBloc.state.model.hasLoggedIn) {
-        add(SubscriptionsLoadRequested());
-      }
-    });
-
     var remindersEnabled = _remindersEnabled;
     _settingsSubscription = settingsBloc.stream.listen((settingsState) {
       final enabled =
@@ -70,51 +58,8 @@ class SubscriptionBloc
       }
     });
 
-    on<SubscriptionsLoadRequested>((event, emit) async {
-      emit(
-        SubscriptionLoading(
-          subscriptions: state.subscriptions,
-          totalMonthlySpend: state.totalMonthlySpend,
-        ),
-      );
-      try {
-        final remoteSubscriptions = await subscriptionRepository
-            .fetchAllSubscriptions();
-        final localMap = {for (var s in state.subscriptions) s.id: s};
-        final updatedList = <SubscriptionModel>[];
-
-        for (var remote in remoteSubscriptions) {
-          final local = localMap[remote.id];
-          if (local == null || remote.updatedAt.isAfter(local.updatedAt)) {
-            updatedList.add(remote);
-          } else {
-            updatedList.add(local);
-          }
-          localMap.remove(remote.id);
-        }
-        updatedList.addAll(localMap.values);
-
-        emit(
-          SubscriptionLoadSuccess(
-            subscriptions: updatedList,
-            totalMonthlySpend: _calculateTotalMonthlySpend(updatedList),
-          ),
-        );
-        _queueReminderReconciliation();
-      } catch (e) {
-        log('Failed to load subscriptions: $e');
-        emit(
-          SubscriptionError(
-            subscriptions: state.subscriptions,
-            totalMonthlySpend: state.totalMonthlySpend,
-            message: e.toString(),
-          ),
-        );
-      }
-    });
-
     on<SubscriptionAdded>((event, emit) async {
-      final userId = authRepository.currentUser?.uid ?? '';
+      final userId = ledgerOwnerId;
       final newSubscription = event.subscription.copyWith(
         id: event.subscription.id.isEmpty
             ? const Uuid().v4()
@@ -132,15 +77,6 @@ class SubscriptionBloc
       );
 
       _queueReminderReconciliation({newSubscription.id});
-
-      if (settingsBloc.state.model.hasLoggedIn) {
-        try {
-          await subscriptionRepository.addSubscription(newSubscription);
-          add(SubscriptionUpdated(newSubscription.copyWith(isSynced: true)));
-        } catch (e) {
-          log('Failed to sync added subscription: $e');
-        }
-      }
     });
 
     on<SubscriptionBulkCreate>((event, emit) async {
@@ -150,7 +86,7 @@ class SubscriptionBloc
           return;
         }
 
-        final userId = authRepository.currentUser?.uid ?? '';
+        final userId = ledgerOwnerId;
         final normalizedSubscriptions = <SubscriptionModel>[];
         final seenKeys = <String>{};
 
@@ -186,31 +122,6 @@ class SubscriptionBloc
           for (final subscription in normalizedSubscriptions) subscription.id,
         });
 
-        if (settingsBloc.state.model.hasLoggedIn &&
-            authRepository.currentUser != null) {
-          final syncedSubscriptions = normalizedSubscriptions
-              .map((subscription) => subscription.copyWith(isSynced: true))
-              .toList();
-          await subscriptionRepository.bulkAddSubscriptions(
-            syncedSubscriptions,
-          );
-
-          final syncedIds = syncedSubscriptions.map((s) => s.id).toSet();
-          final finalList = updatedList.map((subscription) {
-            if (syncedIds.contains(subscription.id)) {
-              return subscription.copyWith(isSynced: true);
-            }
-            return subscription;
-          }).toList();
-
-          emit(
-            SubscriptionLoadSuccess(
-              subscriptions: finalList,
-              totalMonthlySpend: _calculateTotalMonthlySpend(finalList),
-            ),
-          );
-        }
-
         event.completer?.complete();
       } catch (e) {
         event.completer?.completeError(e);
@@ -240,26 +151,6 @@ class SubscriptionBloc
       );
 
       _queueReminderReconciliation({updatedSubscription.id});
-
-      if (settingsBloc.state.model.hasLoggedIn &&
-          !event.subscription.isSynced) {
-        try {
-          await subscriptionRepository.updateSubscription(updatedSubscription);
-          // Recursively update to mark as synced without infinite loop
-          final synced = event.subscription.copyWith(isSynced: true);
-          final finalStateList = state.subscriptions
-              .map((s) => s.id == synced.id ? synced : s)
-              .toList();
-          emit(
-            SubscriptionLoadSuccess(
-              subscriptions: finalStateList,
-              totalMonthlySpend: _calculateTotalMonthlySpend(finalStateList),
-            ),
-          );
-        } catch (e) {
-          log('Failed to sync updated subscription: $e');
-        }
-      }
     });
 
     on<SubscriptionDeleted>((event, emit) async {
@@ -275,14 +166,6 @@ class SubscriptionBloc
       );
 
       _queueReminderReconciliation({event.id});
-
-      if (settingsBloc.state.model.hasLoggedIn) {
-        try {
-          await subscriptionRepository.deleteSubscription(event.id);
-        } catch (e) {
-          log('Failed to delete remote subscription: $e');
-        }
-      }
     });
 
     on<SubscriptionPaid>(_recordPayment);
@@ -370,20 +253,6 @@ class SubscriptionBloc
         );
         await HydratedBloc.storage.write(storageToken, toJson(state));
         _queueReminderReconciliation({sub.id});
-        if (settingsBloc.state.model.hasLoggedIn) {
-          unawaited(
-            subscriptionRepository.updateSubscription(updated).catchError((
-              Object error,
-              StackTrace stackTrace,
-            ) {
-              log(
-                'Could not sync subscription payment',
-                error: error,
-                stackTrace: stackTrace,
-              );
-            }),
-          );
-        }
       }
       event.completion.complete();
     } catch (error, stackTrace) {
@@ -422,7 +291,7 @@ class SubscriptionBloc
     final now = DateTime.now();
     return TransactionModel(
       id: id,
-      userId: authRepository.currentUser?.uid ?? '',
+      userId: ledgerOwnerId,
       description: '${subscription.name} Payment',
       transactionAmount: amount,
       transactionCurrency: currency,
@@ -564,7 +433,6 @@ class SubscriptionBloc
 
   @override
   Future<void> close() async {
-    await _authSubscription.cancel();
     await _settingsSubscription.cancel();
     await super.close();
     await _reminderQueue;
@@ -584,8 +452,9 @@ class SubscriptionBloc
   }
 
   String _subscriptionImportKey(SubscriptionModel subscription) {
-    final dateKey = DateFormat('yyyy-MM-dd')
-        .format(subscription.nextBillingDate);
+    final dateKey = DateFormat(
+      'yyyy-MM-dd',
+    ).format(subscription.nextBillingDate);
     return [
       subscription.name.toLowerCase(),
       subscription.amount.toStringAsFixed(2),

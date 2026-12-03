@@ -24,29 +24,6 @@ class CategoryEventUpdateCategory extends CategoryEvent {
   List<Object?> get props => [category];
 }
 
-class CategoryEventMarkSynced extends CategoryEvent {
-  final String categoryId;
-
-  const CategoryEventMarkSynced({required this.categoryId});
-
-  @override
-  List<Object?> get props => [categoryId];
-}
-
-class CategoryEventSyncUnsynced extends CategoryEvent {
-  const CategoryEventSyncUnsynced();
-
-  @override
-  List<Object?> get props => [];
-}
-
-class CategoryEventFetchAll extends CategoryEvent {
-  const CategoryEventFetchAll();
-
-  @override
-  List<Object?> get props => [];
-}
-
 class CategoryEventDeleteCategory extends CategoryEvent {
   final String categoryId;
 
@@ -54,20 +31,6 @@ class CategoryEventDeleteCategory extends CategoryEvent {
 
   @override
   List<Object?> get props => [categoryId];
-}
-
-class CategoryEventSyncPendingOnLogin extends CategoryEvent {
-  const CategoryEventSyncPendingOnLogin();
-
-  @override
-  List<Object?> get props => [];
-}
-
-class CategoryEventCheckAndSyncPending extends CategoryEvent {
-  const CategoryEventCheckAndSyncPending();
-
-  @override
-  List<Object?> get props => [];
 }
 
 class CategoryEventPreSeedDefaults extends CategoryEvent {
@@ -78,9 +41,11 @@ class CategoryEventPreSeedDefaults extends CategoryEvent {
 }
 
 class CategoryEventRefreshTotals extends CategoryEvent {
-  final List<TransactionModel> transactions;
+  final List<TransactionModel>? transactions;
 
   const CategoryEventRefreshTotals({required this.transactions});
+
+  const CategoryEventRefreshTotals.recalculate() : transactions = null;
 
   @override
   List<Object?> get props => [transactions];

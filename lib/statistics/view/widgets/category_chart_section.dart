@@ -84,7 +84,7 @@ class CategoryChartSection extends StatelessWidget {
                 radius: '50%',
                 dataSource: breakdown,
                 xValueMapper: (data, _) => data.source.financialTitle,
-                yValueMapper: (data, _) => data.amount,
+                yValueMapper: (data, _) => data.amount.abs(),
                 pointColorMapper: (data, index) {
                   //* if the model provides a colors (like Savings), use it!
                   if (data.source.financialColor != null) {
