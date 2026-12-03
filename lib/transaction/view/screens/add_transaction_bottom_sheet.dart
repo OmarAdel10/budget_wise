@@ -1,6 +1,5 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/buckets/view/screens/add_saving_goal_screen.dart';
-import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/main.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
@@ -71,7 +70,6 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
   final ValueNotifier<bool> _includeFee = ValueNotifier(false);
   final ValueNotifier<bool> _showFeeToggle = ValueNotifier(false);
   late final String defaultCurrencySymbol;
-  late final CategoryModel? _defaultCategory;
 
   late final AddTransactionSaveService _saveService;
 
@@ -186,17 +184,6 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
     if (_fromAccountId.value == null) {
       _accountTitleNotifier.value = context.l10n.selectAccount;
     }
-    _defaultCategory = context
-        .read<CategoryBloc>()
-        .state
-        .categoriesList
-        .where(
-          (cat) =>
-              cat.isDefault &&
-              cat.type == _selectedType.value &&
-              cat.categoryTitle == 'other',
-        )
-        .firstOrNull;
   }
 
   void _resetBudgetWarning() {
@@ -588,30 +575,6 @@ class _AddTransactionBottomSheetState extends State<AddTransactionBottomSheet>
           title: 'Cannot change amount',
         );
         _amountController.text = oldAmount.toStringAsFixed(2);
-        return;
-      }
-    }
-
-    if (_selectedType.value != TransactionType.transfer) {
-      if (_selectedCategoryId.value == null) {
-        AppToast.show(
-          context,
-          type: AppToastType.warning,
-          title:
-              'if there is no category selected, the "Other" category is auto selected',
-          description: 'press save button again to save the transaction',
-        );
-        if (_defaultCategory != null) {
-          _selectedCategoryId.value = _defaultCategory.id;
-        } else {
-          AppToast.show(
-            context,
-            type: AppToastType.warning,
-            title:
-                'there was a problem with the category auto selection, please select a category manually',
-          );
-          _canSave.value = false;
-        }
         return;
       }
     }

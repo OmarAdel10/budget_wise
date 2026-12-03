@@ -1,7 +1,6 @@
 import 'package:budget_wise/transaction/data/models/transaction_extensions.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
-import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/shared/data/services/bottom_sheet_service.dart';
@@ -45,14 +44,13 @@ class TransactionListItem extends StatelessWidget {
       return account?.title ?? context.l10n.noAccount;
     });
 
-    final category = context.select<CategoryBloc, CategoryModel>(
-      (catBloc) => (catBloc.state.categoriesList.firstWhere(
-        (cat) => cat.id == model.categoryId,
-        orElse: () => catBloc.state.categoriesList.first,
-      )),
+    final category = context.select<CategoryBloc, CategoryModel?>(
+      (catBloc) => catBloc.state.categoriesList
+          .where((cat) => cat.id == model.reportingCategoryId)
+          .firstOrNull,
     );
 
-    final accentColor = model.categoryId == SystemCategoryIds.accountTransfer
+    final accentColor = model.isInternalTransfer
         ? AppColors.transfer
         : model.type == TransactionType.income
         ? AppColors.income
@@ -60,16 +58,16 @@ class TransactionListItem extends StatelessWidget {
 
     String formatFriendlyDate() {
       final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final yesterday = today.subtract(const Duration(days: 1));
-      final dateToCheck = model.transactionDate;
+      final today = DateUtils.dateOnly(now);
+      final yesterday = DateTime(today.year, today.month, today.day - 1);
+      final dateToCheck = model.transactionDate.toLocal();
 
-      if (dateToCheck.day == today.day) {
-        return '${context.l10n.today}, ${DateFormat('hh:MM').format(dateToCheck)}';
-      } else if (dateToCheck.day == yesterday.day) {
-        return '${context.l10n.yesterday}, ${DateFormat('hh:MM').format(dateToCheck)}';
+      if (DateUtils.isSameDay(dateToCheck, today)) {
+        return '${context.l10n.today}, ${DateFormat('hh:mm').format(dateToCheck)}';
+      } else if (DateUtils.isSameDay(dateToCheck, yesterday)) {
+        return '${context.l10n.yesterday}, ${DateFormat('hh:mm').format(dateToCheck)}';
       } else {
-        return DateFormat('dd MMM, hh:MM').format(dateToCheck);
+        return DateFormat('dd MMM, hh:mm').format(dateToCheck);
       }
     }
 
@@ -108,7 +106,7 @@ class TransactionListItem extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             GenericIconContainer(
-              icon: category.categoryIcon,
+              icon: category?.categoryIcon ?? PhosphorIconsRegular.tag,
               color: accentColor,
               iconSize: 18,
               size: 36,
@@ -147,7 +145,8 @@ class TransactionListItem extends StatelessWidget {
 
                 // Category
                 Text(
-                  category.categoryTitle.toTitleCase(),
+                  category?.categoryTitle.toTitleCase() ??
+                      context.l10n.noCategory,
                   style: model.description != null
                       ? AppTextStyles.bodyMedium
                       : AppTextStyles.bodyLarge,

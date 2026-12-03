@@ -1,5 +1,4 @@
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
-import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
@@ -44,7 +43,7 @@ class AddTransactionSaveService {
         description: description?.isEmpty == true ? null : description,
         transactionAmount: amount,
         transactionCurrency: currency,
-        categoryId: categoryId,
+        categoryId: categoryId ?? '',
         accountId: accountId,
         toAccountId: toAccountId,
         transactionDate: date,
@@ -68,7 +67,7 @@ class AddTransactionSaveService {
         description: description?.isEmpty == true ? null : description,
         transactionAmount: amount,
         transactionCurrency: currency,
-        categoryId: categoryId ?? SystemCategoryIds.accountTransfer,
+        categoryId: categoryId ?? '',
         accountId: accountId,
         toAccountId: toAccountId,
         transactionDate: date,

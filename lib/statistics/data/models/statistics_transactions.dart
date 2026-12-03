@@ -1,3 +1,4 @@
+import 'package:budget_wise/subscriptions/data/utils/subscription_receipt_key.dart';
 import 'package:budget_wise/transaction/data/models/transaction_extensions.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 
@@ -5,10 +6,8 @@ bool isSavingsContribution(TransactionModel transaction) =>
     transaction.categoryId == 'saving_contribution';
 
 bool countsAsCashFlow(TransactionModel transaction) =>
-    transaction.type != TransactionType.transfer &&
-    !transaction.isSystemTransaction &&
-    !transaction.isTransferLeg &&
-    (transaction.toAccountId?.isEmpty ?? true) &&
+    !transaction.isBalanceAdjustment &&
+    !transaction.isInternalTransfer &&
     !isSavingsContribution(transaction);
 
 bool isStatisticsAmount(TransactionModel transaction) =>
@@ -42,7 +41,7 @@ String? recordedSubscriptionName(TransactionModel transaction) {
 String? recordedSubscriptionId(TransactionModel transaction) {
   final parts = transaction.id.split(':');
   if (parts.length != 3 ||
-      parts[0] != 'subscription-payment' ||
+      !transaction.id.startsWith(subscriptionReceiptPrefix) ||
       parts[1].isEmpty ||
       !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(parts[2])) {
     return null;

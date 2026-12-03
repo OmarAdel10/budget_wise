@@ -1,4 +1,5 @@
 import 'package:budget_wise/buckets/data/models/savings_movement.dart';
+import 'package:budget_wise/transaction/data/models/transaction_extensions.dart';
 import 'dart:async';
 
 import 'package:budget_wise/buckets/view_model/buckets_view_model.dart';
@@ -171,9 +172,19 @@ class StatisticsBloc extends Bloc<StatisticsEvent, StatisticsState> {
       }
       if (!countsAsCashFlow(transaction)) continue;
       if (transaction.type == TransactionType.income) {
-        add(incomeAmounts, incomeTrend, transaction.categoryId, transaction);
+        add(
+          incomeAmounts,
+          incomeTrend,
+          transaction.reportingCategoryId,
+          transaction,
+        );
       } else {
-        add(expenseAmounts, expenseTrend, transaction.categoryId, transaction);
+        add(
+          expenseAmounts,
+          expenseTrend,
+          transaction.reportingCategoryId,
+          transaction,
+        );
         final subscriptionId = recordedSubscriptionId(transaction);
         final subscriptionName = recordedSubscriptionName(transaction);
         if (subscriptionId != null || subscriptionName != null) {

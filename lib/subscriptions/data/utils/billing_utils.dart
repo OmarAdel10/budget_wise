@@ -1,7 +1,8 @@
 import 'package:budget_wise/subscriptions/data/models/billing_cycle.dart';
+import 'subscription_receipt_key.dart';
 
 class BillingUtils {
-  static const paymentReceiptPrefix = 'subscription-payment:';
+  static const paymentReceiptPrefix = subscriptionReceiptPrefix;
 
   /// The scheduled calendar date identifies the occurrence. The receipt itself
   /// uses the date when the payment was actually recorded.
