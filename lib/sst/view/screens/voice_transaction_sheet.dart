@@ -1401,32 +1401,38 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             ),
           if (_phase == _Phase.review) ...[
             SizedBox(
-              width: double.infinity,
+              width: MediaQuery.of(context).size.width - 40,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (!_hasSubmitted)
-                    SizedBox(
-                      width: 180,
-                      height: 48,
-                      child: CustomButton(
-                        text: l10n.voiceRecordAgain,
-                        type: CustomButtonType.secondary,
-                        onPressed: _start,
-                        enabled: !saving,
+                    Expanded(
+                      flex: 1,
+                      child: SizedBox(
                         height: 48,
+                        child: CustomButton(
+                          text: l10n.voiceRecordAgain,
+                          type: CustomButtonType.secondary,
+                          onPressed: _start,
+                          enabled: !saving,
+                          height: 48,
+                        ),
                       ),
                     ),
                   if (!_hasSubmitted && _drafts.isNotEmpty)
                     const SizedBox(width: 12),
                   if (_drafts.isNotEmpty)
                     Expanded(
-                      child: CustomButton(
-                        text: l10n.voiceConfirm(_drafts.length - _savedCount),
-                        onPressed: _save,
-                        enabled: canSave,
-                        isLoading: saving,
+                      flex: 2,
+                      child: SizedBox(
+                        width: (MediaQuery.of(context).size.width - 40) * 2 / 3,
                         height: 56,
+                        child: CustomButton(
+                          text: l10n.voiceConfirm(_drafts.length - _savedCount),
+                          onPressed: _save,
+                          enabled: canSave,
+                          isLoading: saving,
+                          height: 56,
+                        ),
                       ),
                     ),
                 ],
