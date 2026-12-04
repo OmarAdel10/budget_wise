@@ -1,9 +1,17 @@
+import 'package:string_similarity/string_similarity.dart';
+
+import '../parser/voice_amount.dart';
 import '../parser/voice_parser.dart';
 
 typedef VoiceCategoryCandidate<T> = ({T category, String title});
 
-const _aliases = {
-  ['food', 'food & dining', 'أكل', 'طعام', 'مطاعم']: [
+/// Conservative category aliases. Each label set maps a category identity to
+/// phrases that are strong evidence for that identity in Egyptian Arabic.
+///
+/// Keep these narrow: a hint must not be plausible evidence for another
+/// category group, otherwise the resolver would return an ambiguous match.
+const _aliases = <List<String>, List<String>>{
+  ['food', 'food & dining', 'أكل', 'الأكل', 'طعام', 'مطاعم']: [
     'أكل',
     'الأكل',
     'للأكل',
@@ -11,14 +19,38 @@ const _aliases = {
     'مطعم',
     'ساندوتش',
   ],
-  ['transportation', 'transport', 'مواصلات', 'النقل']: [
-    'مواصلات',
-    'أوبر',
+  ['fuel', 'petrol', 'car fuel', 'وقود', 'الوقود', 'بنزين', 'البنزين']: [
     'بنزين',
+    'البنزين',
+    'وقود',
+    'الوقود',
+  ],
+  ['transportation', 'transport', 'مواصلات', 'المواصلات', 'النقل']: [
+    'مواصلات',
+    'المواصلات',
+    'أوبر',
     'تاكسي',
     'مترو',
   ],
-  ['salary', 'المرتب', 'راتب']: ['المرتب', 'الراتب', 'راتبي'],
+  ['salary', 'مرتب', 'المرتب', 'راتب', 'الراتب', 'راتبي']: [
+    'مرتب',
+    'المرتب',
+    'راتب',
+    'الراتب',
+    'راتبي',
+    // Receipt + salary noun compounds. The noun hints above already cover the
+    // common forms; these make the intended phrase explicit and keep the
+    // alias table readable for ASR variants.
+    'اخدت مرتب',
+    'اخدت المرتب',
+    'اخذت مرتب',
+    'اخذت المرتب',
+    'اخت مرتب',
+    'اخت المرتب',
+    // Observed salary-receipt cue. Bare "ابط" is intentionally excluded so
+    // unrelated or unclear speech is never promoted to salary.
+    'ابطت',
+  ],
   ['utilities', 'bills', 'فواتير']: [
     'الكهربا',
     'الكهرباء',
@@ -29,19 +61,165 @@ const _aliases = {
   ['rent', 'إيجار']: ['الإيجار', 'إيجار'],
 };
 
+/// Words that describe the transaction rather than its category. Fuzzy
+/// matching must not treat these as category evidence.
+const _fuzzyIgnored = <String>{
+  // Transaction actions and income cues.
+  'صرفت',
+  'دفعت',
+  'اشتريت',
+  'جبت',
+  'طلبت',
+  'سددت',
+  'كلفني',
+  'كلفتني',
+  'قبضت',
+  'استلمت',
+  'كسبت',
+  'جالي',
+  'جاليلي',
+  'وصلني',
+  'استلمنا',
+  'قبضنا',
+  'اخذت',
+  'اخدت',
+  'ابط',
+  'ابطت',
+  'نزل',
+  'حولت',
+  'سحبت',
+  'اودعت',
+  'شحنت',
+  'حطيت',
+  'نقلت',
+  'سلفت',
+  'استلفت',
+  'اقترضت',
+  // Relative dates.
+  'النهارده',
+  'نهارده',
+  'اليوم',
+  'امبارح',
+  'مبارح',
+  'امس',
+  'بكره',
+  'بكرة',
+  'السبت',
+  'الاحد',
+  'الاتنين',
+  'الثلاثاء',
+  'التلات',
+  'الاربعاء',
+  'الاربع',
+  'الخميس',
+  'الجمعه',
+  // Generic transaction, account, and connector words.
+  'من',
+  'علي',
+  'في',
+  'مع',
+  'عشان',
+  'مقابل',
+  'كاش',
+  'نقدي',
+  'نقدا',
+  'حساب',
+  'الحساب',
+  'حسابي',
+  'بطاقه',
+  'البطاقه',
+  'بنك',
+  'البنك',
+  'محفظه',
+  'المحفظه',
+  'محفظتي',
+  'فيزا',
+  'الفيزا',
+  'كارت',
+  'الكارت',
+  'و',
+  'او',
+  'بس',
+  'لكن',
+  'لا',
+  'قصدي',
+  'ده',
+  'دي',
+  'دا',
+};
+
+const _fuzzyThreshold = 0.86;
+const _fuzzyMargin = 0.08;
+
 bool _containsPhrase(String text, String phrase) {
   final normalized = normalizeVoiceText(phrase);
   return normalized.isNotEmpty && ' $text '.contains(' $normalized ');
 }
 
+List<String> _meaningfulTokens(String text) {
+  return text
+      .split(' ')
+      .where((word) => word.length >= 3)
+      .where((word) => !_fuzzyIgnored.contains(word))
+      .where((word) => !isVoiceNumber(word))
+      .where((word) => !isVoiceCurrency(word))
+      .toList(growable: false);
+}
+
+({int matches, T? category}) _fuzzyMatch<T>(
+  String text,
+  List<VoiceCategoryCandidate<T>> candidates,
+) {
+  final tokens = _meaningfulTokens(text);
+  if (tokens.isEmpty) return (matches: 0, category: null);
+  final phrase = tokens.join(' ');
+
+  final scored = <({VoiceCategoryCandidate<T> item, double score})>[];
+  for (final item in candidates) {
+    final title = normalizeVoiceText(item.title);
+    if (title.isEmpty || _fuzzyIgnored.contains(title)) continue;
+
+    var score = phrase.similarityTo(title);
+    for (final token in tokens) {
+      final tokenScore = token.similarityTo(title);
+      if (tokenScore > score) score = tokenScore;
+    }
+    if (score >= _fuzzyThreshold) {
+      scored.add((item: item, score: score));
+    }
+  }
+
+  if (scored.isEmpty) return (matches: 0, category: null);
+  scored.sort((a, b) => b.score.compareTo(a.score));
+  final best = scored.first;
+  final close = scored
+      .where((entry) => best.score - entry.score < _fuzzyMargin)
+      .toList(growable: false);
+  if (close.length != 1) {
+    return (matches: close.length, category: null);
+  }
+  return (matches: 1, category: best.item.category);
+}
+
 ({String strategy, int matches, T? category}) matchVoiceCategory<T>({
   required String description,
+  String? source,
   required List<VoiceCategoryCandidate<T>> candidates,
 }) {
   final text = normalizeVoiceText(description);
+  // The parser removes a leading income cue from the description, so a clause
+  // such as "أبطت خمس تلاف جنيه" can arrive with an empty description. Use the
+  // full source only for alias evidence in that case; exact and fuzzy matching
+  // stay description-only to avoid treating account words as categories.
+  final aliasText = text.isEmpty && source != null
+      ? normalizeVoiceText(source)
+      : text;
+
+  // 1. Exact user-defined category name. This is always stronger than any
+  // alias or fuzzy result.
   final named = candidates
       .where((item) => _containsPhrase(text, item.title))
-      .toList();
+      .toList(growable: false);
   if (named.isNotEmpty) {
     return (
       strategy: 'exact_category_phrase',
@@ -50,17 +228,37 @@ bool _containsPhrase(String text, String phrase) {
     );
   }
 
-  final matches = candidates.where((item) {
-    final title = normalizeVoiceText(item.title);
-    return _aliases.entries.any(
-      (entry) =>
-          entry.key.any((label) => normalizeVoiceText(label) == title) &&
-          entry.value.any((hint) => _containsPhrase(text, hint)),
+  // 2. Explicit domain aliases.
+  final aliases = candidates
+      .where((item) {
+        final title = normalizeVoiceText(item.title);
+        return _aliases.entries.any(
+          (entry) =>
+              entry.key.any((label) => normalizeVoiceText(label) == title) &&
+              entry.value.any((hint) => _containsPhrase(aliasText, hint)),
+        );
+      })
+      .toList(growable: false);
+  if (aliases.isNotEmpty) {
+    return (
+      strategy: 'category_alias',
+      matches: aliases.length,
+      category: aliases.length == 1 ? aliases.single.category : null,
     );
-  }).toList();
+  }
+
+  // 3. Conservative fuzzy fallback for likely transcription errors. Only
+  // category-bearing words are compared, never amounts, currencies, dates,
+  // action verbs, or the raw transcript.
+  final fuzzy = _fuzzyMatch(text, candidates);
+  if (fuzzy.category != null) {
+    return (strategy: 'fuzzy_category', matches: 1, category: fuzzy.category);
+  }
   return (
-    strategy: 'category_alias',
-    matches: matches.length,
-    category: matches.length == 1 ? matches.single.category : null,
+    strategy: fuzzy.matches > 1
+        ? 'ambiguous_fuzzy_category'
+        : 'no_category_match',
+    matches: fuzzy.matches,
+    category: null,
   );
 }

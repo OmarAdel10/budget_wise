@@ -134,6 +134,7 @@ CategoryModel? suggestVoiceCategory(
 
   final match = matchVoiceCategory(
     description: draft.description,
+    source: draft.source,
     candidates: [
       for (final category in categories)
         (category: category, title: category.categoryTitle),

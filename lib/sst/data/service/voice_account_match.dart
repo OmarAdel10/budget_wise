@@ -1,4 +1,7 @@
+import 'package:string_similarity/string_similarity.dart';
+
 import '../../../accounts/data/data_source/account_constants.dart';
+import '../parser/voice_amount.dart';
 import '../parser/voice_parser.dart';
 
 typedef VoiceAccountCandidate<T> = ({
@@ -18,6 +21,76 @@ const _walletAliases = {
   'we': ['وي باي', 'وي كاش', 'محفظة وي'],
 };
 
+/// Words that describe the transaction rather than an account name. Fuzzy
+/// matching must not treat these as account evidence.
+const _accountFuzzyIgnored = <String>{
+  'صرفت',
+  'دفعت',
+  'اشتريت',
+  'جبت',
+  'طلبت',
+  'سددت',
+  'كلفني',
+  'كلفتني',
+  'قبضت',
+  'استلمت',
+  'كسبت',
+  'جالي',
+  'جاليلي',
+  'وصلني',
+  'استلمنا',
+  'قبضنا',
+  'اخذت',
+  'اخدت',
+  'ابط',
+  'ابطت',
+  'نزل',
+  'حولت',
+  'سحبت',
+  'اودعت',
+  'شحنت',
+  'حطيت',
+  'نقلت',
+  'سلفت',
+  'استلفت',
+  'اقترضت',
+  'النهارده',
+  'نهارده',
+  'اليوم',
+  'امبارح',
+  'مبارح',
+  'امس',
+  'بكره',
+  'بكرة',
+  'السبت',
+  'الاحد',
+  'الاتنين',
+  'الثلاثاء',
+  'التلات',
+  'الاربعاء',
+  'الاربع',
+  'الخميس',
+  'الجمعه',
+  'من',
+  'علي',
+  'في',
+  'مع',
+  'عشان',
+  'مقابل',
+  'و',
+  'او',
+  'بس',
+  'لكن',
+  'لا',
+  'قصدي',
+  'ده',
+  'دي',
+  'دا',
+};
+
+const _fuzzyThreshold = 0.86;
+const _fuzzyMargin = 0.08;
+
 bool _phrase(String text, String label) {
   final normalized = normalizeVoiceText(label);
   return normalized.isNotEmpty && ' $text '.contains(' $normalized ');
@@ -36,6 +109,78 @@ String? _providerId(String? label) {
     }
   }
   return null;
+}
+
+List<String> _accountTokens(String text, Set<String> genericLabels) {
+  return text
+      .split(' ')
+      .where((word) => word.length >= 3)
+      .where((word) => !genericLabels.contains(word))
+      .where((word) => !_accountFuzzyIgnored.contains(word))
+      .where((word) => !isVoiceNumber(word))
+      .where((word) => !isVoiceCurrency(word))
+      .toList(growable: false);
+}
+
+double _accountNameScore({
+  required String referencePhrase,
+  required List<String> referenceTokens,
+  required String normalizedName,
+  required List<String> nameTokens,
+}) {
+  var score = referencePhrase.similarityTo(normalizedName);
+  for (final reference in referenceTokens) {
+    final fullScore = reference.similarityTo(normalizedName);
+    if (fullScore > score) score = fullScore;
+    for (final name in nameTokens) {
+      final tokenScore = reference.similarityTo(name);
+      if (tokenScore > score) score = tokenScore;
+    }
+  }
+  return score;
+}
+
+({int matches, VoiceAccountCandidate<T>? item}) _fuzzyAccountMatch<T>({
+  required String reference,
+  required List<VoiceAccountCandidate<T>> candidates,
+  required Set<String> genericLabels,
+}) {
+  final referenceTokens = _accountTokens(reference, genericLabels);
+  if (referenceTokens.isEmpty) return (matches: 0, item: null);
+  final referencePhrase = referenceTokens.join(' ');
+
+  final scored = <({VoiceAccountCandidate<T> item, double score})>[];
+  for (final item in candidates) {
+    var itemScore = 0.0;
+    for (final name in [item.title, item.bank].nonNulls) {
+      final normalized = normalizeVoiceText(name);
+      if (normalized.isEmpty ||
+          genericLabels.contains(normalized) ||
+          _accountFuzzyIgnored.contains(normalized)) {
+        continue;
+      }
+      final nameTokens = _accountTokens(normalized, genericLabels);
+      final score = _accountNameScore(
+        referencePhrase: referencePhrase,
+        referenceTokens: referenceTokens,
+        normalizedName: normalized,
+        nameTokens: nameTokens,
+      );
+      if (score > itemScore) itemScore = score;
+    }
+    if (itemScore >= _fuzzyThreshold) {
+      scored.add((item: item, score: itemScore));
+    }
+  }
+
+  if (scored.isEmpty) return (matches: 0, item: null);
+  scored.sort((a, b) => b.score.compareTo(a.score));
+  final best = scored.first;
+  final close = scored
+      .where((entry) => best.score - entry.score < _fuzzyMargin)
+      .toList(growable: false);
+  if (close.length != 1) return (matches: close.length, item: null);
+  return (matches: 1, item: best.item);
 }
 
 ({String strategy, int matches, T? account}) matchVoiceAccount<T>({
@@ -115,6 +260,7 @@ String? _providerId(String? label) {
     'حساب',
     'الحساب',
     'حسابي',
+    'اكونت',
     'بطاقه',
     'البطاقه',
   };
@@ -131,6 +277,33 @@ String? _providerId(String? label) {
     if (!hasDetachedCashCue) return result('exact_account_phrase', named);
     if (named.any((item) => item.kind != 'cash')) {
       return result('conflicting_funding_cues', []);
+    }
+  }
+
+  // 3. Conservative fuzzy fallback. It only runs when the speaker explicitly
+  // named an account source and no exact account or bank name matched. This
+  // keeps arbitrary transcript text out of account matching.
+  if (explicitStart != null && named.isEmpty) {
+    final fuzzy = _fuzzyAccountMatch(
+      reference: reference,
+      candidates: candidates
+          .where((item) => currency == null || item.currency == currency)
+          .toList(growable: false),
+      genericLabels: genericLabels,
+    );
+    final item = fuzzy.item;
+    if (item != null) {
+      if (hasDetachedCashCue && item.kind != 'cash') {
+        return result('conflicting_funding_cues', []);
+      }
+      return result('fuzzy_account_phrase', [item]);
+    }
+    if (fuzzy.matches > 1) {
+      return (
+        strategy: 'ambiguous_fuzzy_account',
+        matches: fuzzy.matches,
+        account: null,
+      );
     }
   }
 
