@@ -17,6 +17,8 @@ class AccountField extends StatefulWidget {
   final ValueNotifier<String> titleNotifier;
   final ValueNotifier<IconData> iconNotifier;
   final ValueNotifier<bool> isSelectedNotifier;
+  final List<AccountModel>? accounts;
+  final ValueChanged<String?>? onAccountSelected;
 
   const AccountField({
     super.key,
@@ -24,6 +26,8 @@ class AccountField extends StatefulWidget {
     required this.titleNotifier,
     required this.iconNotifier,
     required this.isSelectedNotifier,
+    this.accounts,
+    this.onAccountSelected,
   });
 
   @override
@@ -41,6 +45,7 @@ class _AccountFieldState extends State<AccountField> {
     widget.iconNotifier.value = selectedIcon;
     widget.isSelectedNotifier.value = isSelected;
     widget.selectedAccountIdNotifier.value = selectedAccountId;
+    widget.onAccountSelected?.call(selectedAccountId);
   }
 
   @override
@@ -64,6 +69,7 @@ class _AccountFieldState extends State<AccountField> {
                 return AccountSelectionScreen(
                   onAccountSelect: _onAccountChange,
                   scrollController: scrollController,
+                  accounts: widget.accounts,
                 );
               },
             ),
@@ -140,6 +146,7 @@ class _AccountFieldState extends State<AccountField> {
 class AccountSelectionScreen extends StatefulWidget {
   final String? filteredAccountId;
   final ScrollController scrollController;
+  final List<AccountModel>? accounts;
   final Function(
     IconData icon,
     String title,
@@ -153,6 +160,7 @@ class AccountSelectionScreen extends StatefulWidget {
     required this.onAccountSelect,
     required this.scrollController,
     this.filteredAccountId,
+    this.accounts,
   });
 
   @override
@@ -165,10 +173,8 @@ class _AccountSelectionScreenState extends State<AccountSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    List<AccountModel> accounts = context
-        .read<AccountBloc>()
-        .state
-        .accountsList;
+    List<AccountModel> accounts =
+        widget.accounts ?? context.read<AccountBloc>().state.accountsList;
     if (widget.filteredAccountId != null) {
       if (widget.filteredAccountId!.isNotEmpty) {
         accounts = accounts
@@ -221,7 +227,8 @@ class _AccountSelectionScreenState extends State<AccountSelectionScreen> {
                         >(
                           selector: (state) => state.accountsList,
                           builder: (context, state) {
-                            List<AccountModel> accounts = state;
+                            List<AccountModel> accounts =
+                                widget.accounts ?? state;
                             if (widget.filteredAccountId != null) {
                               if (widget.filteredAccountId!.isNotEmpty) {
                                 accounts = accounts

@@ -9,6 +9,7 @@ class CustomButton extends StatelessWidget {
   final VoidCallback onPressed;
   final CustomButtonType type;
   final bool isLoading;
+  final bool enabled;
   final Widget? leftIcon;
   final Widget? rightIcon;
   final Color? color;
@@ -24,6 +25,7 @@ class CustomButton extends StatelessWidget {
     required this.onPressed,
     this.type = CustomButtonType.primary,
     this.isLoading = false,
+    this.enabled = true,
     this.leftIcon,
     this.rightIcon,
     this.color,
@@ -50,7 +52,7 @@ class CustomButton extends StatelessWidget {
       height: height,
       width: double.infinity,
       child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
+        onPressed: enabled && !isLoading ? onPressed : null,
         style: ElevatedButton.styleFrom(
           shape: borderRadius != null
               ? RoundedRectangleBorder(

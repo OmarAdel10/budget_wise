@@ -11,6 +11,10 @@ final now = DateTime(2026, 12, 2);
 const cases = <Case>[
   (text: 'صرفت مية جنيه أكل', expected: ['expense:100 EGP'], warning: null),
   (text: 'قبضت خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  (text: '22 مواصلات للمنصوره', expected: ['expense:22'], warning: null),
+  (text: 'أبط خمس تلاف جنية', expected: ['income:5000 EGP'], warning: null),
+  (text: 'قبضنا خمس تلاف', expected: ['income:5000'], warning: null),
+  (text: '22 جنيه', expected: [], warning: VoiceWarning.unsupported),
   (text: 'صرفت مية وخمسين جنيه', expected: ['expense:150 EGP'], warning: null),
   (
     text: 'صرفت مية أكل وخمسين مواصلات',
@@ -172,52 +176,16 @@ const cases = <Case>[
     warning: VoiceWarning.ambiguousCurrency,
   ),
   // Egyptian Arabic voice parser improvements: income cues and amount scales.
-  (
-    text: 'اخذت خمس تلاف جنيه',
-    expected: ['income:5000 EGP'],
-    warning: null,
-  ),
-  (
-    text: 'مرتب خمس تلاف',
-    expected: ['income:5000'],
-    warning: null,
-  ),
-  (
-    text: 'مرتب خمسة آلاف جنيه',
-    expected: ['income:5000 EGP'],
-    warning: null,
-  ),
-  (
-    text: 'اخذت خمسة آلاف جنيه',
-    expected: ['income:5000 EGP'],
-    warning: null,
-  ),
+  (text: 'اخذت خمس تلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  (text: 'مرتب خمس تلاف', expected: ['income:5000'], warning: null),
+  (text: 'مرتب خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  (text: 'اخذت خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
   // Income salary cues: incomplete (review drafts) and with amounts.
-  (
-    text: 'اخدت مرتب',
-    expected: ['income:?'],
-    warning: null,
-  ),
-  (
-    text: 'اخدت المرتب',
-    expected: ['income:?'],
-    warning: null,
-  ),
-  (
-    text: 'اخذت مرتب',
-    expected: ['income:?'],
-    warning: null,
-  ),
-  (
-    text: 'اخذت المرتب',
-    expected: ['income:?'],
-    warning: null,
-  ),
-  (
-    text: 'اخت المرتب',
-    expected: ['income:?'],
-    warning: null,
-  ),
+  (text: 'اخدت مرتب', expected: ['income:?'], warning: null),
+  (text: 'اخدت المرتب', expected: ['income:?'], warning: null),
+  (text: 'اخذت مرتب', expected: ['income:?'], warning: null),
+  (text: 'اخذت المرتب', expected: ['income:?'], warning: null),
+  (text: 'اخت المرتب', expected: ['income:?'], warning: null),
   (
     text: 'اخدت المرتب خمس تلاف جنيه',
     expected: ['income:5000 EGP'],
@@ -228,60 +196,24 @@ const cases = <Case>[
     expected: ['income:5000 EGP'],
     warning: null,
   ),
-  (
-    text: 'ابط مية جنيه',
-    expected: ['income:100 EGP'],
-    warning: null,
-  ),
-  (
-    text: 'ابط خمسين',
-    expected: ['income:50'],
-    warning: null,
-  ),
+  (text: 'ابط مية جنيه', expected: ['income:100 EGP'], warning: null),
+  (text: 'ابط خمسين', expected: ['income:50'], warning: null),
   // Conflicting salary + explicit expense cue: not silently saved.
-  (
-    text: 'دفعت مرتب خمس تلاف',
-    expected: [],
-    warning: VoiceWarning.unsupported,
-  ),
+  (text: 'دفعت مرتب خمس تلاف', expected: [], warning: VoiceWarning.unsupported),
   // Incomplete income / salary cues stay in review (amount unknown).
-  (
-    text: 'مرتب',
-    expected: ['income:?'],
-    warning: null,
-  ),
-  (
-    text: 'اخذت',
-    expected: ['income:?'],
-    warning: null,
-  ),
-  (
-    text: 'ابط',
-    expected: ['income:?'],
-    warning: null,
-  ),
+  (text: 'مرتب', expected: ['income:?'], warning: null),
+  (text: 'اخذت', expected: ['income:?'], warning: null),
+  (text: 'ابط', expected: ['income:?'], warning: null),
   // Negative / ambiguous controls.
-  (
-    text: 'مرتب بكرة',
-    expected: [],
-    warning: VoiceWarning.unsupported,
-  ),
+  (text: 'مرتب بكرة', expected: [], warning: VoiceWarning.unsupported),
   (
     text: 'ما اخدتش خمس تلاف جنيه',
     expected: [],
     warning: VoiceWarning.unsupported,
   ),
-  (
-    text: 'مرتب لو',
-    expected: [],
-    warning: VoiceWarning.unsupported,
-  ),
+  (text: 'مرتب لو', expected: [], warning: VoiceWarning.unsupported),
   // An amount with no income or expense cue is not a transaction.
-  (
-    text: 'خمس تلاف',
-    expected: [],
-    warning: VoiceWarning.unsupported,
-  ),
+  (text: 'خمس تلاف', expected: [], warning: VoiceWarning.unsupported),
 ];
 
 void main() {

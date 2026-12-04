@@ -123,6 +123,26 @@ const _implicitItems = {
   'البنزين',
   'المواصلات',
 };
+
+const _expenseItems = <String>{
+  'اكل',
+  'أكل',
+  'الغدا',
+  'العشا',
+  'الفطار',
+  'البنزين',
+  'بنزين',
+  'المواصلات',
+  'مواصلات',
+  'فاتورة',
+  'فواتير',
+  'الكهربا',
+  'الكهرباء',
+  'الغاز',
+  'الإيجار',
+  'ايجار',
+  'الايجار',
+};
 const _punctuation = {'.', '!', '؛', '،', ',', ';', '?', '؟'};
 const voiceCashCues = {'كاش', 'نقدي', 'نقدا'};
 const _contextualTwoHundred = {'متين', 'ومتين', 'بمتين', 'لمتين'};
@@ -245,6 +265,17 @@ VoiceParseResult parseVoiceTransactions(
     // An explicit expense action alongside a salary cue is conflicting intent:
     // do not silently save either side; leave it for review.
     final conflictingSalary = action >= 0 && !income && standaloneSalary;
+    // A bare amount followed by a known expense item is a common shorthand
+    // ("22 مواصلات للمنصوره"). Only accept it when the amount leads the clause
+    // and the item is known, so "22 جنيه" stays unsupported.
+    final implicitExpense =
+        action < 0 &&
+        !income &&
+        !standaloneSalary &&
+        words.isNotEmpty &&
+        isVoiceNumber(words.first) &&
+        words.skip(1).any(_expenseItems.contains);
+    if (implicitExpense) action = 0;
     final hasAction =
         (action >= 0 &&
             (!const {'كلفني', 'كلفتني'}.contains(words[action]) ||
@@ -360,7 +391,11 @@ VoiceParseResult parseVoiceTransactions(
         for (final date in dates)
           for (var index = date.start; index < date.end; index++) index,
       };
-      final found = _findAmounts(part, cueIndex + 1, dateIndices);
+      final found = _findAmounts(
+        part,
+        implicitExpense ? 0 : cueIndex + 1,
+        dateIndices,
+      );
       var frontedAmbiguous = false;
       if (_frontedCues.contains(words[cueIndex]) && cueIndex > 0) {
         final leadingStart = dates.firstOrNull?.start == 0

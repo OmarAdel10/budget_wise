@@ -23,6 +23,7 @@ class CategoryField extends StatelessWidget {
   final ValueNotifier<String> titleNotifier;
   final ValueNotifier<IconData> iconNotifier;
   final ValueNotifier<bool> isSelectedNotifier;
+  final ValueChanged<String?>? onCategorySelected;
 
   const CategoryField({
     super.key,
@@ -32,6 +33,7 @@ class CategoryField extends StatelessWidget {
     required this.titleNotifier,
     required this.iconNotifier,
     required this.isSelectedNotifier,
+    this.onCategorySelected,
   });
 
   void _onCategoryChange(
@@ -44,6 +46,7 @@ class CategoryField extends StatelessWidget {
     iconNotifier.value = selectedIcon;
     isSelectedNotifier.value = isSelected;
     selectedCategoryIdNotifier.value = selectedCategoryId;
+    onCategorySelected?.call(selectedCategoryId);
   }
 
   @override

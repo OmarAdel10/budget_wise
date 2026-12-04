@@ -16,12 +16,14 @@ class AmountField extends StatefulWidget {
   final ValueNotifier<String?> selectedCurrency;
   final bool enableAutoFocus;
   final bool readOnly;
+  final ValueChanged<String>? onCurrencySelected;
   const AmountField({
     super.key,
     required this.amountController,
     required this.selectedCurrency,
     this.enableAutoFocus = true,
     this.readOnly = false,
+    this.onCurrencySelected,
   });
 
   @override
@@ -109,6 +111,7 @@ class _AmountFieldState extends State<AmountField>
   }
 
   void _onCurrencyTap() {
+    if (widget.readOnly) return;
     Navigator.of(context).push(
       BottomSheetService.pageRoute(
         child: (context) {
@@ -118,6 +121,7 @@ class _AmountFieldState extends State<AmountField>
             selectedCurrency: widget.selectedCurrency.value ?? '',
             onCurrencySelect: (code) {
               widget.selectedCurrency.value = code;
+              widget.onCurrencySelected?.call(code);
             },
           );
         },

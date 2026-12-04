@@ -95,14 +95,19 @@ AccountModel? suggestVoiceAccount(
   return report(match.strategy, match.matches, match.account);
 }
 
-CategoryModel? suggestVoiceCategory(
+({CategoryModel? category, String? matchedPhrase}) suggestVoiceCategory(
   VoiceDraft draft,
   List<CategoryModel> categories, {
   VoiceTrace? trace,
   String? operation,
 }) {
   final started = trace?.elapsedMs;
-  CategoryModel? report(String strategy, int matches, CategoryModel? result) {
+  ({CategoryModel? category, String? matchedPhrase}) report(
+    String strategy,
+    int matches,
+    CategoryModel? result,
+    String? matchedPhrase,
+  ) {
     trace?.event(
       'Resolver',
       'category.resolved',
@@ -129,7 +134,7 @@ CategoryModel? suggestVoiceCategory(
         },
       },
     );
-    return result;
+    return (category: result, matchedPhrase: matchedPhrase);
   }
 
   final match = matchVoiceCategory(
@@ -140,5 +145,10 @@ CategoryModel? suggestVoiceCategory(
         (category: category, title: category.categoryTitle),
     ],
   );
-  return report(match.strategy, match.matches, match.category);
+  return report(
+    match.strategy,
+    match.matches,
+    match.category,
+    match.matchedPhrase,
+  );
 }

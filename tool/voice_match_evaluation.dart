@@ -113,6 +113,18 @@ final defaultAccount = account(
   isDefault: true,
 );
 final otherAccount = account(id: 'other', title: 'Other Account');
+final usdCash = account(
+  id: 'usd_cash',
+  title: 'USD Cash',
+  kind: 'cash',
+  currency: 'USD',
+);
+final usdCard = account(
+  id: 'usd_card',
+  title: 'USD Card',
+  kind: 'card',
+  currency: 'USD',
+);
 
 void main() {
   final categoryResults = <Map<String, Object?>>[];
@@ -243,21 +255,42 @@ void main() {
     expected: 'salary',
     strategy: 'category_alias',
   );
-
-  // Category: bare ابط must stay conservative.
   categoryCase(
-    name: 'bare ابط does not match salary',
-    description: 'ابط الف',
-    candidates: const [salary, fuel],
-    expected: null,
-    strategy: 'no_category_match',
+    name: 'salary from أبط with amount',
+    description: 'أبط خمس تلاف جنية',
+    candidates: const [salary, food],
+    expected: 'salary',
+    strategy: 'category_alias',
   );
   categoryCase(
-    name: 'ابط with amount does not match salary',
+    name: 'salary from قبضت',
+    description: 'قبضت خمس تلاف جنيه',
+    candidates: const [salary, food],
+    expected: 'salary',
+    strategy: 'category_alias',
+  );
+  categoryCase(
+    name: 'salary from قبضنا',
+    description: 'قبضنا خمس تلاف',
+    candidates: const [salary, food],
+    expected: 'salary',
+    strategy: 'category_alias',
+  );
+
+  // Category: bare ابط is a weak salary cue only when no other token exists.
+  categoryCase(
+    name: 'bare ابط matches salary',
+    description: 'ابط الف',
+    candidates: const [salary, fuel],
+    expected: 'salary',
+    strategy: 'category_alias',
+  );
+  categoryCase(
+    name: 'ابط with amount matches salary',
     description: 'ابط خمسين',
     candidates: const [salary, food],
-    expected: null,
-    strategy: 'no_category_match',
+    expected: 'salary',
+    strategy: 'category_alias',
   );
   categoryCase(
     name: 'ابط in unrelated context does not match',
@@ -267,12 +300,12 @@ void main() {
     strategy: 'no_category_match',
   );
   categoryCase(
-    name: 'bare ابط with empty parser description stays unmatched',
+    name: 'bare ابط with empty parser description matches salary',
     description: '',
     source: 'ابط الف',
     candidates: const [salary, fuel],
-    expected: null,
-    strategy: 'no_category_match',
+    expected: 'salary',
+    strategy: 'category_alias',
   );
 
   // Category: fuel is not transportation.
@@ -444,6 +477,44 @@ void main() {
     candidates: [defaultAccount, otherAccount],
     expected: 'default',
     strategy: 'default_account',
+  );
+  // Spoken currency with no default account: a single eligible account of that
+  // currency is chosen.
+  accountCase(
+    name: 'spoken currency picks single eligible account',
+    text: 'دفعت',
+    currency: 'USD',
+    candidates: [usdCard],
+    expected: 'usd_card',
+    strategy: 'only_currency_eligible_account',
+  );
+  // Spoken currency with multiple eligible accounts and a unique cash account:
+  // the cash account wins.
+  accountCase(
+    name: 'spoken currency prefers the single cash account',
+    text: 'دفعت',
+    currency: 'USD',
+    candidates: [usdCash, usdCard],
+    expected: 'usd_cash',
+    strategy: 'only_currency_eligible_account',
+  );
+  // Spoken currency with multiple eligible accounts and no unique cash account:
+  // ambiguous.
+  accountCase(
+    name: 'spoken currency ambiguous without unique cash',
+    text: 'دفعت',
+    currency: 'USD',
+    candidates: [
+      usdCard,
+      account(
+        id: 'usd_card2',
+        title: 'USD Card 2',
+        kind: 'card',
+        currency: 'USD',
+      ),
+    ],
+    expected: null,
+    strategy: 'ambiguous_currency_account',
   );
 
   final results = [...categoryResults, ...accountResults];

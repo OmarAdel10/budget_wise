@@ -47,9 +47,11 @@ const _aliases = <List<String>, List<String>>{
     'اخذت المرتب',
     'اخت مرتب',
     'اخت المرتب',
-    // Observed salary-receipt cue. Bare "ابط" is intentionally excluded so
-    // unrelated or unclear speech is never promoted to salary.
+    // Observed salary-receipt cues. Bare "ابط" is handled separately as a
+    // weak cue so unrelated speech such as "ابط الكورة" stays unmatched.
     'ابطت',
+    'قبضت',
+    'قبضنا',
   ],
   ['utilities', 'bills', 'فواتير']: [
     'الكهربا',
@@ -201,7 +203,19 @@ List<String> _meaningfulTokens(String text) {
   return (matches: 1, category: best.item.category);
 }
 
-({String strategy, int matches, T? category}) matchVoiceCategory<T>({
+bool _isSalaryTitle(String title) {
+  final normalized = normalizeVoiceText(title);
+  for (final entry in _aliases.entries) {
+    if (!entry.key.contains('salary')) continue;
+    if (entry.key.any((label) => normalizeVoiceText(label) == normalized)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+({String strategy, int matches, T? category, String? matchedPhrase})
+matchVoiceCategory<T>({
   required String description,
   String? source,
   required List<VoiceCategoryCandidate<T>> candidates,
@@ -225,26 +239,57 @@ List<String> _meaningfulTokens(String text) {
       strategy: 'exact_category_phrase',
       matches: named.length,
       category: named.length == 1 ? named.single.category : null,
+      matchedPhrase: named.length == 1 ? named.single.title : null,
     );
   }
 
-  // 2. Explicit domain aliases.
-  final aliases = candidates
-      .where((item) {
-        final title = normalizeVoiceText(item.title);
-        return _aliases.entries.any(
-          (entry) =>
-              entry.key.any((label) => normalizeVoiceText(label) == title) &&
-              entry.value.any((hint) => _containsPhrase(aliasText, hint)),
-        );
-      })
-      .toList(growable: false);
+  // 2. Explicit domain aliases. Track the hint that matched so the caller can
+  // remove the category evidence from the user-facing description.
+  final aliases = <({VoiceCategoryCandidate<T> item, String hint})>[];
+  for (final item in candidates) {
+    final title = normalizeVoiceText(item.title);
+    for (final entry in _aliases.entries) {
+      if (!entry.key.any((label) => normalizeVoiceText(label) == title)) {
+        continue;
+      }
+      String? hint;
+      for (final candidate in entry.value) {
+        if (_containsPhrase(aliasText, candidate)) {
+          hint = candidate;
+          break;
+        }
+      }
+      if (hint != null) {
+        aliases.add((item: item, hint: hint));
+        break;
+      }
+    }
+  }
   if (aliases.isNotEmpty) {
     return (
       strategy: 'category_alias',
       matches: aliases.length,
-      category: aliases.length == 1 ? aliases.single.category : null,
+      category: aliases.length == 1 ? aliases.single.item.category : null,
+      matchedPhrase: aliases.length == 1 ? aliases.single.hint : null,
     );
+  }
+
+  // 2b. Bare "ابط"/"أبط" is a weak salary cue. It only applies when the parser
+  // description is empty and the source contains no other meaningful token, so
+  // "ابط الكورة" is never promoted to salary.
+  if (_containsPhrase(aliasText, 'ابط') &&
+      _meaningfulTokens(aliasText).isEmpty) {
+    final salary = candidates
+        .where((item) => _isSalaryTitle(item.title))
+        .toList(growable: false);
+    if (salary.isNotEmpty) {
+      return (
+        strategy: 'category_alias',
+        matches: salary.length,
+        category: salary.length == 1 ? salary.single.category : null,
+        matchedPhrase: salary.length == 1 ? 'ابط' : null,
+      );
+    }
   }
 
   // 3. Conservative fuzzy fallback for likely transcription errors. Only
@@ -252,7 +297,12 @@ List<String> _meaningfulTokens(String text) {
   // action verbs, or the raw transcript.
   final fuzzy = _fuzzyMatch(text, candidates);
   if (fuzzy.category != null) {
-    return (strategy: 'fuzzy_category', matches: 1, category: fuzzy.category);
+    return (
+      strategy: 'fuzzy_category',
+      matches: 1,
+      category: fuzzy.category,
+      matchedPhrase: null,
+    );
   }
   return (
     strategy: fuzzy.matches > 1
@@ -260,5 +310,6 @@ List<String> _meaningfulTokens(String text) {
         : 'no_category_match',
     matches: fuzzy.matches,
     category: null,
+    matchedPhrase: null,
   );
 }

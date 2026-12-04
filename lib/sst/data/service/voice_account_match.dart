@@ -371,9 +371,7 @@ double _accountNameScore({
       candidates.where(
         (item) =>
             types.contains(item.kind) &&
-            (!hasDetachedCashCue ||
-                currency == null ||
-                item.currency == currency),
+            (currency == null || item.currency == currency),
       ),
     );
   }
@@ -381,7 +379,19 @@ double _accountNameScore({
       .where((item) => currency == null || item.currency == currency)
       .toList();
   final defaults = eligible.where((item) => item.isDefault).toList();
-  return defaults.length == 1
-      ? result('default_account', defaults)
-      : result('only_currency_eligible_account', eligible);
+  if (defaults.length == 1) {
+    return result('default_account', defaults);
+  }
+  if (currency != null && eligible.length > 1) {
+    final cash = eligible.where((item) => item.kind == 'cash').toList();
+    if (cash.length == 1) {
+      return result('only_currency_eligible_account', cash);
+    }
+    return (
+      strategy: 'ambiguous_currency_account',
+      matches: cash.length > 1 ? cash.length : eligible.length,
+      account: null,
+    );
+  }
+  return result('only_currency_eligible_account', eligible);
 }

@@ -151,6 +151,7 @@ const voiceFractions = <String, int>{
 
 const voiceCurrencies = <String, String>{
   'جنيه': 'EGP',
+  'جنية': 'EGP',
   'جنيها': 'EGP',
   'جنيهات': 'EGP',
   'egp': 'EGP',
