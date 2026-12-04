@@ -815,7 +815,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       }
       if (matches) {
         tokens.removeRange(start, start + phraseTokens.length);
-        return tokens.join(' ').trim();
+        return tokens.join(' ').replaceAll('.', '').trim();
       }
     }
     return description;
@@ -1400,26 +1400,38 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               child: Text(l10n.cancel),
             ),
           if (_phase == _Phase.review) ...[
-            if (!_hasSubmitted)
-              SizedBox(
-                width: 180,
-                height: 48,
-                child: CustomButton(
-                  text: l10n.voiceRecordAgain,
-                  type: CustomButtonType.secondary,
-                  onPressed: _start,
-                  enabled: !saving,
-                  height: 48,
-                ),
+            SizedBox(
+              width: double.infinity,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (!_hasSubmitted)
+                    SizedBox(
+                      width: 180,
+                      height: 48,
+                      child: CustomButton(
+                        text: l10n.voiceRecordAgain,
+                        type: CustomButtonType.secondary,
+                        onPressed: _start,
+                        enabled: !saving,
+                        height: 48,
+                      ),
+                    ),
+                  if (!_hasSubmitted && _drafts.isNotEmpty)
+                    const SizedBox(width: 12),
+                  if (_drafts.isNotEmpty)
+                    Expanded(
+                      child: CustomButton(
+                        text: l10n.voiceConfirm(_drafts.length - _savedCount),
+                        onPressed: _save,
+                        enabled: canSave,
+                        isLoading: saving,
+                        height: 56,
+                      ),
+                    ),
+                ],
               ),
-            if (_drafts.isNotEmpty)
-              CustomButton(
-                text: l10n.voiceConfirm(_drafts.length - _savedCount),
-                onPressed: _save,
-                enabled: canSave,
-                isLoading: saving,
-                height: 56,
-              ),
+            ),
           ],
         ],
       ),

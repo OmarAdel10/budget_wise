@@ -781,17 +781,28 @@ List<_Token> _tokenize(String transcript) {
     final token = tokens[i];
     if (voiceCurrencies[token.word] == 'EGP') {
       poundIndex = i;
-    } else if (poundIndex != null &&
-        _contextualTwoHundred.contains(token.word) &&
-        (i + 1 == poundIndex ||
-            tokens[i + 1].joined ||
-            tokens[i + 1].word == 'و' && i + 2 < poundIndex)) {
-      tokens[i] = (
-        word: 'ميتين',
-        start: token.start,
-        end: token.end,
-        joined: token.joined || token.word == 'ومتين',
-      );
+    } else if (_contextualTwoHundred.contains(token.word)) {
+      final bool followsPound =
+          poundIndex != null &&
+          (i + 1 == poundIndex ||
+              tokens[i + 1].joined ||
+              tokens[i + 1].word == 'و' && i + 2 < poundIndex);
+      final bool precededByAction =
+          i > 0 &&
+          (_expense.contains(tokens[i - 1].word) ||
+              _income.contains(tokens[i - 1].word) ||
+              _movements.contains(tokens[i - 1].word)) &&
+          (i + 1 >= tokens.length ||
+              (!isVoiceNumber(tokens[i + 1].word) &&
+                  tokens[i + 1].word != 'و'));
+      if (followsPound || precededByAction) {
+        tokens[i] = (
+          word: 'ميتين',
+          start: token.start,
+          end: token.end,
+          joined: token.joined || token.word == 'ومتين',
+        );
+      }
     } else if (!isVoiceNumber(token.word) && token.word != 'و') {
       poundIndex = null;
     }

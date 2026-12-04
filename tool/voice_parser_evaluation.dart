@@ -32,6 +32,7 @@ const cases = <Case>[
     warning: null,
   ),
   (text: 'دفعت مية لا قصدي ميتين', expected: ['expense:200'], warning: null),
+  (text: 'صرفت متين أكل', expected: ['expense:200'], warning: null),
   (
     text: 'دفعت مية جنيه لا قصدي ميتين',
     expected: ['expense:200 EGP'],
