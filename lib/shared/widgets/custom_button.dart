@@ -85,6 +85,8 @@ class CustomButton extends StatelessWidget {
                   ],
                   Text(
                     text,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
                     style: AppTextStyles.button.copyWith(color: textColor),
                   ),
                   if (rightIcon != null) ...[
