@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../constants/text_styles.dart';
@@ -83,10 +84,11 @@ class CustomButton extends StatelessWidget {
                     leftIcon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  AutoSizeText(
                     text,
+                    minFontSize: 10,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    softWrap: false,
                     style: AppTextStyles.button.copyWith(color: textColor),
                   ),
                   if (rightIcon != null) ...[
