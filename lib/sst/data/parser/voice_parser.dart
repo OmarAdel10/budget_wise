@@ -63,7 +63,11 @@ const _income = {
   'وصلني',
   'استلمنا',
   'قبضنا',
+  'اخذت',
+  'اخدت',
+  'ابط',
 };
+const _salary = {'مرتب', 'المرتب', 'راتب', 'الراتب', 'راتبي'};
 const _expense = {
   'صرفت',
   'دفعت',
@@ -228,19 +232,26 @@ VoiceParseResult parseVoiceTransactions(
     final implicitCost =
         action == 1 && const {'كلفني', 'كلفتني'}.contains(words[action]);
     final salary = words.indexOf('نزل');
+    final standaloneSalaryIndex = words.indexWhere(
+      (word) => _salary.contains(word),
+    );
+    final standaloneSalary = standaloneSalaryIndex >= 0;
     final income = action >= 0
         ? _income.contains(words[action])
-        : salary >= 0 &&
-              words
-                  .skip(salary + 1)
-                  .any({'المرتب', 'راتبي', 'الراتب'}.contains);
+        : salary >= 0
+        ? words.skip(salary + 1).any({'المرتب', 'راتبي', 'الراتب'}.contains)
+        : standaloneSalary;
     final hasAction =
         (action >= 0 &&
             (!const {'كلفني', 'كلفتني'}.contains(words[action]) ||
                 implicitCost)) ||
         income;
     final dates = _dates(words, today);
-    final cueIndex = action >= 0 ? action : salary;
+    final cueIndex = action >= 0
+        ? action
+        : salary >= 0
+        ? salary
+        : standaloneSalaryIndex;
     final date = dates.firstOrNull?.value ?? sharedDate;
     if (dates.length == 1 &&
         dates.single.value != null &&

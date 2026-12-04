@@ -171,6 +171,75 @@ const cases = <Case>[
     expected: ['expense:20 USD', 'income:?'],
     warning: VoiceWarning.ambiguousCurrency,
   ),
+  // Egyptian Arabic voice parser improvements: income cues and amount scales.
+  (
+    text: 'اخذت خمس تلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
+  (
+    text: 'مرتب خمس تلاف',
+    expected: ['income:5000'],
+    warning: null,
+  ),
+  (
+    text: 'مرتب خمسة آلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
+  (
+    text: 'اخذت خمسة آلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
+  (
+    text: 'ابط مية جنيه',
+    expected: ['income:100 EGP'],
+    warning: null,
+  ),
+  (
+    text: 'ابط خمسين',
+    expected: ['income:50'],
+    warning: null,
+  ),
+  // Incomplete income / salary cues stay in review (amount unknown).
+  (
+    text: 'مرتب',
+    expected: ['income:?'],
+    warning: null,
+  ),
+  (
+    text: 'اخذت',
+    expected: ['income:?'],
+    warning: null,
+  ),
+  (
+    text: 'ابط',
+    expected: ['income:?'],
+    warning: null,
+  ),
+  // Negative / ambiguous controls.
+  (
+    text: 'مرتب بكرة',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
+  (
+    text: 'ما اخدتش خمس تلاف جنيه',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
+  (
+    text: 'مرتب لو',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
+  // An amount with no income or expense cue is not a transaction.
+  (
+    text: 'خمس تلاف',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
 ];
 
 void main() {
