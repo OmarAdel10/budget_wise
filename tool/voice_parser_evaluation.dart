@@ -192,15 +192,53 @@ const cases = <Case>[
     expected: ['income:5000 EGP'],
     warning: null,
   ),
+  // Income salary cues: incomplete (review drafts) and with amounts.
   (
-    text: 'ابط مية جنيه',
-    expected: ['income:100 EGP'],
+    text: 'اخدت مرتب',
+    expected: ['income:?'],
     warning: null,
   ),
   (
-    text: 'ابط خمسين',
-    expected: ['income:50'],
+    text: 'اخدت المرتب',
+    expected: ['income:?'],
     warning: null,
+  ),
+  (
+    text: 'اخذت مرتب',
+    expected: ['income:?'],
+    warning: null,
+  ),
+  (
+    text: 'اخذت المرتب',
+    expected: ['income:?'],
+    warning: null,
+  ),
+  (
+    text: 'اخت المرتب',
+    expected: ['income:?'],
+    warning: null,
+  ),
+  (
+    text: 'اخدت المرتب خمس تلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
+  // Conservative: ابط is never an automatic income cue, even with an amount.
+  (
+    text: 'ابط مية جنيه',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
+  (
+    text: 'ابط خمسين',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
+  // Conflicting salary + explicit expense cue: not silently saved.
+  (
+    text: 'دفعت مرتب خمس تلاف',
+    expected: [],
+    warning: VoiceWarning.unsupported,
   ),
   // Incomplete income / salary cues stay in review (amount unknown).
   (
@@ -215,8 +253,8 @@ const cases = <Case>[
   ),
   (
     text: 'ابط',
-    expected: ['income:?'],
-    warning: null,
+    expected: [],
+    warning: VoiceWarning.unsupported,
   ),
   // Negative / ambiguous controls.
   (

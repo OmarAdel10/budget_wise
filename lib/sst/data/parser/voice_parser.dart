@@ -65,7 +65,6 @@ const _income = {
   'قبضنا',
   'اخذت',
   'اخدت',
-  'ابط',
 };
 const _salary = {'مرتب', 'المرتب', 'راتب', 'الراتب', 'راتبي'};
 const _expense = {
@@ -241,6 +240,9 @@ VoiceParseResult parseVoiceTransactions(
         : salary >= 0
         ? words.skip(salary + 1).any({'المرتب', 'راتبي', 'الراتب'}.contains)
         : standaloneSalary;
+    // An explicit expense action alongside a salary cue is conflicting intent:
+    // do not silently save either side; leave it for review.
+    final conflictingSalary = action >= 0 && !income && standaloneSalary;
     final hasAction =
         (action >= 0 &&
             (!const {'كلفني', 'كلفتني'}.contains(words[action]) ||
@@ -329,7 +331,7 @@ VoiceParseResult parseVoiceTransactions(
         fields: () => {'clause': clause},
       );
       warnings.add(VoiceWarning.unsupportedAccountMovement);
-    } else if (rejected || !hasAction) {
+    } else if (rejected || !hasAction || conflictingSalary) {
       if (words.any((word) => !_punctuation.contains(word))) {
         rejectedCount++;
         trace?.event(
@@ -344,6 +346,8 @@ VoiceParseResult parseVoiceTransactions(
               ? 'negated'
               : hypothetical
               ? 'hypothetical'
+              : conflictingSalary
+              ? 'conflicting_cues'
               : 'no_transaction_cue',
           fields: () => {'clause': clause},
         );
