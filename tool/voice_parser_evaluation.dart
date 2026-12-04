@@ -223,16 +223,20 @@ const cases = <Case>[
     expected: ['income:5000 EGP'],
     warning: null,
   ),
-  // Conservative: ابط is never an automatic income cue, even with an amount.
+  (
+    text: 'اخذت المرتب خمس تلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
   (
     text: 'ابط مية جنيه',
-    expected: [],
-    warning: VoiceWarning.unsupported,
+    expected: ['income:100 EGP'],
+    warning: null,
   ),
   (
     text: 'ابط خمسين',
-    expected: [],
-    warning: VoiceWarning.unsupported,
+    expected: ['income:50'],
+    warning: null,
   ),
   // Conflicting salary + explicit expense cue: not silently saved.
   (
@@ -253,8 +257,8 @@ const cases = <Case>[
   ),
   (
     text: 'ابط',
-    expected: [],
-    warning: VoiceWarning.unsupported,
+    expected: ['income:?'],
+    warning: null,
   ),
   // Negative / ambiguous controls.
   (

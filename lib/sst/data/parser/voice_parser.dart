@@ -56,6 +56,8 @@ String normalizeVoiceText(String text) =>
 
 const _income = {
   'قبضت',
+  'ابط',
+  'ابطت',
   'استلمت',
   'كسبت',
   'جالي',
