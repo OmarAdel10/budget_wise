@@ -3578,6 +3578,18 @@ abstract class AppLocalizations {
   /// **'Remove draft'**
   String get voiceRemove;
 
+  /// No description provided for @voiceDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get voiceDelete;
+
+  /// No description provided for @voiceSavedSuccessfully.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved successfully'**
+  String get voiceSavedSuccessfully;
+
   /// No description provided for @voiceSaved.
   ///
   /// In en, this message translates to:
@@ -3601,6 +3613,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not confirm the local save. Check the drafts and retry the remaining ones.'**
   String get voiceSaveError;
+
+  /// No description provided for @voiceUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get voiceUndo;
 
   /// No description provided for @voiceSessionChanged.
   ///

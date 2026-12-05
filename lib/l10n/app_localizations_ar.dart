@@ -1865,6 +1865,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceRemove => 'احذف المسودة';
 
   @override
+  String get voiceDelete => 'احذف';
+
+  @override
+  String get voiceSavedSuccessfully => 'تم الحفظ بنجاح';
+
+  @override
   String get voiceSaved => 'اتحفظت';
 
   @override
@@ -1876,6 +1882,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get voiceSaveError =>
       'مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.';
+
+  @override
+  String get voiceUndo => 'تراجع';
 
   @override
   String get voiceSessionChanged =>

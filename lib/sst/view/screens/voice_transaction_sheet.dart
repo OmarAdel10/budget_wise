@@ -28,6 +28,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:uuid/uuid.dart';
+import 'package:flutter/animation.dart';
 
 import '../../data/diagnostics/voice_diagnostics.dart';
 import '../../data/parser/voice_amount.dart';
@@ -107,6 +108,7 @@ class _EditableDraft {
   bool currencyReviewed = false;
   bool currencyTouched = false;
   bool saved = false;
+  bool isSaving = false;
   TransactionModel? submitted;
 
   void dispose() {
@@ -1137,6 +1139,103 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     if (mounted) Navigator.of(context).pop(_savedCount);
   }
 
+  Future<void> _saveDraft(_EditableDraft draft) async {
+    final trace = _trace;
+    if (_phase != _Phase.review || draft.saved) {
+      trace?.event(
+        'Persistence',
+        'confirmation.rejected',
+        reason: 'already_saving_or_no_drafts',
+      );
+      return;
+    }
+    trace?.event(
+      'Persistence',
+      'confirmation.requested',
+      fields: () => {'draft_id': draft.id},
+    );
+    final transactionBloc = context.read<TransactionBloc>();
+    final accountBloc = context.read<AccountBloc>();
+    final l10n = context.l10n;
+    final userId = _sessionUserId;
+    if (userId == null ||
+        (transactionBloc.authRepository.currentUser?.uid ?? '') != userId) {
+      trace?.event(
+        'Persistence',
+        'confirmation.rejected',
+        level: VoiceLogLevel.warning,
+        reason: 'application_session_changed',
+      );
+      setState(() => _message = l10n.voiceSessionChanged);
+      return;
+    }
+    final account = accountBloc.state.accountsList.firstWhere(
+      (a) => a.id == draft.selectedAccountId.value,
+    );
+    final amount = readVoiceDecimal(draft.amount.text)!;
+    final now = DateTime.now();
+    final description = draft.description.text.trim();
+    final notes = draft.notes.text.trim();
+    draft.submitted = TransactionModel(
+      id: draft.id,
+      userId: userId,
+      type: draft.selectedType.value,
+      transactionAmount: double.parse(formatVoiceAmount(amount)),
+      transactionCurrency:
+          draft.selectedCurrency.value ?? account.currency,
+      accountId: account.id,
+      categoryId: draft.selectedCategoryId.value!,
+      description: description.isEmpty ? null : description,
+      transactionNotes: notes.isEmpty ? null : notes,
+      transactionDate: draft.selectedDate.value,
+      createdAt: now,
+      updatedAt: now,
+    );
+    if (trace != null &&
+        VoiceDiagnostics.finances &&
+        (draft.loggedTextEdits.contains('amount') ||
+            !VoiceDiagnostics.permitsSpeech(draft.original.source))) {
+      trace.withholdFinancialDetails(draft.id);
+    }
+    trace?.event(
+      'Persistence',
+      'transaction.requested',
+      operation: draft.id,
+      fields: () => {
+        'type': draft.selectedType.value.name,
+        if (trace.allowsFinancialDetails(draft.id)) ...{
+          'amount': VoiceDiagnostics.safeMoney(
+            draft.submitted!.transactionAmount,
+          ),
+          'currency': VoiceDiagnostics.safeCurrency(
+            draft.submitted!.transactionCurrency,
+          ),
+        },
+      },
+    );
+    await transactionBloc.confirmVoiceTransaction(
+      draft.submitted!,
+      trace: trace,
+      onBudgetExceeded: () {
+        trace?.event(
+          'Persistence',
+          'budget.threshold_callback',
+          operation: draft.id,
+        );
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+            SnackBar(content: Text(l10n.budgetLimitExceeded)),
+          );
+        }
+      },
+    );
+    trace?.event('Persistence', 'draft.acknowledged', operation: draft.id);
+    if (!mounted) return;
+    setState(() {
+      draft.saved = true;
+    });
+  }
+
   Widget _recordingOverlay(BuildContext context) {
     final l10n = context.l10n;
     final recording = _phase == _Phase.recording;
@@ -1567,8 +1666,99 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final editable = _phase == _Phase.review && draft.submitted == null;
     final issue = draft.saved ? null : _issue(draft);
     final isIncome = draft.selectedType.value == TransactionType.income;
-    final type = isIncome ? l10n.income : l10n.expense;
     final accent = isIncome ? AppColors.income : AppColors.expense;
+
+    final canSaveDraft = editable &&
+        draft.selectedAccountId.value != null &&
+        draft.selectedCategoryId.value != null &&
+        draft.amount.text.isNotEmpty &&
+        _issue(draft) == null;
+
+    final cardFields = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpacing.md,
+      children: [
+        TypeTabBar.forTransactionTypes(
+          selectionNotifier: draft.selectedType,
+          enableTransferTab: false,
+          isScrollable: false,
+          padding: EdgeInsets.zero,
+        ),
+        AmountField(
+          amountController: draft.amount,
+          selectedCurrency: draft.selectedCurrency,
+          enableAutoFocus: false,
+          readOnly: !editable,
+          onCurrencySelected: (_) {
+            draft.currencyTouched = true;
+            draft.currencyReviewed = true;
+            _edited(draft, 'currency');
+            setState(() {});
+          },
+        ),
+        if (editable &&
+            account != null &&
+            (currency != account.currency ||
+                draft.original.warnings.contains(
+                      VoiceWarning.ambiguousCurrency,
+                    ) &&
+                            draft.original.currency == null &&
+                              !draft.currencyReviewed))
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              onPressed: () => setState(() {
+                draft.selectedCurrency.value = account.currency;
+                draft.currencyTouched = true;
+                draft.currencyReviewed = true;
+                _edited(draft, 'currency');
+              }),
+              child: Text(
+                l10n.voiceUseAccountCurrency(account.currency),
+              ),
+            ),
+          ),
+        DescriptionField(
+          controller: draft.description,
+          focusNode: draft.descriptionFocus,
+          selectedType: draft.selectedType.value,
+        ),
+        AccountField(
+          selectedAccountIdNotifier: draft.selectedAccountId,
+          titleNotifier: draft.accountTitle,
+          iconNotifier: draft.accountIcon,
+          isSelectedNotifier: draft.accountSelected,
+          accounts: accounts,
+          onAccountSelected: (id) =>
+              _onAccountSelected(draft, id, accounts),
+        ),
+        CategoryField(
+          iconBackgroundColor: accent,
+          selectedTypeNotifier: draft.selectedType,
+          selectedCategoryIdNotifier: draft.selectedCategoryId,
+          titleNotifier: draft.categoryTitle,
+          iconNotifier: draft.categoryIcon,
+          isSelectedNotifier: draft.categorySelected,
+          onCategorySelected: (id) =>
+              _onCategorySelected(draft, id, categories),
+        ),
+        DatePickerField(
+          label: l10n.dateLabel,
+          selectedDate: draft.selectedDate,
+          activeColor: accent,
+          firstDate: DateTime(1900),
+          lastDate: DateTime.now(),
+          onDateSelected: (_) => setState(() {
+            draft.dateReviewed = true;
+            _edited(draft, 'date');
+          }),
+        ),
+        NotesField(
+          controller: draft.notes,
+          selectedType: draft.selectedType.value,
+        ),
+      ],
+    );
 
     return Card(
       key: ValueKey(draft.id),
@@ -1584,138 +1774,96 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.md,
           children: [
-            Row(
-              children: [
-                Icon(
-                  isIncome
-                      ? Icons.south_west_rounded
-                      : Icons.north_east_rounded,
-                  size: 18,
-                  color: accent,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    type,
-                    style: theme.textTheme.titleMedium?.copyWith(color: accent),
-                  ),
-                ),
-                if (draft.saved) Text(l10n.voiceSaved),
-                if (!draft.saved && draft.submitted != null)
-                  Text(l10n.voiceUnconfirmed),
-                if (editable)
-                  IconButton(
-                    tooltip: l10n.voiceRemove,
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: () => setState(() {
-                      _trace?.event(
-                        'Draft',
-                        'draft.removed',
-                        operation: draft.id,
-                      );
-                      _drafts.remove(draft);
-                      WidgetsBinding.instance.addPostFrameCallback(
-                        (_) => draft.dispose(),
-                      );
-                    }),
-                  ),
-              ],
-            ),
             IgnorePointer(
               ignoring: !editable,
               child: Opacity(
                 opacity: editable ? 1 : 0.6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: AppSpacing.md,
-                  children: [
-                    TypeTabBar.forTransactionTypes(
-                      selectionNotifier: draft.selectedType,
-                      enableTransferTab: false,
-                      isScrollable: false,
-                      padding: EdgeInsets.zero,
-                    ),
-                    AmountField(
-                      amountController: draft.amount,
-                      selectedCurrency: draft.selectedCurrency,
-                      enableAutoFocus: false,
-                      readOnly: !editable,
-                      onCurrencySelected: (_) {
-                        draft.currencyTouched = true;
-                        draft.currencyReviewed = true;
-                        _edited(draft, 'currency');
-                        setState(() {});
-                      },
-                    ),
-                    if (editable &&
-                        account != null &&
-                        (currency != account.currency ||
-                            draft.original.warnings.contains(
-                                  VoiceWarning.ambiguousCurrency,
-                                ) &&
-                                draft.original.currency == null &&
-                                !draft.currencyReviewed))
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: TextButton(
-                          onPressed: () => setState(() {
-                            draft.selectedCurrency.value = account.currency;
-                            draft.currencyTouched = true;
-                            draft.currencyReviewed = true;
-                            _edited(draft, 'currency');
-                          }),
-                          child: Text(
-                            l10n.voiceUseAccountCurrency(account.currency),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeInOut,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      cardFields,
+                      if (draft.saved)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpacing.md),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.check_circle,
+                                color: AppColors.primaryAccent,
+                                size: 16,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  l10n.voiceSavedSuccessfully,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: AppColors.primaryAccent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  draft.saved = false;
+                                }),
+                                child: Text(l10n.voiceUndo),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ),
-                    DescriptionField(
-                      controller: draft.description,
-                      focusNode: draft.descriptionFocus,
-                      selectedType: draft.selectedType.value,
-                    ),
-                    AccountField(
-                      selectedAccountIdNotifier: draft.selectedAccountId,
-                      titleNotifier: draft.accountTitle,
-                      iconNotifier: draft.accountIcon,
-                      isSelectedNotifier: draft.accountSelected,
-                      accounts: accounts,
-                      onAccountSelected: (id) =>
-                          _onAccountSelected(draft, id, accounts),
-                    ),
-                    CategoryField(
-                      iconBackgroundColor: accent,
-                      selectedTypeNotifier: draft.selectedType,
-                      selectedCategoryIdNotifier: draft.selectedCategoryId,
-                      titleNotifier: draft.categoryTitle,
-                      iconNotifier: draft.categoryIcon,
-                      isSelectedNotifier: draft.categorySelected,
-                      onCategorySelected: (id) =>
-                          _onCategorySelected(draft, id, categories),
-                    ),
-                    DatePickerField(
-                      label: l10n.dateLabel,
-                      selectedDate: draft.selectedDate,
-                      activeColor: accent,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime.now(),
-                      onDateSelected: (_) => setState(() {
-                        draft.dateReviewed = true;
-                        _edited(draft, 'date');
-                      }),
-                    ),
-                    NotesField(
-                      controller: draft.notes,
-                      selectedType: draft.selectedType.value,
-                    ),
-                  ],
+                      if (!draft.saved &&
+                          draft.original.warnings.contains(
+                              VoiceWarning.ambiguousAmount))
+                        Text(l10n.voiceAmbiguousAmount,
+                            style: theme.textTheme.bodySmall),
+                      if (!draft.saved && issue != null)
+                        Text(issue,
+                            style: TextStyle(color: theme.colorScheme.error)),
+                      if (editable)
+                        Row(
+                          children: [
+                            CustomButton(
+                              hasWidthInfinity: false,
+                              text: l10n.voiceDelete,
+                              type: CustomButtonType.secondary,
+                              onPressed: () => setState(() {
+                                _trace?.event(
+                                  'Draft',
+                                  'draft.deleted',
+                                  operation: draft.id,
+                                );
+                                _drafts.remove(draft);
+                                WidgetsBinding.instance.addPostFrameCallback(
+                                  (_) => draft.dispose(),
+                                );
+                              }),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: CustomButton(
+                                hasWidthInfinity: false,
+                                text: l10n.voiceConfirm,
+                                onPressed: () => _saveDraft(draft),
+                                enabled: canSaveDraft && !draft.saved,
+                                isLoading: draft.isSaving,
+                                height: 48,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                  ),
                 ),
               ),
             ),
-            if (draft.original.warnings.contains(VoiceWarning.ambiguousAmount))
-              Text(l10n.voiceAmbiguousAmount, style: theme.textTheme.bodySmall),
-            if (issue != null)
-              Text(issue, style: TextStyle(color: theme.colorScheme.error)),
           ],
         ),
       ),

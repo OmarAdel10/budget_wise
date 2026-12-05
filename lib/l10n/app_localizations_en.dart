@@ -1887,6 +1887,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRemove => 'Remove draft';
 
   @override
+  String get voiceDelete => 'Delete';
+
+  @override
+  String get voiceSavedSuccessfully => 'Saved successfully';
+
+  @override
   String get voiceSaved => 'Saved';
 
   @override
@@ -1898,6 +1904,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get voiceSaveError =>
       'Could not confirm the local save. Check the drafts and retry the remaining ones.';
+
+  @override
+  String get voiceUndo => 'Undo';
 
   @override
   String get voiceSessionChanged =>
