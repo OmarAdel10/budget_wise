@@ -8,6 +8,7 @@ import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/sst/data/service/voice_learning_service.dart';
+import 'package:budget_wise/sst/data/service/voice_noise_filter.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
@@ -542,6 +543,23 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       }
       _recordingSessionId = null;
       final transcript = result['text'] as String? ?? '';
+      final filteredTranscript = VoiceNoiseFilter().filter(transcript);
+      if (filteredTranscript != transcript) {
+        trace?.event(
+          'STT',
+          'transcript.filtered',
+          fields: () => {
+            'original': VoiceDiagnostics.safeSpeech(
+              transcript,
+              includeAmounts: VoiceDiagnostics.finances,
+            ),
+            'filtered': VoiceDiagnostics.safeSpeech(
+              filteredTranscript,
+              includeAmounts: VoiceDiagnostics.finances,
+            ),
+          },
+        );
+      }
       if (trace != null) {
         _recordingMetrics = {
           'device': result['device'],
@@ -590,7 +608,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       late final VoiceParseResult parsed;
       try {
         parsed = parseVoiceTransactions(
-          transcript,
+          filteredTranscript,
           now: DateTime.now(),
           trace: trace,
         );
