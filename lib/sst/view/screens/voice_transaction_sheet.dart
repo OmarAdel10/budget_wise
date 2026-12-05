@@ -7,6 +7,7 @@ import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
+import 'package:budget_wise/shared/utils/app_toast.dart';
 import 'package:budget_wise/sst/data/service/voice_learning_service.dart';
 import 'package:budget_wise/sst/data/service/voice_noise_filter.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
@@ -1092,8 +1093,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               operation: draft.id,
             );
             if (mounted) {
-              ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                SnackBar(content: Text(l10n.budgetLimitExceeded)),
+              AppToast.show(
+                context,
+                type: AppToastType.success,
+                title: l10n.budgetLimitExceeded,
               );
             }
           },
