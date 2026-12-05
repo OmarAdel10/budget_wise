@@ -1,4 +1,5 @@
 import '../diagnostics/voice_diagnostics.dart';
+import '../service/stt_constants.dart';
 import '../service/voice_number_match.dart';
 import '../../../shared/utils/sms_text_normalizer.dart';
 import 'voice_amount.dart';
@@ -542,6 +543,31 @@ VoiceParseResult parseVoiceTransactions(
         if (hasCategoryBetween || alreadyJoined) {
           splits.add(next.start);
         }
+        // Split when a splits-word (e.g. 'و', 'ثم', 'بعدها', 'كمان') sits
+        // between amounts so each amount gets its own draft. But don't split
+        // when the only word between amounts is 'و' (conjunction connecting
+        // two amounts directly - that should remain ambiguous).
+        final nonConnectorBetween = between.where(
+          (t) =>
+              !_punctuation.contains(t.word) &&
+              !_dateWords.contains(t.word) &&
+              !const {
+                'و',
+                'من',
+                'في',
+                'على',
+                'مع',
+                'كمان',
+                'ثم',
+                'بعدها',
+              }.contains(t.word),
+        );
+        final hasMeaningfulSplit =
+            between.any((t) => SttConstants.splitsWords.contains(t.word)) &&
+            nonConnectorBetween.isNotEmpty;
+        if (hasMeaningfulSplit && !splits.contains(next.start)) {
+          splits.add(next.start);
+        }
       }
       final ambiguous =
           frontedAmbiguous ||
@@ -759,7 +785,9 @@ List<_Token> _tokenize(String transcript) {
           _conditional.contains(rest) ||
           _isNegatedAction(rest) ||
           _dateWords.contains(rest) ||
-          rest == 'نزل') {
+          rest == 'نزل' ||
+          _expenseItems.contains(rest) ||
+          _implicitItems.contains(rest)) {
         word = rest;
         joined = true;
       }
@@ -781,26 +809,55 @@ List<_Token> _tokenize(String transcript) {
   }
   // متين can also mean sturdy. Only normalize it in a number phrase ending
   // with a pound unit. Keep the original source span and conjunction.
-  int? poundIndex;
   for (var i = tokens.length - 1; i >= 0; i--) {
     final token = tokens[i];
     if (voiceCurrencies[token.word] == 'EGP') {
-      poundIndex = i;
     } else if (_contextualTwoHundred.contains(token.word)) {
-      final bool followsPound =
-          poundIndex != null &&
-          (i + 1 == poundIndex ||
-              tokens[i + 1].joined ||
-              tokens[i + 1].word == 'و' && i + 2 < poundIndex);
+      // Convert "متين" to "ميتين" (200) when used as a number word.
+      // Convert when preceded by an action verb or number word ("ألف ومتين" =
+      // 1200), or when followed by currency/category/"و"+number. Don't convert
+      // when preceded by a non-verb/noun word (e.g. "كرسي متين" = sturdy chair,
+      // not 200 riyals).
+      // Look back through "و" tokens to find the real preceding word
+      // (e.g. "ألف ومتين" → preceded by "ألف").
+      int prevIdx = i - 1;
+      while (prevIdx >= 0 && tokens[prevIdx].word == 'و') {
+        prevIdx--;
+      }
+      final bool precededByNumber =
+          prevIdx >= 0 && isVoiceNumber(tokens[prevIdx].word);
       final bool precededByAction =
-          i > 0 &&
-          (_expense.contains(tokens[i - 1].word) ||
-              _income.contains(tokens[i - 1].word) ||
-              _movements.contains(tokens[i - 1].word)) &&
-          (i + 1 >= tokens.length ||
-              (!isVoiceNumber(tokens[i + 1].word) &&
-                  tokens[i + 1].word != 'و'));
-      if (followsPound || precededByAction) {
+          prevIdx >= 0 &&
+          (_expense.contains(tokens[prevIdx].word) ||
+              _income.contains(tokens[prevIdx].word) ||
+              _movements.contains(tokens[prevIdx].word) ||
+              tokens[prevIdx].word == 'سالب' ||
+              tokens[prevIdx].word == 'بالسالب' ||
+              tokens[prevIdx].word == '-' ||
+              tokens[prevIdx].word == '−');
+      final bool followedByCurrency =
+          i + 1 < tokens.length &&
+          voiceCurrencies.containsKey(tokens[i + 1].word);
+      // Convert "متين" when followed by:
+      // - "و" + number ("متين وخمسين" = 200 and 50, two separate amounts)
+      // - category word ("متين بنزين" = 200 fuel)
+      // - currency word ("متين جنيه" = 200 EGP)
+      // but NOT when followed directly by a number word without "و"
+      // ("متين خمسة" = ambiguous compound amount).
+      final bool followedByWaAndNumber =
+          (i + 2 < tokens.length &&
+              tokens[i + 1].word == 'و' &&
+              isVoiceNumber(tokens[i + 2].word)) ||
+          (i + 1 < tokens.length &&
+              tokens[i + 1].joined &&
+              isVoiceNumber(tokens[i + 1].word));
+
+      final bool followedByCategory =
+          i + 1 < tokens.length &&
+          (_expenseItems.contains(tokens[i + 1].word) ||
+              _implicitItems.contains(tokens[i + 1].word));
+      if ((precededByAction || precededByNumber) &&
+          (followedByCurrency || followedByWaAndNumber || followedByCategory)) {
         tokens[i] = (
           word: 'ميتين',
           start: token.start,
@@ -808,8 +865,6 @@ List<_Token> _tokenize(String transcript) {
           joined: token.joined || token.word == 'ومتين',
         );
       }
-    } else if (!isVoiceNumber(token.word) && token.word != 'و') {
-      poundIndex = null;
     }
   }
   return tokens;
@@ -1246,6 +1301,9 @@ _Amount _readAmount(List<_Token> tokens, int start, Set<int> dates) {
 
 bool _canAdd(int previous, int next, bool joined) {
   if (previous >= 100 && next < 100) return joined || previous % 100 == 0;
+  if (previous >= 1000 && next >= 200 && next <= 900 && next % 100 == 0) {
+    return joined;
+  }
   if (!joined && previous < 10 && next == 10) return true;
   if (!joined) return false;
   return previous < 10 && next >= 20 && next % 10 == 0 && next < 100 ||
