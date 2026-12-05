@@ -282,10 +282,14 @@ matchVoiceCategory<T>({
         continue;
       }
       String? hint;
+      // Prefer the longest (most specific) hint so "فول وطعمية" wins over
+      // "فول" or "طعمية", ensuring the full category phrase is stripped from
+      // the description.
       for (final candidate in entry.value) {
         if (_containsPhrase(aliasText, candidate)) {
-          hint = candidate;
-          break;
+          if (hint == null || candidate.length > hint.length) {
+            hint = candidate;
+          }
         }
       }
       if (hint != null) {
