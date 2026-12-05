@@ -1,4 +1,5 @@
 import '../diagnostics/voice_diagnostics.dart';
+import '../service/voice_number_match.dart';
 import '../../../shared/utils/sms_text_normalizer.dart';
 import 'voice_amount.dart';
 
@@ -50,9 +51,6 @@ typedef _Amount = ({
   String? currency,
   VoiceWarning? warning,
 });
-
-String normalizeVoiceText(String text) =>
-    SmsTextNormalizer.normalizeForSearch(text).replaceAll('ئ', 'ي');
 
 const _income = {
   'قبضت',
@@ -976,9 +974,25 @@ List<_Amount> _findAmounts(List<_Token> tokens, int start, Set<int> dates) {
   final results = <_Amount>[];
   var i = start;
   while (i < tokens.length) {
-    if (dates.contains(i) || !isVoiceNumber(tokens[i].word)) {
+    if (dates.contains(i)) {
       i++;
       continue;
+    }
+    if (!isVoiceNumber(tokens[i].word)) {
+      // Conservative fuzzy fallback for transcription variants of number
+      // words (e.g. "ربعمائة" when only colloquial spellings are in the map).
+      final fuzzy = fuzzyVoiceNumber(tokens[i].word);
+      if (fuzzy != null) {
+        tokens[i] = (
+          word: fuzzy,
+          start: tokens[i].start,
+          end: tokens[i].end,
+          joined: tokens[i].joined,
+        );
+      } else {
+        i++;
+        continue;
+      }
     }
     // تمن can mean either eight or the price of an item.
     if (tokens[i].word == 'تمن') {

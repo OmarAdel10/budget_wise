@@ -215,6 +215,12 @@ const cases = <Case>[
   (text: 'مرتب لو', expected: [], warning: VoiceWarning.unsupported),
   // An amount with no income or expense cue is not a transaction.
   (text: 'خمس تلاف', expected: [], warning: VoiceWarning.unsupported),
+  // Standard Arabic number spellings missing from the colloquial map.
+  (text: 'صرفت ربعمائة ألف', expected: ['expense:400000'], warning: null),
+  (text: 'صرفت ثلاثمائة جنيه', expected: ['expense:300 EGP'], warning: null),
+  (text: 'صرفت خمسمائة', expected: ['expense:500'], warning: null),
+  (text: 'صرفت ستمائة جنيه', expected: ['expense:600 EGP'], warning: null),
+  (text: 'صرفت تسعمائة', expected: ['expense:900'], warning: null),
 ];
 
 void main() {
