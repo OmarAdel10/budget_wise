@@ -60,6 +60,9 @@ class _AmountFieldState extends State<AmountField>
           _isFocusedOnce = true;
         }
       });
+      // Compute font size for any pre-filled text (e.g. voice drafts) so large
+      // amounts don't overflow before the user types anything.
+      if (mounted) _updateFontSize();
     });
   }
 
@@ -90,7 +93,7 @@ class _AmountFieldState extends State<AmountField>
 
     if (textPainter.width > maxAvailableWidth) {
       final scale = maxAvailableWidth / textPainter.width;
-      final targetSize = (44.0 * scale).clamp(30.0, 44.0);
+      final targetSize = (44.0 * scale).clamp(20.0, 44.0);
       _animateFontSize(targetSize);
     } else {
       _animateFontSize(44.0);
@@ -161,60 +164,62 @@ class _AmountFieldState extends State<AmountField>
           ),
         ),
         const SizedBox(width: AppSpacing.md),
-        IntrinsicWidth(
-          child: GestureDetector(
-            onTap: () {
-              if (widget.readOnly) {
-                AppToast.show(
-                  context,
-                  type: AppToastType.error,
-                  title: 'Cannot change amount',
-                );
-              }
-            },
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.8,
-              ),
-              child: AnimatedBuilder(
-                animation: _fontSizeAnimation,
-                builder: (context, child) => TextField(
-                  controller: widget.amountController,
-                  focusNode: _amountFieldAutoFocusNode,
-                  onTapOutside: (event) => FocusScope.of(context).unfocus(),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  textInputAction: TextInputAction.next,
-                  textAlignVertical: TextAlignVertical.center,
-                  style: AppTextStyles.heading1.copyWith(
-                    fontSize: _fontSizeAnimation.value,
-                    color: widget.readOnly
-                        ? AppColors.textSecondary
-                        : AppColors.textPrimary,
-                  ),
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(10),
-                    ThousandsSeparatorInputFormatter(),
-                  ],
-                  readOnly: widget.readOnly,
-                  showCursor: true,
-                  cursorColor: AppColors.primaryAccent,
-                  cursorHeight: 50,
-                  cursorWidth: 2.5,
-                  cursorRadius: const Radius.circular(2.0),
-                  decoration: InputDecoration(
-                    hintText: '0',
-                    hintStyle: AppTextStyles.heading1.copyWith(
-                      fontSize: 44,
-                      color: AppColors.borderColor,
+        Expanded(
+          child: IntrinsicWidth(
+            child: GestureDetector(
+              onTap: () {
+                if (widget.readOnly) {
+                  AppToast.show(
+                    context,
+                    type: AppToastType.error,
+                    title: 'Cannot change amount',
+                  );
+                }
+              },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width * 0.8,
+                ),
+                child: AnimatedBuilder(
+                  animation: _fontSizeAnimation,
+                  builder: (context, child) => TextField(
+                    controller: widget.amountController,
+                    focusNode: _amountFieldAutoFocusNode,
+                    onTapOutside: (event) => FocusScope.of(context).unfocus(),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    border: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                    filled: false,
-                    fillColor: Colors.transparent,
+                    textInputAction: TextInputAction.next,
+                    textAlignVertical: TextAlignVertical.center,
+                    style: AppTextStyles.heading1.copyWith(
+                      fontSize: _fontSizeAnimation.value,
+                      color: widget.readOnly
+                          ? AppColors.textSecondary
+                          : AppColors.textPrimary,
+                    ),
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(10),
+                      ThousandsSeparatorInputFormatter(),
+                    ],
+                    readOnly: widget.readOnly,
+                    showCursor: true,
+                    cursorColor: AppColors.primaryAccent,
+                    cursorHeight: 50,
+                    cursorWidth: 2.5,
+                    cursorRadius: const Radius.circular(2.0),
+                    decoration: InputDecoration(
+                      hintText: '0',
+                      hintStyle: AppTextStyles.heading1.copyWith(
+                        fontSize: 44,
+                        color: AppColors.borderColor,
+                      ),
+                      border: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                      filled: false,
+                      fillColor: Colors.transparent,
+                    ),
                   ),
                 ),
               ),
