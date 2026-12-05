@@ -1184,8 +1184,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       userId: userId,
       type: draft.selectedType.value,
       transactionAmount: double.parse(formatVoiceAmount(amount)),
-      transactionCurrency:
-          draft.selectedCurrency.value ?? account.currency,
+      transactionCurrency: draft.selectedCurrency.value ?? account.currency,
       accountId: account.id,
       categoryId: draft.selectedCategoryId.value!,
       description: description.isEmpty ? null : description,
@@ -1229,9 +1228,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           operation: draft.id,
         );
         if (mounted) {
-          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-            SnackBar(content: Text(l10n.budgetLimitExceeded)),
-          );
+          ScaffoldMessenger.maybeOf(
+            context,
+          )?.showSnackBar(SnackBar(content: Text(l10n.budgetLimitExceeded)));
         }
       },
     );
@@ -1691,7 +1690,8 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final isIncome = draft.selectedType.value == TransactionType.income;
     final accent = isIncome ? AppColors.income : AppColors.expense;
 
-    final canSaveDraft = editable &&
+    final canSaveDraft =
+        editable &&
         draft.selectedAccountId.value != null &&
         draft.selectedCategoryId.value != null &&
         draft.amount.text.isNotEmpty &&
@@ -1725,8 +1725,8 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                 draft.original.warnings.contains(
                       VoiceWarning.ambiguousCurrency,
                     ) &&
-                            draft.original.currency == null &&
-                              !draft.currencyReviewed))
+                    draft.original.currency == null &&
+                    !draft.currencyReviewed))
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton(
@@ -1736,9 +1736,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                 draft.currencyReviewed = true;
                 _edited(draft, 'currency');
               }),
-              child: Text(
-                l10n.voiceUseAccountCurrency(account.currency),
-              ),
+              child: Text(l10n.voiceUseAccountCurrency(account.currency)),
             ),
           ),
         DescriptionField(
@@ -1752,8 +1750,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           iconNotifier: draft.accountIcon,
           isSelectedNotifier: draft.accountSelected,
           accounts: accounts,
-          onAccountSelected: (id) =>
-              _onAccountSelected(draft, id, accounts),
+          onAccountSelected: (id) => _onAccountSelected(draft, id, accounts),
         ),
         CategoryField(
           iconBackgroundColor: accent,
@@ -1832,6 +1829,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                               TextButton(
                                 onPressed: () => setState(() {
                                   draft.saved = false;
+                                  draft.submitted = null;
                                 }),
                                 style: TextButton.styleFrom(
                                   foregroundColor: theme.colorScheme.onSurface
@@ -1844,48 +1842,52 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                         ),
                       if (!draft.saved &&
                           draft.original.warnings.contains(
-                              VoiceWarning.ambiguousAmount))
-                        Text(l10n.voiceAmbiguousAmount,
-                            style: theme.textTheme.bodySmall),
-                      if (!draft.saved && issue != null)
-                        Text(issue,
-                            style: TextStyle(color: theme.colorScheme.error)),
-                      if (editable)
-                      const SizedBox(height: AppSpacing.md,),
-                        Row(
-                          children: [
-                            CustomButton(
-                              borderColor: AppColors.danger,
-                              textColor: AppColors.danger,
-                              hasWidthInfinity: false,
-                              text: l10n.voiceDelete,
-                              type: CustomButtonType.secondary,
-                              onPressed: () => setState(() {
-                                _trace?.event(
-                                  'Draft',
-                                  'draft.deleted',
-                                  operation: draft.id,
-                                );
-                                _drafts.remove(draft);
-                                WidgetsBinding.instance.addPostFrameCallback(
-                                  (_) => draft.dispose(),
-                                );
-                              }),
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: CustomButton(
-                                hasWidthInfinity: false,
-                                text: l10n.voiceConfirm,
-                                onPressed: () => _saveDraft(draft),
-                                enabled: canSaveDraft && !draft.saved,
-                                isLoading: draft.isSaving,
-                                height: 48,
-                              ),
-                            ),
-                          ],
+                            VoiceWarning.ambiguousAmount,
+                          ))
+                        Text(
+                          l10n.voiceAmbiguousAmount,
+                          style: theme.textTheme.bodySmall,
                         ),
-                      ],
+                      if (!draft.saved && issue != null)
+                        Text(
+                          issue,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                      if (editable) const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: [
+                          CustomButton(
+                            borderColor: AppColors.danger,
+                            textColor: AppColors.danger,
+                            hasWidthInfinity: false,
+                            text: l10n.voiceDelete,
+                            type: CustomButtonType.secondary,
+                            onPressed: () => setState(() {
+                              _trace?.event(
+                                'Draft',
+                                'draft.deleted',
+                                operation: draft.id,
+                              );
+                              _drafts.remove(draft);
+                              WidgetsBinding.instance.addPostFrameCallback(
+                                (_) => draft.dispose(),
+                              );
+                            }),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: CustomButton(
+                              hasWidthInfinity: false,
+                              text: l10n.voiceConfirm,
+                              onPressed: () => _saveDraft(draft),
+                              enabled: canSaveDraft && !draft.saved,
+                              isLoading: draft.isSaving,
+                              height: 48,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),
