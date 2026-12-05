@@ -12,6 +12,8 @@ const cases = <Case>[
   (text: 'صرفت مية جنيه أكل', expected: ['expense:100 EGP'], warning: null),
   (text: 'قبضت خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
   (text: '22 مواصلات للمنصوره', expected: ['expense:22'], warning: null),
+  (text: 'ميه مواصلات', expected: ['expense:100'], warning: null),
+  (text: 'ميه أكل', expected: ['expense:100'], warning: null),
   (text: 'أبط خمس تلاف جنية', expected: ['income:5000 EGP'], warning: null),
   (text: 'قبضنا خمس تلاف', expected: ['income:5000'], warning: null),
   (text: '22 جنيه', expected: [], warning: VoiceWarning.unsupported),

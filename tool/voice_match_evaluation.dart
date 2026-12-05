@@ -387,6 +387,39 @@ void main() {
     expected: 'salary_ar',
     strategy: 'exact_category_phrase',
   );
+  // Exact match: description equals category title.
+  categoryCase(
+    name: 'exact category title transportation',
+    description: 'مواصلات',
+    candidates: const [
+      (category: 'transportation', title: 'مواصلات'),
+      (category: 'fuel', title: 'وقود'),
+    ],
+    expected: 'transportation',
+    strategy: 'exact_category_phrase',
+  );
+  // Exact match: title contains description (bidirectional).
+  categoryCase(
+    name: 'exact category title contains description',
+    description: 'مواصلات',
+    candidates: const [
+      (category: 'transportation_general', title: 'مواصلات عامة'),
+      (category: 'fuel', title: 'وقود'),
+    ],
+    expected: 'transportation_general',
+    strategy: 'exact_category_phrase',
+  );
+  // Exact match: description contains title (bidirectional).
+  categoryCase(
+    name: 'exact description contains category title',
+    description: 'مواصلات عامة',
+    candidates: const [
+      (category: 'transportation', title: 'مواصلات'),
+      (category: 'fuel', title: 'وقود'),
+    ],
+    expected: 'transportation',
+    strategy: 'exact_category_phrase',
+  );
   // Expanded keyword aliases: food keywords.
   categoryCase(
     name: 'food keyword فول',

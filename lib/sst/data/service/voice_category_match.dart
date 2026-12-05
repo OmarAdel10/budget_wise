@@ -195,12 +195,12 @@ List<String> _meaningfulTokens(String text) {
       .toList(growable: false);
 }
 
-({int matches, T? category}) _fuzzyMatch<T>(
+({int matches, T? category, String? matchedPhrase}) _fuzzyMatch<T>(
   String text,
   List<VoiceCategoryCandidate<T>> candidates,
 ) {
   final tokens = _meaningfulTokens(text);
-  if (tokens.isEmpty) return (matches: 0, category: null);
+  if (tokens.isEmpty) return (matches: 0, category: null, matchedPhrase: null);
   final phrase = tokens.join(' ');
 
   final scored = <({VoiceCategoryCandidate<T> item, double score})>[];
@@ -218,16 +218,20 @@ List<String> _meaningfulTokens(String text) {
     }
   }
 
-  if (scored.isEmpty) return (matches: 0, category: null);
+  if (scored.isEmpty) return (matches: 0, category: null, matchedPhrase: null);
   scored.sort((a, b) => b.score.compareTo(a.score));
   final best = scored.first;
   final close = scored
       .where((entry) => best.score - entry.score < _fuzzyMargin)
       .toList(growable: false);
   if (close.length != 1) {
-    return (matches: close.length, category: null);
+    return (matches: close.length, category: null, matchedPhrase: null);
   }
-  return (matches: 1, category: best.item.category);
+  return (
+    matches: 1,
+    category: best.item.category,
+    matchedPhrase: best.item.title,
+  );
 }
 
 bool _isSalaryTitle(String title) {
@@ -259,16 +263,27 @@ matchVoiceCategory<T>({
       : text;
 
   // 1. Exact user-defined category name. This is always stronger than any
-  // alias or fuzzy result.
-  final named = candidates
-      .where((item) => _containsPhrase(text, item.title))
-      .toList(growable: false);
+  // alias or fuzzy result. Match bidirectionally so "مواصلات" matches
+  // "مواصلات عامة" and vice versa; prefer exact equality when multiple
+  // candidates match.
+  final named = <VoiceCategoryCandidate<T>>[];
+  for (final item in candidates) {
+    final t = normalizeVoiceText(item.title);
+    if (_containsPhrase(text, t) || _containsPhrase(t, text)) {
+      named.add(item);
+    }
+  }
   if (named.isNotEmpty) {
+    // Prefer exact equality over substring containment.
+    final exact = named
+        .where((i) => normalizeVoiceText(i.title) == text)
+        .toList(growable: false);
+    final best = exact.isNotEmpty ? exact : named;
     return (
       strategy: 'exact_category_phrase',
-      matches: named.length,
-      category: named.length == 1 ? named.single.category : null,
-      matchedPhrase: named.length == 1 ? named.single.title : null,
+      matches: best.length,
+      category: best.length == 1 ? best.single.category : null,
+      matchedPhrase: best.length == 1 ? best.single.title : null,
     );
   }
 
@@ -334,7 +349,7 @@ matchVoiceCategory<T>({
       strategy: 'fuzzy_category',
       matches: 1,
       category: fuzzy.category,
-      matchedPhrase: null,
+      matchedPhrase: fuzzy.matchedPhrase,
     );
   }
 
