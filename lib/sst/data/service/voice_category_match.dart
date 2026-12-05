@@ -1,7 +1,6 @@
 import 'package:string_similarity/string_similarity.dart';
 
 import '../parser/voice_amount.dart';
-import '../parser/voice_parser.dart';
 
 typedef VoiceCategoryCandidate<T> = ({T category, String title});
 
@@ -18,12 +17,31 @@ const _aliases = <List<String>, List<String>>{
     'بيتزا',
     'مطعم',
     'ساندوتش',
+    'فول',
+    'طعمية',
+    'فول وطعمية',
+    'فول مدمس',
+    'كشري',
+    'مكرونة',
+    'أرز',
+    'دجاج',
+    'لحمة',
+    'سمك',
+    'فطيرة',
+    'حلويات',
+    'شوكولاتة',
+    'آيس كريم',
+    'عصير',
+    'قهوة',
+    'شاي',
   ],
   ['fuel', 'petrol', 'car fuel', 'وقود', 'الوقود', 'بنزين', 'البنزين']: [
     'بنزين',
     'البنزين',
     'وقود',
     'الوقود',
+    'سولار',
+    'أوكتين',
   ],
   ['transportation', 'transport', 'مواصلات', 'المواصلات', 'النقل']: [
     'مواصلات',
@@ -31,6 +49,11 @@ const _aliases = <List<String>, List<String>>{
     'أوبر',
     'تاكسي',
     'مترو',
+    'أتوبيس',
+    'ميكروباص',
+    'توك توك',
+    'موقف',
+    'أجرة',
   ],
   ['salary', 'مرتب', 'المرتب', 'راتب', 'الراتب', 'راتبي']: [
     'مرتب',
@@ -59,8 +82,12 @@ const _aliases = <List<String>, List<String>>{
     'الغاز',
     'فاتورة',
     'فواتير',
+    'ماء',
+    'الإنترنت',
+    'تليفون',
+    'خط',
   ],
-  ['rent', 'إيجار']: ['الإيجار', 'إيجار'],
+  ['rent', 'إيجار']: ['الإيجار', 'إيجار', 'شقة', 'سكن'],
 };
 
 /// Words that describe the transaction rather than its category. Fuzzy
@@ -219,6 +246,8 @@ matchVoiceCategory<T>({
   required String description,
   String? source,
   required List<VoiceCategoryCandidate<T>> candidates,
+  Map<String, String>? learnedPhrases,
+  T? Function(String id)? categoryById,
 }) {
   final text = normalizeVoiceText(description);
   // The parser removes a leading income cue from the description, so a clause
@@ -304,6 +333,58 @@ matchVoiceCategory<T>({
       matchedPhrase: null,
     );
   }
+
+  // 4. User-learned phrases. When the user manually assigns a category to a
+  // phrase the app couldn't parse, we remember it and suggest it next time.
+  // Exact match takes priority, then fuzzy with confidence resolution.
+  if (learnedPhrases != null && learnedPhrases.isNotEmpty && text.isNotEmpty) {
+    final learned = learnedPhrases.map(
+      (k, v) => MapEntry(normalizeVoiceText(k), v),
+    );
+    // Exact match.
+    if (learned.containsKey(text)) {
+      final categoryId = learned[text]!;
+      return (
+        strategy: 'category_alias',
+        matches: 1,
+        category: categoryById?.call(categoryId),
+        matchedPhrase: text,
+      );
+    }
+    // Fuzzy match against learned phrases.
+    final scored = <(String phrase, String categoryId, double score)>[];
+    for (final entry in learned.entries) {
+      final phrase = entry.key;
+      if (phrase.isEmpty) continue;
+      var score = text.similarityTo(phrase);
+      for (final token in text.split(' ')) {
+        if (token.isNotEmpty) {
+          final tokenScore = token.similarityTo(phrase);
+          if (tokenScore > score) score = tokenScore;
+        }
+      }
+      if (score >= _fuzzyThreshold) {
+        scored.add((phrase, entry.value, score));
+      }
+    }
+    if (scored.isNotEmpty) {
+      scored.sort((a, b) => b.$3.compareTo(a.$3));
+      final best = scored.first;
+      final close = scored
+          .where((e) => best.$3 - e.$3 < _fuzzyMargin)
+          .toList(growable: false);
+      if (close.length == 1) {
+        final categoryId = best.$2;
+        return (
+          strategy: 'category_alias',
+          matches: 1,
+          category: categoryById?.call(categoryId),
+          matchedPhrase: best.$1,
+        );
+      }
+    }
+  }
+
   return (
     strategy: fuzzy.matches > 1
         ? 'ambiguous_fuzzy_category'

@@ -7,6 +7,7 @@ import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
+import 'package:budget_wise/sst/data/service/voice_learning_service.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
@@ -233,6 +234,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    VoiceLearningService().init();
   }
 
   @override
@@ -862,6 +864,14 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     draft.categoryByType[draft.selectedType.value] = category?.id;
     _edited(draft, 'category');
     setState(() {});
+    // Learn the user's manual category choice so the app recognizes this
+    // phrase on future voice inputs.
+    final phrase = draft.description.text.trim();
+    if (phrase.isNotEmpty && categoryId != null) {
+      VoiceLearningService().learn(phrase, categoryId);
+    } else if (draft.original.source.trim().isNotEmpty && categoryId != null) {
+      VoiceLearningService().learn(draft.original.source, categoryId);
+    }
   }
 
   String _platformReason(String code) =>

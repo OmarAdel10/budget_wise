@@ -137,11 +137,17 @@ void main() {
     required List<CategoryFixture> candidates,
     required String? expected,
     required String strategy,
+    Map<String, String>? learnedPhrases,
   }) {
     final result = matchVoiceCategory(
       description: description,
       source: source,
       candidates: candidates,
+      learnedPhrases: learnedPhrases,
+      categoryById: learnedPhrases != null
+          ? (id) =>
+                candidates.where((c) => c.category == id).firstOrNull?.category
+          : null,
     );
     final passed = result.category == expected && result.strategy == strategy;
     categoryResults.add({
@@ -380,6 +386,63 @@ void main() {
     candidates: const [(category: 'salary_ar', title: 'مرتب')],
     expected: 'salary_ar',
     strategy: 'exact_category_phrase',
+  );
+  // Expanded keyword aliases: food keywords.
+  categoryCase(
+    name: 'food keyword فول',
+    description: 'فول',
+    candidates: const [
+      (category: 'food', title: 'food'),
+      (category: 'fuel', title: 'fuel'),
+    ],
+    expected: 'food',
+    strategy: 'category_alias',
+  );
+  categoryCase(
+    name: 'food keyword فول وطعمية',
+    description: 'فول وطعمية',
+    candidates: const [
+      (category: 'food', title: 'food'),
+      (category: 'fuel', title: 'fuel'),
+    ],
+    expected: 'food',
+    strategy: 'category_alias',
+  );
+  // User-learned phrases: exact match.
+  categoryCase(
+    name: 'learned phrase exact match',
+    description: 'فول وطعمية',
+    candidates: const [
+      (category: 'food', title: 'food'),
+      (category: 'fuel', title: 'fuel'),
+    ],
+    expected: 'food',
+    strategy: 'category_alias',
+    learnedPhrases: {'فول وطعمية': 'food'},
+  );
+  // User-learned phrases: single word match.
+  categoryCase(
+    name: 'learned phrase single word',
+    description: 'فول',
+    candidates: const [
+      (category: 'food', title: 'food'),
+      (category: 'fuel', title: 'fuel'),
+    ],
+    expected: 'food',
+    strategy: 'category_alias',
+    learnedPhrases: {'فول': 'food'},
+  );
+  // User-learned phrases: fuzzy match with confidence.
+  categoryCase(
+    name: 'learned phrase fuzzy match',
+    description: 'فول وطعميه', // slight typo: طعميه vs طعمية
+    candidates: const [
+      (category: 'food', title: 'food'),
+      (category: 'fuel', title: 'fuel'),
+    ],
+    expected: 'food',
+    strategy: 'category_alias',
+    learnedPhrases: {'فول وطعمية': 'food'},
   );
 
   // Account: exact account names outrank fuzzy candidates.

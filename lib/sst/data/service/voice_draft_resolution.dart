@@ -7,6 +7,7 @@ import '../diagnostics/voice_diagnostics.dart';
 import '../parser/voice_parser.dart';
 import 'voice_account_match.dart';
 import 'voice_category_match.dart';
+import 'voice_learning_service.dart';
 
 List<AccountModel> voiceAccounts(List<AccountModel> accounts, String userId) =>
     accounts
@@ -136,6 +137,10 @@ AccountModel? suggestVoiceAccount(
     return (category: result, matchedPhrase: matchedPhrase);
   }
 
+  // Initialize the voice learning service (fire-and-forget; subsequent calls
+  // will see the loaded map once init completes).
+  VoiceLearningService().init();
+
   final match = matchVoiceCategory(
     description: draft.description,
     source: draft.source,
@@ -143,6 +148,8 @@ AccountModel? suggestVoiceAccount(
       for (final category in categories)
         (category: category, title: category.categoryTitle),
     ],
+    learnedPhrases: VoiceLearningService().learned,
+    categoryById: (id) => categories.where((c) => c.id == id).firstOrNull,
   );
   return report(
     match.strategy,
