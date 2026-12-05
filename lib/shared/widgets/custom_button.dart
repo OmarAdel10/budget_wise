@@ -20,6 +20,7 @@ class CustomButton extends StatelessWidget {
   final Color? borderColor;
   final double borderWidth;
   final bool hasWidthInfinity;
+  final Color? textColor;
 
   const CustomButton({
     super.key,
@@ -37,6 +38,7 @@ class CustomButton extends StatelessWidget {
     this.borderColor,
     this.borderWidth = 1,
     this.hasWidthInfinity = true,
+    this.textColor,
   });
 
   @override
@@ -47,7 +49,7 @@ class CustomButton extends StatelessWidget {
             ? AppColors.primaryAccent
             : AppColors.cardBackground);
 
-    final textColor = type == CustomButtonType.primary
+    final defaultsTextColor = type == CustomButtonType.primary
         ? AppColors.textInverse
         : AppColors.textPrimary;
 
@@ -64,7 +66,7 @@ class CustomButton extends StatelessWidget {
               : null,
           padding: padding,
           backgroundColor: backgroundColor,
-          foregroundColor: textColor,
+          foregroundColor: defaultsTextColor,
           disabledBackgroundColor: backgroundColor.withValues(alpha: 0.5),
           side: borderColor != null
               ? BorderSide(color: borderColor!, width: borderWidth)
@@ -76,7 +78,7 @@ class CustomButton extends StatelessWidget {
                 width: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: textColor,
+                  color: defaultsTextColor,
                 ),
               )
             : Row(
@@ -91,7 +93,7 @@ class CustomButton extends StatelessWidget {
                     minFontSize: 2,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.button.copyWith(color: textColor),
+                    style: AppTextStyles.button.copyWith(color: textColor ?? defaultsTextColor),
                   ),
                   if (rightIcon != null) ...[
                     const SizedBox(width: 8),
