@@ -223,6 +223,19 @@ const cases = <Case>[
   (text: 'صرفت خمسمائة', expected: ['expense:500'], warning: null),
   (text: 'صرفت ستمائة جنيه', expected: ['expense:600 EGP'], warning: null),
   (text: 'صرفت تسعمائة', expected: ['expense:900'], warning: null),
+  // Multi-clause sentence with multiple amounts and categories under one verb.
+  (
+    text:
+        'قبضت خمس تلاف دفعت متين بنزين تلتميه اكل ميه مواصلات 23 مواصلات المنصورة',
+    expected: [
+      'income:5000',
+      'expense:200',
+      'expense:300',
+      'expense:100',
+      'expense:23',
+    ],
+    warning: null,
+  ),
 ];
 
 void main() {
