@@ -180,89 +180,93 @@ class _CurrencySelectionScreenState extends State<_CurrencySelectionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primaryBackground,
-      body: Padding(
-        padding: EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BottomSheetService.header(title: context.l10n.selectCurrency),
-            const SizedBox(height: AppSpacing.md),
-            Expanded(
-              child: CustomScrollView(
-                controller: widget.scrollController,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.secondaryBackground,
-                        borderRadius: BorderRadius.circular(
-                          AppSpacing.radiusMd,
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BottomSheetService.header(title: context.l10n.selectCurrency),
+              const SizedBox(height: AppSpacing.md),
+              Expanded(
+                child: CustomScrollView(
+                  controller: widget.scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.secondaryBackground,
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMd,
+                          ),
+                          border: Border.all(
+                            color: AppColors.borderColor,
+                            width: 0.4,
+                          ),
                         ),
-                        border: Border.all(
-                          color: AppColors.borderColor,
-                          width: 0.4,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: Column(
-                          children: AccountConstants.supportedCurrencies.entries
-                              .toList()
-                              .asMap()
-                              .entries
-                              .map((entry) {
-                                final index = entry.key;
-                                final currencyEntry = entry.value;
-                                final flag = currencyEntry.key;
-                                final code = currencyEntry.value.keys.first;
-                                final name = currencyEntry.value.values.first;
-                                final isLastItem =
-                                    index ==
-                                    AccountConstants
-                                            .supportedCurrencies
-                                            .length -
-                                        1;
-                                return Column(
-                                  children: [
-                                    GestureDetector(
-                                      onTap: () {
-                                        widget.onCurrencySelect(
-                                          PhosphorIconsRegular.deviceMobile,
-                                          code,
-                                          true,
-                                          code,
-                                        );
-                                        Navigator.of(context).pop();
-                                      },
-                                      behavior: HitTestBehavior.opaque,
-                                      child: _CurrencyItem(
-                                        flag: flag,
-                                        code: code,
-                                        name: name,
-                                        iconColor: widget.iconColor,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.sm,
+                          ),
+                          child: Column(
+                            children: AccountConstants
+                                .supportedCurrencies
+                                .entries
+                                .toList()
+                                .asMap()
+                                .entries
+                                .map((entry) {
+                                  final index = entry.key;
+                                  final currencyEntry = entry.value;
+                                  final flag = currencyEntry.key;
+                                  final code = currencyEntry.value.keys.first;
+                                  final name = currencyEntry.value.values.first;
+                                  final isLastItem =
+                                      index ==
+                                      AccountConstants
+                                              .supportedCurrencies
+                                              .length -
+                                          1;
+                                  return Column(
+                                    children: [
+                                      GestureDetector(
+                                        onTap: () {
+                                          widget.onCurrencySelect(
+                                            PhosphorIconsRegular.deviceMobile,
+                                            code,
+                                            true,
+                                            code,
+                                          );
+                                          Navigator.of(context).pop();
+                                        },
+                                        behavior: HitTestBehavior.opaque,
+                                        child: _CurrencyItem(
+                                          flag: flag,
+                                          code: code,
+                                          name: name,
+                                          iconColor: widget.iconColor,
+                                        ),
                                       ),
-                                    ),
-                                    if (!isLastItem)
-                                      const Divider(
-                                        color: AppColors.borderColor,
-                                      ),
-                                  ],
-                                );
-                              })
-                              .toList(),
+                                      if (!isLastItem)
+                                        const Divider(
+                                          color: AppColors.borderColor,
+                                        ),
+                                    ],
+                                  );
+                                })
+                                .toList(),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: const SizedBox(height: AppSpacing.lg),
-                  ),
-                ],
+                    SliverToBoxAdapter(
+                      child: const SizedBox(height: AppSpacing.lg),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

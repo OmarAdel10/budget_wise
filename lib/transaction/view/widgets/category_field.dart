@@ -206,125 +206,127 @@ class _CategoriesSelectionScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primaryBackground,
-      body: Padding(
-        padding: EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            BottomSheetService.headerWithSearch(
-              headerTitle: context.l10n.categories,
-              searchHintText: context.l10n.searchCategories,
-              searchController: _searchService.searchController,
-            ),
-            Expanded(
-              child: CustomScrollView(
-                controller: widget.scrollController,
-                slivers: [
-                  // Most Used Categories — hidden when search is active
-                  SliverToBoxAdapter(
-                    child: ValueListenableBuilder<String>(
-                      valueListenable: _searchService.queryNotifier,
-                      builder: (context, query, _) {
-                        if (query.isNotEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        return _MostUsedCategoriesSection(
-                          iconColor: widget.iconColor,
-                          selectedType: widget.selectedType,
-                          onCategorySelect: widget.onCategorySelect,
-                        );
-                      },
-                    ),
-                  ),
-                  // Text 'Others' — hidden when search is active
-                  SliverToBoxAdapter(
-                    child: ValueListenableBuilder<String>(
-                      valueListenable: _searchService.queryNotifier,
-                      builder: (context, query, _) {
-                        if (query.isNotEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        return Column(
-                          children: [
-                            BottomSheetService.label(labelText: 'Others'),
-                            const SizedBox(height: AppSpacing.sm),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  // Categories List — driven by SearchService
-                  SliverToBoxAdapter(
-                    child: ValueListenableBuilder<List<CategoryModel>>(
-                      valueListenable: _searchService.filteredListNotifier,
-                      builder: (context, categories, _) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.secondaryBackground,
-                            borderRadius: BorderRadius.circular(
-                              AppSpacing.radiusMd,
-                            ),
-                            border: Border.all(
-                              color: AppColors.borderColor,
-                              width: 0.4,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: AppSpacing.sm,
-                            ),
-                            child: Column(
-                              children: [
-                                ...categories.asMap().entries.map((entry) {
-                                  final index = entry.key;
-                                  final cat = entry.value;
-                                  final isLastItem =
-                                      index == categories.length - 1;
-                                  final title = cat.categoryTitle
-                                      .trim()
-                                      .replaceAll('_', ' ')
-                                      .replaceAll(RegExp(r'\b(and)\b'), '&')
-                                      .toTitleCase();
-                                  return Column(
-                                    children: [
-                                      GestureDetector(
-                                        onTap: () {
-                                          widget.onCategorySelect(
-                                            cat.categoryIcon,
-                                            title,
-                                            true,
-                                            cat.id,
-                                          );
-                                          Navigator.of(context).pop();
-                                        },
-                                        behavior: HitTestBehavior.opaque,
-                                        child: _CategoryItem(
-                                          categoryName: title,
-                                          icon: cat.categoryIcon,
-                                          iconColor: widget.iconColor,
-                                        ),
-                                      ),
-                                      if (!isLastItem)
-                                        const Divider(
-                                          color: AppColors.borderColor,
-                                        ),
-                                    ],
-                                  );
-                                }),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: const SizedBox(height: AppSpacing.lg),
-                  ),
-                ],
+      body: SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BottomSheetService.headerWithSearch(
+                headerTitle: context.l10n.categories,
+                searchHintText: context.l10n.searchCategories,
+                searchController: _searchService.searchController,
               ),
-            ),
-          ],
+              Expanded(
+                child: CustomScrollView(
+                  controller: widget.scrollController,
+                  slivers: [
+                    // Most Used Categories — hidden when search is active
+                    SliverToBoxAdapter(
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: _searchService.queryNotifier,
+                        builder: (context, query, _) {
+                          if (query.isNotEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return _MostUsedCategoriesSection(
+                            iconColor: widget.iconColor,
+                            selectedType: widget.selectedType,
+                            onCategorySelect: widget.onCategorySelect,
+                          );
+                        },
+                      ),
+                    ),
+                    // Text 'Others' — hidden when search is active
+                    SliverToBoxAdapter(
+                      child: ValueListenableBuilder<String>(
+                        valueListenable: _searchService.queryNotifier,
+                        builder: (context, query, _) {
+                          if (query.isNotEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Column(
+                            children: [
+                              BottomSheetService.label(labelText: 'Others'),
+                              const SizedBox(height: AppSpacing.sm),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    // Categories List — driven by SearchService
+                    SliverToBoxAdapter(
+                      child: ValueListenableBuilder<List<CategoryModel>>(
+                        valueListenable: _searchService.filteredListNotifier,
+                        builder: (context, categories, _) {
+                          return Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.secondaryBackground,
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.radiusMd,
+                              ),
+                              border: Border.all(
+                                color: AppColors.borderColor,
+                                width: 0.4,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.sm,
+                              ),
+                              child: Column(
+                                children: [
+                                  ...categories.asMap().entries.map((entry) {
+                                    final index = entry.key;
+                                    final cat = entry.value;
+                                    final isLastItem =
+                                        index == categories.length - 1;
+                                    final title = cat.categoryTitle
+                                        .trim()
+                                        .replaceAll('_', ' ')
+                                        .replaceAll(RegExp(r'\b(and)\b'), '&')
+                                        .toTitleCase();
+                                    return Column(
+                                      children: [
+                                        GestureDetector(
+                                          onTap: () {
+                                            widget.onCategorySelect(
+                                              cat.categoryIcon,
+                                              title,
+                                              true,
+                                              cat.id,
+                                            );
+                                            Navigator.of(context).pop();
+                                          },
+                                          behavior: HitTestBehavior.opaque,
+                                          child: _CategoryItem(
+                                            categoryName: title,
+                                            icon: cat.categoryIcon,
+                                            iconColor: widget.iconColor,
+                                          ),
+                                        ),
+                                        if (!isLastItem)
+                                          const Divider(
+                                            color: AppColors.borderColor,
+                                          ),
+                                      ],
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: const SizedBox(height: AppSpacing.lg),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
