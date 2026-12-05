@@ -61,7 +61,7 @@ class _EditableDraft {
             : formatVoiceAmount(original.amount!),
       ),
       description = TextEditingController(),
-      notes = TextEditingController(text: original.source.replaceAll('.', '')) {
+      notes = TextEditingController() {
     final type = original.income
         ? TransactionType.income
         : TransactionType.expense;
@@ -674,6 +674,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             original.description,
             category.matchedPhrase,
           );
+          draft.notes.text = draft.description.text;
           draft.selectedType.addListener(() => _handleTypeChanged(draft));
           draft.amount.addListener(() => _edited(draft, 'amount', text: true));
           draft.description.addListener(

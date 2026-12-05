@@ -2,11 +2,14 @@
 /// before the parser runs.
 ///
 /// Techniques:
+///   * Hamza/tanween normalization: أإآء → ا, tashkeel removal — so "آه" and
+///     "اه" match the same filler entry, and tanween is stripped.
 ///   * Repetitive characters (regex): removes "ااااا", "ههههه", "mmmm"
 ///   * Repetitive words (regex): removes "بنزين بنزين بنزين"
 ///   * Short non-Arabic token filter: drops isolated noise characters (< 2 chars)
 ///   * Filler word list: exact match removal of common Egyptian Arabic fillers
 ///   * Non-speech labels: strips [breathing], [street noise], [laughter], etc.
+///   * ASR placeholder filter: strips "$1", "$2", etc. left by the ASR.
 ///
 /// Filler word sources: research on Egyptian Arabic speech disfluencies
 /// (Talkpal, Cleo Lingo, Varsity Tutors, YouTube Egyptian Arabic lessons).
@@ -24,6 +27,7 @@ class VoiceNoiseFilter {
     'خلاص', // "enough / finished / okay" — end-of-topic filler
     'آها', // "uh-huh" — back-channel
     'آه', // "ah" — hesitation sound
+    'اه', // "ah" — hesitation sound (no madda variant)
     'أصلا', // "originally / seriously" — emphasis filler
     'كده', // "like that / so" — generalization filler
     // Repetitive character strings (laughter, pauses, nonsense):
@@ -34,6 +38,10 @@ class VoiceNoiseFilter {
     // English fillers commonly mixed into Arabic speech
     'uh', 'um', 'hmm', 'like', 'you know', 'basically', 'actually',
   };
+
+  /// ASR placeholder patterns: Moonshine outputs "$1", "$2", etc. for unclear
+  /// audio segments.
+  static final _asrPlaceholder = RegExp(r'\$\d+');
 
   /// Non-speech labels bracketed in transcripts.
   static final _nonSpeechLabel = RegExp(r'\[[^\]]*\]', caseSensitive: false);
@@ -47,23 +55,42 @@ class VoiceNoiseFilter {
   /// Short isolated non-Arabic token (< 2 chars, non-Arabic script).
   static final _shortNonArabic = RegExp(r'^[^\u0600-\u065F\u0660-\u06FF]{1}$');
 
-  /// Cleans [raw] transcript: removes non-speech labels, repetitive chars/words,
-  /// filler words, and short noise tokens.
+  /// Arabic character variants (إأآٱ → ا, ى → ي, ة → ه, ؤ → و, ئ → ي).
+  static final _hamzaVariants = RegExp('[إأآٱ]');
+
+  /// Arabic diacritics (tashkeel including tanween) and tatweel.
+  static final _diacritics = RegExp(r'[\u064b-\u065f\u0670\u0640]');
+
+  /// Cleans [raw] transcript: normalizes hamza/tanween, removes non-speech
+  /// labels, repetitive chars/words, filler words, ASR placeholders, and
+  /// short noise tokens.
   String filter(String raw) {
     if (raw.isEmpty) return raw;
 
     var text = raw;
 
+    // 0. Normalize hamza/tanween so variant spellings match filler words.
+    text = text
+        .replaceAll(_hamzaVariants, 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ؤ', 'و')
+        .replaceAll('ئ', 'ي')
+        .replaceAll(_diacritics, '');
+
     // 1. Strip non-speech labels like [breathing], [street noise].
     text = text.replaceAll(_nonSpeechLabel, ' ');
 
-    // 2. Collapse repetitive characters: "ااااا" -> "ا", "ههههه" -> "ه".
+    // 2. Strip ASR placeholders like "$1", "$2".
+    text = text.replaceAll(_asrPlaceholder, ' ');
+
+    // 3. Collapse repetitive characters: "ااااا" -> "ا", "ههههه" -> "ه".
     text = text.replaceAll(_repetitiveChars, r'$1');
 
-    // 3. Collapse repetitive words: "بنزين بنزين بنزين" -> "بنزين".
+    // 4. Collapse repetitive words: "بنزين بنزين بنزين" -> "بنزين".
     text = text.replaceAll(_repetitiveWords, r'$1 ');
 
-    // 4. Remove filler words (whole-word match).
+    // 5. Remove filler words (whole-word match).
     for (final filler in _fillerWords) {
       text = text.replaceAll(
         RegExp(r'\b' + RegExp.escape(filler) + r'\b', caseSensitive: false),
@@ -71,7 +98,7 @@ class VoiceNoiseFilter {
       );
     }
 
-    // 5. Remove short isolated non-Arabic noise tokens.
+    // 6. Remove short isolated non-Arabic noise tokens.
     text = text
         .split(RegExp(r'\s+'))
         .where((token) {
