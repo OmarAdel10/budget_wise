@@ -524,15 +524,22 @@ VoiceParseResult parseVoiceTransactions(
       for (var i = 1; i < amounts.length; i++) {
         final previous = amounts[i - 1];
         final next = amounts[i];
-        if (part[next.start].joined &&
-            part
-                .sublist(previous.end, next.start)
-                .any(
-                  (t) =>
-                      !_punctuation.contains(t.word) &&
-                      !_dateWords.contains(t.word) &&
-                      !const {'و', 'من', 'في', 'على', 'مع'}.contains(t.word),
-                )) {
+        final between = part.sublist(previous.end, next.start);
+        // Split when a category word sits between amounts (e.g. "200 بنزين 300 مواصلات")
+        // so each amount gets its own draft with its own category.
+        final hasCategoryBetween = between.any(
+          (t) =>
+              _expenseItems.contains(t.word) || _implicitItems.contains(t.word),
+        );
+        final alreadyJoined =
+            part[next.start].joined &&
+            between.any(
+              (t) =>
+                  !_punctuation.contains(t.word) &&
+                  !_dateWords.contains(t.word) &&
+                  !const {'و', 'من', 'في', 'على', 'مع'}.contains(t.word),
+            );
+        if (hasCategoryBetween || alreadyJoined) {
           splits.add(next.start);
         }
       }
