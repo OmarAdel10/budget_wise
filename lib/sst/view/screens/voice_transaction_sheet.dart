@@ -109,6 +109,8 @@ class _EditableDraft {
   bool currencyTouched = false;
   bool saved = false;
   bool isSaving = false;
+  AnimationController? _saveAnimCtrl;
+  Animation<double>? _saveAnim;
   TransactionModel? submitted;
 
   void dispose() {
@@ -127,11 +129,12 @@ class _EditableDraft {
     categoryIcon.dispose();
     categorySelected.dispose();
     descriptionFocus.dispose();
+    _saveAnimCtrl?.dispose();
   }
 }
 
 class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   final _drafts = <_EditableDraft>[];
   final _elapsed = Stopwatch();
   _Phase _phase = _Phase.idle;
@@ -1213,6 +1216,9 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         },
       },
     );
+    setState(() {
+      draft.isSaving = true;
+    });
     await transactionBloc.confirmVoiceTransaction(
       draft.submitted!,
       trace: trace,
@@ -1233,7 +1239,22 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     if (!mounted) return;
     setState(() {
       draft.saved = true;
+      draft.isSaving = false;
     });
+    _startSaveAnimation(draft);
+  }
+
+  void _startSaveAnimation(_EditableDraft draft) {
+    draft._saveAnimCtrl?.dispose();
+    draft._saveAnimCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    draft._saveAnim = CurvedAnimation(
+      parent: draft._saveAnimCtrl!,
+      curve: Curves.easeInOut,
+    );
+    draft._saveAnimCtrl!.forward();
   }
 
   Widget _recordingOverlay(BuildContext context) {
@@ -1784,7 +1805,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      cardFields,
+                      if (!draft.saved) cardFields,
                       if (draft.saved)
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpacing.md),
