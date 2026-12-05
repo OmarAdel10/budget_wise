@@ -1847,10 +1847,15 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                         l10n.voiceAmbiguousAmount,
                         style: theme.textTheme.bodySmall,
                       ),
-                    if (draft.saved && issue != null)
-                      Text(
-                        issue,
-                        style: TextStyle(color: theme.colorScheme.error),
+                    if (!draft.saved && issue != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.md,
+                        ),
+                        child: Text(
+                          issue,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
                       ),
                     if (!draft.saved && !draft.staged)
                       const SizedBox(height: AppSpacing.md),
