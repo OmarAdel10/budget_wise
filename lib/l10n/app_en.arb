@@ -781,6 +781,7 @@
   "voiceSaved": "Saved",
   "voiceUnconfirmed": "Save unconfirmed",
   "voiceConfirm": "Confirm and save",
+  "voiceConfirmAll": "Confirm All and save",
   "voiceSaveError": "Could not confirm the local save. Check the drafts and retry the remaining ones.",
   "voiceUndo": "Undo",
   "voiceSessionChanged": "Your session changed. Close this review and start again.",

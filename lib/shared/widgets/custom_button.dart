@@ -21,6 +21,7 @@ class CustomButton extends StatelessWidget {
   final double borderWidth;
   final bool hasWidthInfinity;
   final Color? textColor;
+  final double scallingFactor;
 
   const CustomButton({
     super.key,
@@ -39,6 +40,7 @@ class CustomButton extends StatelessWidget {
     this.borderWidth = 1,
     this.hasWidthInfinity = true,
     this.textColor,
+    this.scallingFactor = 1.0,
   });
 
   @override
@@ -90,7 +92,8 @@ class CustomButton extends StatelessWidget {
                   ],
                   AutoSizeText(
                     text,
-                    minFontSize: 2,
+                    minFontSize: 10,
+                    textScaleFactor: scallingFactor,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.button.copyWith(color: textColor ?? defaultsTextColor),

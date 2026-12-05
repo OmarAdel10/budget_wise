@@ -733,6 +733,7 @@
   "voiceSaved": "اتحفظت",
   "voiceUnconfirmed": "الحفظ لسه مش مؤكّد",
   "voiceConfirm": "أكّد واحفظ",
+  "voiceConfirmAll": "أكّد الكل واحفظ",
   "voiceSaveError": "مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.",
   "voiceUndo": "تراجع",
   "voiceSessionChanged": "جلسة الدخول اتغيّرت. اقفل المراجعة وابدأ تاني.",

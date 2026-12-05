@@ -1880,6 +1880,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceConfirm => 'أكّد واحفظ';
 
   @override
+  String get voiceConfirmAll => 'أكّد الكل واحفظ';
+
+  @override
   String get voiceSaveError =>
       'مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.';
 

@@ -1902,6 +1902,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceConfirm => 'Confirm and save';
 
   @override
+  String get voiceConfirmAll => 'Confirm All and save';
+
+  @override
   String get voiceSaveError =>
       'Could not confirm the local save. Check the drafts and retry the remaining ones.';
 

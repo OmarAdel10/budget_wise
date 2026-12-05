@@ -3608,6 +3608,12 @@ abstract class AppLocalizations {
   /// **'Confirm and save'**
   String get voiceConfirm;
 
+  /// No description provided for @voiceConfirmAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm All and save'**
+  String get voiceConfirmAll;
+
   /// No description provided for @voiceSaveError.
   ///
   /// In en, this message translates to:

@@ -1562,17 +1562,19 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                       onPressed: _start,
                       enabled: !saving,
                       height: 48,
+                      scallingFactor: 0.95,
                     ),
                   if (!_hasSubmitted && _drafts.isNotEmpty)
                     const SizedBox(width: 12),
                   if (_drafts.isNotEmpty)
                     CustomButton(
                       hasWidthInfinity: false,
-                      text: l10n.voiceConfirm,
+                      text: l10n.voiceConfirmAll,
                       onPressed: _save,
                       enabled: canSave,
                       isLoading: saving,
                       height: 50,
+                      scallingFactor: 0.95,
                     ),
                 ],
               ),
@@ -1831,11 +1833,11 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                                 onPressed: () => setState(() {
                                   draft.saved = false;
                                 }),
-                                child: Text(l10n.voiceUndo),
                                 style: TextButton.styleFrom(
                                   foregroundColor: theme.colorScheme.onSurface
                                       .withValues(alpha: 0.6),
                                 ),
+                                child: Text(l10n.voiceUndo),
                               ),
                             ],
                           ),
@@ -1849,9 +1851,12 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                         Text(issue,
                             style: TextStyle(color: theme.colorScheme.error)),
                       if (editable)
+                      const SizedBox(height: AppSpacing.md,),
                         Row(
                           children: [
                             CustomButton(
+                              borderColor: AppColors.danger,
+                              textColor: AppColors.danger,
                               hasWidthInfinity: false,
                               text: l10n.voiceDelete,
                               type: CustomButtonType.secondary,
