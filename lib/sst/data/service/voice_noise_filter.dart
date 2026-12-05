@@ -141,6 +141,10 @@ class VoiceNoiseFilter {
     // 11. Final safety net: strip any ASR placeholders that survived.
     text = text.replaceAll(_asrPlaceholder, ' ');
 
+    // 12. Final whitespace collapse: remove any multiple spaces introduced by
+    // placeholder stripping or filler word removal above.
+    text = text.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+
     return text.trim();
   }
 }
