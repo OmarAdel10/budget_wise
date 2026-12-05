@@ -1791,107 +1791,104 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpacing.md,
           children: [
-            IgnorePointer(
-              ignoring: !editable,
-              child: Opacity(
-                opacity: editable ? 1 : 0.6,
-                child: AnimatedSize(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (!draft.saved && !draft.staged) cardFields,
-                      if (draft.saved || draft.staged)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.check_circle,
-                                color: AppColors.primaryAccent,
-                                size: 16,
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              Expanded(
-                                child: Text(
-                                  l10n.voiceSavedSuccessfully,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.primaryAccent,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => setState(() {
-                                  draft.staged = false;
-                                  draft.saved = false;
-                                  draft.submitted = null;
-                                }),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.6),
-                                ),
-                                child: Text(l10n.voiceUndo),
-                              ),
-                            ],
-                          ),
+            Opacity(
+              opacity: editable ? 1 : 0.6,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!draft.saved && !draft.staged) cardFields,
+                    if (draft.saved || draft.staged)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
                         ),
-                      if (!draft.saved &&
-                          !draft.staged &&
-                          draft.original.warnings.contains(
-                            VoiceWarning.ambiguousAmount,
-                          ))
-                        Text(
-                          l10n.voiceAmbiguousAmount,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      if (draft.saved && issue != null)
-                        Text(
-                          issue,
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
-                      if (!draft.saved && !draft.staged)
-                        const SizedBox(height: AppSpacing.md),
-                      if (!draft.saved && !draft.staged)
-                        Row(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            CustomButton(
-                              borderColor: AppColors.danger,
-                              textColor: AppColors.danger,
-                              hasWidthInfinity: false,
-                              text: l10n.voiceDelete,
-                              type: CustomButtonType.secondary,
-                              onPressed: () => setState(() {
-                                _trace?.event(
-                                  'Draft',
-                                  'draft.deleted',
-                                  operation: draft.id,
-                                );
-                                _drafts.remove(draft);
-                                WidgetsBinding.instance.addPostFrameCallback(
-                                  (_) => draft.dispose(),
-                                );
-                              }),
+                            const Icon(
+                              Icons.check_circle,
+                              color: AppColors.primaryAccent,
+                              size: 16,
                             ),
-                            const SizedBox(width: AppSpacing.md),
+                            const SizedBox(width: AppSpacing.sm),
                             Expanded(
-                              child: CustomButton(
-                                hasWidthInfinity: false,
-                                text: l10n.voiceConfirm,
-                                onPressed: () => _saveDraft(draft),
-                                enabled: canSaveDraft && !draft.saved,
-                                isLoading: draft.isSaving,
-                                height: 48,
+                              child: Text(
+                                l10n.voiceSavedSuccessfully,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.primaryAccent,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
+                            ),
+                            TextButton(
+                              onPressed: () => setState(() {
+                                draft.staged = false;
+                                draft.saved = false;
+                                draft.submitted = null;
+                              }),
+                              style: TextButton.styleFrom(
+                                foregroundColor: theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.6),
+                              ),
+                              child: Text(l10n.voiceUndo),
                             ),
                           ],
                         ),
-                    ],
-                  ),
+                      ),
+                    if (!draft.saved &&
+                        !draft.staged &&
+                        draft.original.warnings.contains(
+                          VoiceWarning.ambiguousAmount,
+                        ))
+                      Text(
+                        l10n.voiceAmbiguousAmount,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    if (draft.saved && issue != null)
+                      Text(
+                        issue,
+                        style: TextStyle(color: theme.colorScheme.error),
+                      ),
+                    if (!draft.saved && !draft.staged)
+                      const SizedBox(height: AppSpacing.md),
+                    if (!draft.saved && !draft.staged)
+                      Row(
+                        children: [
+                          CustomButton(
+                            borderColor: AppColors.danger,
+                            textColor: AppColors.danger,
+                            hasWidthInfinity: false,
+                            text: l10n.voiceDelete,
+                            type: CustomButtonType.secondary,
+                            onPressed: () => setState(() {
+                              _trace?.event(
+                                'Draft',
+                                'draft.deleted',
+                                operation: draft.id,
+                              );
+                              _drafts.remove(draft);
+                              WidgetsBinding.instance.addPostFrameCallback(
+                                (_) => draft.dispose(),
+                              );
+                            }),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: CustomButton(
+                              hasWidthInfinity: false,
+                              text: l10n.voiceConfirm,
+                              onPressed: () => _saveDraft(draft),
+                              enabled: canSaveDraft && !draft.saved,
+                              isLoading: draft.isSaving,
+                              height: 48,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
               ),
             ),
