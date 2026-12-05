@@ -608,7 +608,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       late final VoiceParseResult parsed;
       try {
         parsed = parseVoiceTransactions(
-          filteredTranscript,
+          filteredTranscript.replaceAll('\$1', ''),
           now: DateTime.now(),
           trace: trace,
         );

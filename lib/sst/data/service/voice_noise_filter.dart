@@ -28,6 +28,7 @@ class VoiceNoiseFilter {
     'آها', // "uh-huh" — back-channel
     'آه', // "ah" — hesitation sound
     'اه', // "ah" — hesitation sound (no madda variant)
+    'ا', // standalone alif — leftover after repetitive-char collapse
     'أصلا', // "originally / seriously" — emphasis filler
     'كده', // "like that / so" — generalization filler
     // Repetitive character strings (laughter, pauses, nonsense):
@@ -51,6 +52,10 @@ class VoiceNoiseFilter {
 
   /// Repetitive words: "بنزين بنزين بنزين".
   static final _repetitiveWords = RegExp(r'(\S+)\s+\1\s*\1');
+
+  /// Punctuation marks to strip: Arabic and English periods, commas,
+  /// semicolons, exclamation, question marks.
+  static final _punctuation = RegExp(r'[.,;!؟،،]');
 
   /// Short isolated non-Arabic token (< 2 chars, non-Arabic script).
   static final _shortNonArabic = RegExp(r'^[^\u0600-\u065F\u0660-\u06FF]{1}$');
@@ -81,7 +86,7 @@ class VoiceNoiseFilter {
     // 1. Strip non-speech labels like [breathing], [street noise].
     text = text.replaceAll(_nonSpeechLabel, ' ');
 
-    // 2. Strip ASR placeholders like "$1", "$2".
+    // 2. Strip ASR placeholders like "$1", "$2" (early pass).
     text = text.replaceAll(_asrPlaceholder, ' ');
 
     // 3. Collapse repetitive characters: "ااااا" -> "ا", "ههههه" -> "ه".
@@ -90,7 +95,10 @@ class VoiceNoiseFilter {
     // 4. Collapse repetitive words: "بنزين بنزين بنزين" -> "بنزين".
     text = text.replaceAll(_repetitiveWords, r'$1 ');
 
-    // 5. Remove filler words (whole-word match).
+    // 5. Strip punctuation: "أكل و...." -> "أكل و".
+    text = text.replaceAll(_punctuation, ' ');
+
+    // 6. Remove filler words (whole-word match).
     for (final filler in _fillerWords) {
       text = text.replaceAll(
         RegExp(r'\b' + RegExp.escape(filler) + r'\b', caseSensitive: false),
@@ -98,7 +106,7 @@ class VoiceNoiseFilter {
       );
     }
 
-    // 6. Remove short isolated non-Arabic noise tokens.
+    // 7. Remove short isolated non-Arabic noise tokens.
     text = text
         .split(RegExp(r'\s+'))
         .where((token) {
@@ -107,6 +115,9 @@ class VoiceNoiseFilter {
           return true;
         })
         .join(' ');
+
+    // 8. Final safety net: strip any ASR placeholders that survived.
+    text = text.replaceAll(_asrPlaceholder, ' ');
 
     return text.trim();
   }
