@@ -3593,8 +3593,8 @@ abstract class AppLocalizations {
   /// No description provided for @voiceConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Confirm and save · {count}'**
-  String voiceConfirm(int count);
+  /// **'Confirm and save'**
+  String get voiceConfirm;
 
   /// No description provided for @voiceSaveError.
   ///

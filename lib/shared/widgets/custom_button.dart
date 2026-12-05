@@ -19,6 +19,7 @@ class CustomButton extends StatelessWidget {
   final double? borderRadius;
   final Color? borderColor;
   final double borderWidth;
+  final bool hasWidthInfinity;
 
   const CustomButton({
     super.key,
@@ -35,6 +36,7 @@ class CustomButton extends StatelessWidget {
     this.borderRadius,
     this.borderColor,
     this.borderWidth = 1,
+    this.hasWidthInfinity = true,
   });
 
   @override
@@ -51,7 +53,7 @@ class CustomButton extends StatelessWidget {
 
     return SizedBox(
       height: height,
-      width: double.infinity,
+      width: hasWidthInfinity ? double.infinity : null,
       child: ElevatedButton(
         onPressed: enabled && !isLoading ? onPressed : null,
         style: ElevatedButton.styleFrom(
@@ -86,7 +88,7 @@ class CustomButton extends StatelessWidget {
                   ],
                   AutoSizeText(
                     text,
-                    minFontSize: 10,
+                    minFontSize: 2,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.button.copyWith(color: textColor),

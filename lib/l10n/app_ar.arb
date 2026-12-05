@@ -730,7 +730,7 @@
   "voiceRemove": "احذف المسودة",
   "voiceSaved": "اتحفظت",
   "voiceUnconfirmed": "الحفظ لسه مش مؤكّد",
-  "voiceConfirm": "أكّد واحفظ · {count}",
+  "voiceConfirm": "أكّد واحفظ",
   "voiceSaveError": "مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.",
   "voiceSessionChanged": "جلسة الدخول اتغيّرت. اقفل المراجعة وابدأ تاني.",
   "voiceRecoveryConflict": "في معاملة صوتية تحتاج مراجعة الحساب. سجل الاستعادة محفوظ.",

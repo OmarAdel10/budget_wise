@@ -1893,9 +1893,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceUnconfirmed => 'Save unconfirmed';
 
   @override
-  String voiceConfirm(int count) {
-    return 'Confirm and save · $count';
-  }
+  String get voiceConfirm => 'Confirm and save';
 
   @override
   String get voiceSaveError =>

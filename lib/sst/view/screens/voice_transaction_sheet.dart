@@ -60,7 +60,7 @@ class _EditableDraft {
             : formatVoiceAmount(original.amount!),
       ),
       description = TextEditingController(),
-      notes = TextEditingController(text: original.source) {
+      notes = TextEditingController(text: original.source.replaceAll('.', '')) {
     final type = original.income
         ? TransactionType.income
         : TransactionType.expense;
@@ -1413,37 +1413,27 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
             SizedBox(
               width: MediaQuery.of(context).size.width - 40,
               child: Row(
+                mainAxisAlignment: .spaceEvenly,
                 children: [
                   if (!_hasSubmitted)
-                    Expanded(
-                      flex: 1,
-                      child: SizedBox(
-                        height: 48,
-                        child: CustomButton(
-                          text: l10n.voiceRecordAgain,
-                          type: CustomButtonType.secondary,
-                          onPressed: _start,
-                          enabled: !saving,
-                          height: 48,
-                        ),
-                      ),
+                    CustomButton(
+                      hasWidthInfinity: false,
+                      text: l10n.voiceRecordAgain,
+                      type: CustomButtonType.secondary,
+                      onPressed: _start,
+                      enabled: !saving,
+                      height: 48,
                     ),
                   if (!_hasSubmitted && _drafts.isNotEmpty)
                     const SizedBox(width: 12),
                   if (_drafts.isNotEmpty)
-                    Expanded(
-                      flex: 2,
-                      child: SizedBox(
-                        width: (MediaQuery.of(context).size.width - 40) * 2 / 3,
-                        height: 56,
-                        child: CustomButton(
-                          text: l10n.voiceConfirm(_drafts.length - _savedCount),
-                          onPressed: _save,
-                          enabled: canSave,
-                          isLoading: saving,
-                          height: 56,
-                        ),
-                      ),
+                    CustomButton(
+                      hasWidthInfinity: false,
+                      text: l10n.voiceConfirm,
+                      onPressed: _save,
+                      enabled: canSave,
+                      isLoading: saving,
+                      height: 50,
                     ),
                 ],
               ),
@@ -1638,15 +1628,6 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                         setState(() {});
                       },
                     ),
-                    if (currency != null)
-                      Text(
-                        draft.selectedCurrency.value == null
-                            ? l10n.voiceAccountCurrency(currency)
-                            : l10n.voiceCurrency(currency),
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
                     if (editable &&
                         account != null &&
                         (currency != account.currency ||

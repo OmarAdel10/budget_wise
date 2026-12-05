@@ -778,14 +778,7 @@
   "voiceRemove": "Remove draft",
   "voiceSaved": "Saved",
   "voiceUnconfirmed": "Save unconfirmed",
-  "voiceConfirm": "Confirm and save · {count}",
-  "@voiceConfirm": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "voiceConfirm": "Confirm and save",
   "voiceSaveError": "Could not confirm the local save. Check the drafts and retry the remaining ones.",
   "voiceSessionChanged": "Your session changed. Close this review and start again.",
   "voiceRecoveryConflict": "A voice transaction needs reconciliation. Its recovery record is kept.",

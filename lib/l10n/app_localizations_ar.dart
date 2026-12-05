@@ -1871,9 +1871,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceUnconfirmed => 'الحفظ لسه مش مؤكّد';
 
   @override
-  String voiceConfirm(int count) {
-    return 'أكّد واحفظ · $count';
-  }
+  String get voiceConfirm => 'أكّد واحفظ';
 
   @override
   String get voiceSaveError =>
