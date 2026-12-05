@@ -28,6 +28,15 @@ class VoiceNoiseFilter {
     'آها', // "uh-huh" — back-channel
     'آه', // "ah" — hesitation sound
     'اه', // "ah" — hesitation sound (no madda variant)
+    'اخ',
+    'اههههه',
+    'اااهههه',
+    'همم',
+    'ممممم',
+    'هههممم',
+    'هم',
+    'اغا',
+    'احا',
     'ا', // standalone alif — leftover after repetitive-char collapse
     'أصلا', // "originally / seriously" — emphasis filler
     'كده', // "like that / so" — generalization filler
@@ -83,6 +92,10 @@ class VoiceNoiseFilter {
         .replaceAll('ئ', 'ي')
         .replaceAll(_diacritics, '');
 
+    // EDGE CASE *HARDCODED* BECAUSE OF A MISHEARING AND MISTRANCSCRIPTING
+    text = text.replaceAll('ابطت', 'قبضت');
+    text = text.replaceAll('ابط', 'قبضت');
+
     // 1. Strip non-speech labels like [breathing], [street noise].
     text = text.replaceAll(_nonSpeechLabel, ' ');
 
@@ -98,7 +111,16 @@ class VoiceNoiseFilter {
     // 5. Strip punctuation: "أكل و...." -> "أكل و".
     text = text.replaceAll(_punctuation, ' ');
 
-    // 6. Remove filler words (whole-word match).
+    // 6. Strip اه.
+    text = text.replaceAll('اه', '');
+
+    // 7. Strip double spcaes.
+    text = text.replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+
+    // 8. Strip all repetitive characters.
+    text = text.replaceAllMapped(RegExp(r'(.)\1+'), (m) => m.group(1)!);
+
+    // 9. Remove filler words (whole-word match).
     for (final filler in _fillerWords) {
       text = text.replaceAll(
         RegExp(r'\b' + RegExp.escape(filler) + r'\b', caseSensitive: false),
@@ -106,7 +128,7 @@ class VoiceNoiseFilter {
       );
     }
 
-    // 7. Remove short isolated non-Arabic noise tokens.
+    // 10. Remove short isolated non-Arabic noise tokens.
     text = text
         .split(RegExp(r'\s+'))
         .where((token) {
@@ -116,7 +138,7 @@ class VoiceNoiseFilter {
         })
         .join(' ');
 
-    // 8. Final safety net: strip any ASR placeholders that survived.
+    // 11. Final safety net: strip any ASR placeholders that survived.
     text = text.replaceAll(_asrPlaceholder, ' ');
 
     return text.trim();

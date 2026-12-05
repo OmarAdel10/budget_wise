@@ -21,6 +21,7 @@ const _aliases = <List<String>, List<String>>{
     'طعمية',
     'فول وطعمية',
     'فول مدمس',
+    'فول',
     'كشري',
     'مكرونة',
     'أرز',
@@ -41,6 +42,7 @@ const _aliases = <List<String>, List<String>>{
     'وقود',
     'الوقود',
     'سولار',
+    'جاز',
     'أوكتين',
   ],
   ['transportation', 'transport', 'مواصلات', 'المواصلات', 'النقل']: [
@@ -51,6 +53,7 @@ const _aliases = <List<String>, List<String>>{
     'مترو',
     'أتوبيس',
     'ميكروباص',
+    'سرفيس',
     'توك توك',
     'موقف',
     'أجرة',
@@ -83,7 +86,11 @@ const _aliases = <List<String>, List<String>>{
     'فاتورة',
     'فواتير',
     'ماء',
+    'المايه',
     'الإنترنت',
+    'النت',
+    'الباقه',
+    'الارضي',
     'تليفون',
     'خط',
   ],
@@ -177,7 +184,7 @@ const _fuzzyIgnored = <String>{
   'دا',
 };
 
-const _fuzzyThreshold = 0.86;
+const _fuzzyThreshold = 0.80;
 const _fuzzyMargin = 0.08;
 
 bool _containsPhrase(String text, String phrase) {
@@ -279,11 +286,17 @@ matchVoiceCategory<T>({
         .where((i) => normalizeVoiceText(i.title) == text)
         .toList(growable: false);
     final best = exact.isNotEmpty ? exact : named;
+    String? matchedPhraseVal;
+    if (best.length == 1) {
+      final bestText = normalizeVoiceText(text);
+      final bestTitle = normalizeVoiceText(best.single.title);
+      matchedPhraseVal = bestText.contains(bestTitle) ? bestTitle : bestText;
+    }
     return (
       strategy: 'exact_category_phrase',
       matches: best.length,
       category: best.length == 1 ? best.single.category : null,
-      matchedPhrase: best.length == 1 ? best.single.title : null,
+      matchedPhrase: matchedPhraseVal,
     );
   }
 
