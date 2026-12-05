@@ -29,7 +29,6 @@ List<CategoryModel> voiceCategories(
           category.id.isNotEmpty &&
           (category.userId.isEmpty || category.userId == userId) &&
           category.type == type &&
-          !category.isSystem &&
           !SystemCategoryIds.isSystem(category.id),
     )
     .toList();
