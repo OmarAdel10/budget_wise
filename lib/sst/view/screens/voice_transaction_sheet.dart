@@ -108,6 +108,7 @@ class _EditableDraft {
   bool currencyReviewed = false;
   bool currencyTouched = false;
   bool saved = false;
+  bool staged = false;
   bool isSaving = false;
   AnimationController? _saveAnimCtrl;
   Animation<double>? _saveAnim;
@@ -1018,8 +1019,8 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       setState(() => _message = l10n.voiceSessionChanged);
       return;
     }
-    final unsaved = _drafts.where((d) => !d.saved).toList();
-    if (unsaved.any((d) => _issue(d, trace: trace) != null)) {
+    final toPersist = _drafts.where((d) => d.staged && !d.saved).toList();
+    if (toPersist.any((d) => _issue(d, trace: trace) != null)) {
       trace?.event(
         'Persistence',
         'confirmation.rejected',
@@ -1033,7 +1034,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       _transition(_Phase.saving, 'confirmation_accepted');
       _message = null;
     });
-    for (final draft in unsaved) {
+    for (final draft in toPersist) {
       try {
         if (draft.submitted == null) {
           final account = accountBloc.state.accountsList.firstWhere(
@@ -1099,7 +1100,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         );
         trace?.event('Persistence', 'draft.acknowledged', operation: draft.id);
         if (!mounted) return;
-        setState(() => draft.saved = true);
+        setState(() {
+          draft.saved = true;
+          draft.staged = false;
+        });
       } on Object catch (error, stack) {
         trace?.event(
           'Persistence',
@@ -1111,7 +1115,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
           reason: 'local_acknowledgement_failed',
           fields: () => {
             'persisted': _savedCount,
-            'selected': unsaved.length,
+            'selected': toPersist.length,
             'recovery_pending': transactionBloc.hasPendingVoiceTransaction(
               draft.id,
             ),
@@ -1144,11 +1148,21 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
 
   Future<void> _saveDraft(_EditableDraft draft) async {
     final trace = _trace;
-    if (_phase != _Phase.review || draft.saved) {
+    if (_phase != _Phase.review || draft.saved || draft.staged) {
       trace?.event(
         'Persistence',
         'confirmation.rejected',
         reason: 'already_saving_or_no_drafts',
+      );
+      return;
+    }
+    final issue = _issue(draft);
+    if (issue != null) {
+      trace?.event(
+        'Persistence',
+        'confirmation.rejected',
+        level: VoiceLogLevel.warning,
+        reason: 'draft_validation_failed',
       );
       return;
     }
@@ -1215,29 +1229,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         },
       },
     );
-    setState(() {
-      draft.isSaving = true;
-    });
-    await transactionBloc.confirmVoiceTransaction(
-      draft.submitted!,
-      trace: trace,
-      onBudgetExceeded: () {
-        trace?.event(
-          'Persistence',
-          'budget.threshold_callback',
-          operation: draft.id,
-        );
-        if (mounted) {
-          ScaffoldMessenger.maybeOf(
-            context,
-          )?.showSnackBar(SnackBar(content: Text(l10n.budgetLimitExceeded)));
-        }
-      },
-    );
-    trace?.event('Persistence', 'draft.acknowledged', operation: draft.id);
+    trace?.event('Persistence', 'draft.staged', operation: draft.id);
     if (!mounted) return;
     setState(() {
-      draft.saved = true;
+      draft.staged = true;
       draft.isSaving = false;
     });
     _startSaveAnimation(draft);
@@ -1449,8 +1444,10 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         ? 0.0
         : MediaQuery.viewInsetsOf(context).bottom;
     final canSave =
-        _drafts.any((d) => !d.saved) &&
-        _drafts.where((d) => !d.saved).every((d) => _issue(d) == null);
+        _drafts.any((d) => d.staged && !d.saved) &&
+        _drafts
+            .where((d) => d.staged && !d.saved)
+            .every((d) => _issue(d) == null);
 
     final header = Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 4),
@@ -1553,18 +1550,18 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
               child: Row(
                 mainAxisAlignment: .spaceEvenly,
                 children: [
-                  if (!_hasSubmitted)
-                    CustomButton(
-                      hasWidthInfinity: false,
-                      text: l10n.voiceRecordAgain,
-                      type: CustomButtonType.secondary,
-                      onPressed: _start,
-                      enabled: !saving,
-                      height: 48,
-                      scallingFactor: 0.95,
-                    ),
-                  if (!_hasSubmitted && _drafts.isNotEmpty)
-                    const SizedBox(width: 12),
+                  // if (!_hasSubmitted)
+                  CustomButton(
+                    hasWidthInfinity: false,
+                    text: l10n.voiceRecordAgain,
+                    type: CustomButtonType.secondary,
+                    onPressed: _start,
+                    enabled: !saving,
+                    height: 48,
+                    scallingFactor: 0.95,
+                  ),
+                  // if (!_hasSubmitted && _drafts.isNotEmpty)
+                  if (_drafts.isNotEmpty) const SizedBox(width: 12),
                   if (_drafts.isNotEmpty)
                     CustomButton(
                       hasWidthInfinity: false,
@@ -1685,8 +1682,8 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
         .where((a) => a.id == draft.selectedAccountId.value)
         .firstOrNull;
     final currency = draft.selectedCurrency.value ?? account?.currency;
-    final editable = _phase == _Phase.review && draft.submitted == null;
-    final issue = draft.saved ? null : _issue(draft);
+    final editable = _phase == _Phase.review && !draft.staged && !draft.saved;
+    final issue = draft.saved || draft.staged ? null : _issue(draft);
     final isIncome = draft.selectedType.value == TransactionType.income;
     final accent = isIncome ? AppColors.income : AppColors.expense;
 
@@ -1804,10 +1801,12 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (!draft.saved) cardFields,
-                      if (draft.saved)
+                      if (!draft.saved && !draft.staged) cardFields,
+                      if (draft.saved || draft.staged)
                         Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.md),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                          ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
@@ -1828,6 +1827,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                               ),
                               TextButton(
                                 onPressed: () => setState(() {
+                                  draft.staged = false;
                                   draft.saved = false;
                                   draft.submitted = null;
                                 }),
@@ -1841,6 +1841,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                           ),
                         ),
                       if (!draft.saved &&
+                          !draft.staged &&
                           draft.original.warnings.contains(
                             VoiceWarning.ambiguousAmount,
                           ))
@@ -1848,45 +1849,47 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
                           l10n.voiceAmbiguousAmount,
                           style: theme.textTheme.bodySmall,
                         ),
-                      if (!draft.saved && issue != null)
+                      if (draft.saved && issue != null)
                         Text(
                           issue,
                           style: TextStyle(color: theme.colorScheme.error),
                         ),
-                      if (editable) const SizedBox(height: AppSpacing.md),
-                      Row(
-                        children: [
-                          CustomButton(
-                            borderColor: AppColors.danger,
-                            textColor: AppColors.danger,
-                            hasWidthInfinity: false,
-                            text: l10n.voiceDelete,
-                            type: CustomButtonType.secondary,
-                            onPressed: () => setState(() {
-                              _trace?.event(
-                                'Draft',
-                                'draft.deleted',
-                                operation: draft.id,
-                              );
-                              _drafts.remove(draft);
-                              WidgetsBinding.instance.addPostFrameCallback(
-                                (_) => draft.dispose(),
-                              );
-                            }),
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: CustomButton(
+                      if (!draft.saved && !draft.staged)
+                        const SizedBox(height: AppSpacing.md),
+                      if (!draft.saved && !draft.staged)
+                        Row(
+                          children: [
+                            CustomButton(
+                              borderColor: AppColors.danger,
+                              textColor: AppColors.danger,
                               hasWidthInfinity: false,
-                              text: l10n.voiceConfirm,
-                              onPressed: () => _saveDraft(draft),
-                              enabled: canSaveDraft && !draft.saved,
-                              isLoading: draft.isSaving,
-                              height: 48,
+                              text: l10n.voiceDelete,
+                              type: CustomButtonType.secondary,
+                              onPressed: () => setState(() {
+                                _trace?.event(
+                                  'Draft',
+                                  'draft.deleted',
+                                  operation: draft.id,
+                                );
+                                _drafts.remove(draft);
+                                WidgetsBinding.instance.addPostFrameCallback(
+                                  (_) => draft.dispose(),
+                                );
+                              }),
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: CustomButton(
+                                hasWidthInfinity: false,
+                                text: l10n.voiceConfirm,
+                                onPressed: () => _saveDraft(draft),
+                                enabled: canSaveDraft && !draft.saved,
+                                isLoading: draft.isSaving,
+                                height: 48,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
