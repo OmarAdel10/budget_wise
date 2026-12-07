@@ -96,7 +96,9 @@ class CustomButton extends StatelessWidget {
                     textScaleFactor: scallingFactor,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.button.copyWith(color: textColor ?? defaultsTextColor),
+                    style: AppTextStyles.button.copyWith(
+                      color: textColor ?? defaultsTextColor,
+                    ),
                   ),
                   if (rightIcon != null) ...[
                     const SizedBox(width: 8),
