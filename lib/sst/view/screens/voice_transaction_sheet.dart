@@ -29,8 +29,6 @@ import 'package:intl/intl.dart' show NumberFormat;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:uuid/uuid.dart';
-import 'package:flutter/animation.dart';
-
 import '../../data/diagnostics/voice_diagnostics.dart';
 import '../../data/parser/voice_amount.dart';
 import '../../data/parser/voice_parser.dart';
@@ -112,7 +110,6 @@ class _EditableDraft {
   bool staged = false;
   bool isSaving = false;
   AnimationController? _saveAnimCtrl;
-  Animation<double>? _saveAnim;
   TransactionModel? submitted;
 
   void dispose() {
@@ -1247,10 +1244,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    draft._saveAnim = CurvedAnimation(
-      parent: draft._saveAnimCtrl!,
-      curve: Curves.easeInOut,
-    );
+    CurvedAnimation(parent: draft._saveAnimCtrl!, curve: Curves.easeInOut);
     draft._saveAnimCtrl!.forward();
   }
 
