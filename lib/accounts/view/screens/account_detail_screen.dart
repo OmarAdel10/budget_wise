@@ -109,22 +109,23 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                         );
                       },
                     ),
-                    IconButton(
-                      icon: Icon(
-                        PhosphorIconsRegular.trash,
-                        color: AppColors.danger,
+                    if (context.read<AccountBloc>().canDeleteAccount(account))
+                      IconButton(
+                        icon: Icon(
+                          PhosphorIconsRegular.trash,
+                          color: AppColors.danger,
+                        ),
+                        onPressed: () {
+                          context.read<AccountBloc>().add(
+                            AccountEventDeleteAccount(
+                              accountId: widget.accountId,
+                            ),
+                          );
+                          if (Navigator.canPop(context)) {
+                            Navigator.of(context).pop();
+                          }
+                        },
                       ),
-                      onPressed: () {
-                        context.read<AccountBloc>().add(
-                          AccountEventDeleteAccount(
-                            accountId: widget.accountId,
-                          ),
-                        );
-                        if (Navigator.canPop(context)) {
-                          Navigator.of(context).pop();
-                        }
-                      },
-                    ),
                   ],
                 ),
               ),

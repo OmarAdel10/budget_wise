@@ -10,13 +10,10 @@ abstract class BucketsEvent extends Equatable {
   List<Object?> get props => [];
 }
 
-class BucketsEventFetchAll extends BucketsEvent {
-  const BucketsEventFetchAll();
-}
-
 class BucketsEventCreateGoal extends BucketsEvent {
   final SavingGoalModel model;
-  const BucketsEventCreateGoal({required this.model});
+  final Completer<void>? completer;
+  const BucketsEventCreateGoal({required this.model, this.completer});
 
   @override
   List<Object?> get props => [model];
@@ -24,7 +21,8 @@ class BucketsEventCreateGoal extends BucketsEvent {
 
 class BucketsEventEditGoal extends BucketsEvent {
   final SavingGoalModel model;
-  const BucketsEventEditGoal({required this.model});
+  final Completer<void>? completer;
+  const BucketsEventEditGoal({required this.model, this.completer});
 
   @override
   List<Object?> get props => [model];
@@ -41,13 +39,15 @@ class BucketsEventDeleteGoal extends BucketsEvent {
 class BucketsEventToggleDayContribution extends BucketsEvent {
   final String goalId;
   final int day;
+  final bool? expectedCompleted;
   const BucketsEventToggleDayContribution({
     required this.goalId,
     required this.day,
+    this.expectedCompleted,
   });
 
   @override
-  List<Object?> get props => [goalId, day];
+  List<Object?> get props => [goalId, day, expectedCompleted];
 }
 
 class BucketsEventUpdateCustomAmount extends BucketsEvent {
@@ -62,22 +62,6 @@ class BucketsEventUpdateCustomAmount extends BucketsEvent {
 
   @override
   List<Object?> get props => [goalId, day, amount];
-}
-
-class BucketsEventMarkSynced extends BucketsEvent {
-  final String goalId;
-  const BucketsEventMarkSynced({required this.goalId});
-
-  @override
-  List<Object?> get props => [goalId];
-}
-
-class BucketsEventSyncPendingOnLogin extends BucketsEvent {
-  const BucketsEventSyncPendingOnLogin();
-}
-
-class BucketsEventCheckAndSyncPending extends BucketsEvent {
-  const BucketsEventCheckAndSyncPending();
 }
 
 class BucketsEventBulkCreate extends BucketsEvent {

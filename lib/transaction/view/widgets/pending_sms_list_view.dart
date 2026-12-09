@@ -60,6 +60,12 @@ class PendingSmsListView extends StatelessWidget {
     AccountModel selectedAccount,
     CategoryModel selectedCategory,
   ) {
+    final currency = draft.extractedCurrency ?? selectedAccount.currency;
+    if (currency != selectedAccount.currency) {
+      _showCurrencyMismatch(context);
+      return;
+    }
+
     final isMerchantRulesEnabled = context
         .read<SettingsBloc>()
         .state
@@ -80,7 +86,7 @@ class PendingSmsListView extends StatelessWidget {
 
     final newTransaction = TransactionModel(
       transactionAmount: draft.extractedAmount ?? 0.0,
-      transactionCurrency: draft.extractedCurrency ?? 'EGP',
+      transactionCurrency: currency,
       transactionDate: draft.extractedDate ?? DateTime.now(),
       description: draft.extractedMerchant ?? draft.sender,
       transactionNotes: draft.body,
@@ -113,12 +119,18 @@ class PendingSmsListView extends StatelessWidget {
     AccountModel fromAccount,
     AccountModel toAccount,
   ) {
+    final currency = draft.extractedCurrency ?? fromAccount.currency;
+    if (currency != fromAccount.currency || currency != toAccount.currency) {
+      _showCurrencyMismatch(context);
+      return;
+    }
+
     context.read<TransactionBloc>().add(
       TransactionEventCreateTransfer(
         fromAccountId: fromAccount.id,
         toAccountId: toAccount.id,
         amount: draft.extractedAmount ?? 0.0,
-        fromCurrency: draft.extractedCurrency ?? fromAccount.currency,
+        fromCurrency: currency,
         destinationAmount: draft.extractedAmount ?? 0.0,
         destinationCurrency: toAccount.currency,
         transactionDate: draft.extractedDate ?? DateTime.now(),
@@ -135,5 +147,13 @@ class PendingSmsListView extends StatelessWidget {
       ),
     );
     _onDecline(context, draft.id);
+  }
+
+  void _showCurrencyMismatch(BuildContext context) {
+    AppToast.show(
+      context,
+      type: AppToastType.error,
+      title: context.l10n.voiceCurrencyMismatch,
+    );
   }
 }

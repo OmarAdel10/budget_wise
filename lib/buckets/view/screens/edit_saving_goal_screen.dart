@@ -1,4 +1,8 @@
 import 'dart:math';
+import 'dart:async';
+import 'package:budget_wise/accounts/data/models/account_model.dart';
+import 'package:budget_wise/shared/utils/app_toast.dart';
+import 'package:budget_wise/shared/widgets/account_dropdown.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
 import 'package:budget_wise/buckets/view_model/buckets_view_model.dart';
@@ -32,6 +36,8 @@ class EditSavingGoalScreen extends StatefulWidget {
 
 class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
   final _formKey = GlobalKey<FormState>();
+  bool _saving = false;
+  late final ValueNotifier<String?> _sourceAccount;
   late final TextEditingController _nameController;
   late final TextEditingController _amountController;
   late final TextEditingController _daysController;
@@ -53,6 +59,9 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
   void initState() {
     super.initState();
     final goal = widget.goal;
+    _sourceAccount = ValueNotifier(
+      goal.sourceAccountId.isEmpty ? null : goal.sourceAccountId,
+    );
     _nameController = TextEditingController(text: goal.name);
     _amountController = TextEditingController(
       text: NumberFormat('#,###.##').format(goal.targetAmount),
@@ -87,7 +96,18 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
   }
 
   void _updateCalculations() {
-    if (_selectedMethodNotifier.value == SavingGoalMethod.custom) return;
+    if (_selectedMethodNotifier.value == SavingGoalMethod.custom) {
+      _targetAmountNotifier.value =
+          double.tryParse(_amountController.text.replaceAll(',', '')) ?? 0;
+      final days = int.tryParse(_daysController.text) ?? 0;
+      if (days > 0 && days != _targetDaysNotifier.value) {
+        _targetDateNotifier.value = widget.goal.createdAt.add(
+          Duration(days: days),
+        );
+      }
+      _targetDaysNotifier.value = days;
+      return;
+    }
 
     if (_isByAmountNotifier.value) {
       final amount =
@@ -137,6 +157,7 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
     _amountFocusNode.dispose();
     _daysFocusNode.dispose();
     _selectedCurrency.dispose();
+    _sourceAccount.dispose();
     _selectedColor.dispose();
     _targetDateNotifier.dispose();
     _isByAmountNotifier.dispose();
@@ -215,12 +236,25 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     GoalNameInput(controller: _nameController),
                     const SizedBox(height: AppSpacing.lg),
+                    if (context.read<BucketsBloc>().canChangeSavingsSource(
+                      widget.goal,
+                    )) ...[
+                      AccountDropdown(
+                        selectedAccountId: _sourceAccount,
+                        selectedCurrency: _selectedCurrency,
+                        accountFilter: (account) =>
+                            account.accountType != AccountType.gold &&
+                            account.id != widget.goal.savingAccountId,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
                     TargetAmountInput(
                       isByAmountNotifier: _isByAmountNotifier,
                       selectedMethodNotifier: _selectedMethodNotifier,
                       controller: _amountController,
                       focusNode: _amountFocusNode,
                       selectedCurrencyNotifier: _selectedCurrency,
+                      allowCurrencyChange: false,
                       onChanged: _updateCalculations,
                     ),
                     const SizedBox(height: AppSpacing.lg),
@@ -230,7 +264,9 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
                       controller: _daysController,
                       focusNode: _daysFocusNode,
                       onChanged: () {
-                        if (!_isByAmountNotifier.value) {
+                        if (!_isByAmountNotifier.value ||
+                            _selectedMethodNotifier.value ==
+                                SavingGoalMethod.custom) {
                           _updateCalculations();
                         }
                       },
@@ -309,6 +345,7 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
                     const SizedBox(height: AppSpacing.xl),
                     CustomButton(
                       text: context.l10n.saveChanges,
+                      isLoading: _saving,
                       onPressed: _submit,
                     ),
                   ]),
@@ -321,13 +358,13 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_saving) return;
     if (_formKey.currentState!.validate()) {
       final amount = _targetAmountNotifier.value;
       final days = _targetDaysNotifier.value;
 
-      if (amount <= 0 && _isByAmountNotifier.value) return;
-      if (days <= 0 && !_isByAmountNotifier.value) return;
+      if (!amount.isFinite || amount <= 0 || days <= 0) return;
 
       final updatedGoal = widget.goal.copyWith(
         name: _nameController.text.trim(),
@@ -339,10 +376,28 @@ class _EditSavingGoalScreenState extends State<EditSavingGoalScreen> {
         targetDate: _targetDateNotifier.value,
         colorValue: _selectedColor.value.toARGB32(),
         updatedAt: DateTime.now(),
+        sourceAccountId: _sourceAccount.value ?? widget.goal.sourceAccountId,
       );
 
-      context.read<BucketsBloc>().add(BucketsEventEditGoal(model: updatedGoal));
-      Navigator.pop(context);
+      final completion = Completer<void>();
+      setState(() => _saving = true);
+      context.read<BucketsBloc>().add(
+        BucketsEventEditGoal(model: updatedGoal, completer: completion),
+      );
+      try {
+        await completion.future;
+        if (mounted) Navigator.pop(context);
+      } catch (_) {
+        if (mounted) {
+          AppToast.show(
+            context,
+            type: AppToastType.error,
+            title: context.l10n.operationFailed,
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
     }
   }
 }

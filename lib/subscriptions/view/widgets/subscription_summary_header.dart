@@ -1,9 +1,9 @@
 import 'package:budget_wise/l10n/l10n_extension.dart';
-import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/shared/constants/colors.dart';
 import 'package:budget_wise/shared/constants/spacing.dart';
 import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:budget_wise/shared/widgets/summary_card.dart';
+import 'package:budget_wise/subscriptions/data/models/subscription_model.dart';
 import 'package:budget_wise/subscriptions/data/utils/billing_utils.dart';
 import 'package:budget_wise/subscriptions/utils/subscription_formatter.dart';
 import 'package:budget_wise/subscriptions/view_model/subscription_view_model.dart';
@@ -15,28 +15,28 @@ class SubscriptionSummaryHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalMonthlySpend = context.select<SubscriptionBloc, double>(
-      (bloc) => bloc.state.totalMonthlySpend,
-    );
-
-    final activeCount = context.select<SubscriptionBloc, int>(
-      (bloc) =>
-          bloc.state.subscriptions.where((sub) => sub.inActive == false).length,
-    );
-
-    final inActiveCount = context.select<SubscriptionBloc, int>(
-      (bloc) => bloc.state.subscriptions.where((sub) => sub.inActive).length,
-    );
-
-    final overdueCount = context.select<SubscriptionBloc, int>(
-      (bloc) => bloc.state.subscriptions
-          .where((sub) => BillingUtils.isOverdue(sub.nextBillingDate))
-          .length,
-    );
-
-    final currencySymbol = context.select<SettingsBloc, String>(
-      (bloc) => bloc.state.currencySymbol,
-    );
+    final subscriptions = context
+        .select<SubscriptionBloc, List<SubscriptionModel>>(
+          (bloc) => bloc.state.subscriptions,
+        );
+    final active = subscriptions.where((item) => !item.inActive);
+    final activeCount = active.length;
+    final inActiveCount = subscriptions.length - activeCount;
+    final overdueCount = active
+        .where((item) => BillingUtils.isOverdue(item.nextBillingDate))
+        .length;
+    final totals = <String, double>{};
+    for (final item in active) {
+      totals.update(
+        item.currency,
+        (current) =>
+            current +
+            BillingUtils.monthlyEquivalent(item.amount, item.billingCycle),
+        ifAbsent: () =>
+            BillingUtils.monthlyEquivalent(item.amount, item.billingCycle),
+      );
+    }
+    final currencies = totals.keys.toList()..sort();
 
     return SliverToBoxAdapter(
       child: Padding(
@@ -46,15 +46,39 @@ class SubscriptionSummaryHeader extends StatelessWidget {
             Expanded(
               child: SummaryCard.subscriptions(
                 title: context.l10n.totalMonthlySpend,
-                amount: SubscriptionFormatter.formatCurrency(
-                  totalMonthlySpend,
-                  currencySymbol,
-                ),
+                amount: currencies.isEmpty
+                    ? '0'
+                    : SubscriptionFormatter.formatCurrency(
+                        totals[currencies.first]!,
+                        currencies.first,
+                      ),
                 amountColor: AppColors.primaryAccent,
                 thirdWidget: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    for (final currency in currencies.skip(1))
+                      Text(
+                        SubscriptionFormatter.formatCurrency(
+                          totals[currency]!,
+                          currency,
+                        ),
+                        style: AppTextStyles.heading3.copyWith(
+                          color: AppColors.primaryAccent,
+                        ),
+                      ),
+                    if (currencies.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(context.l10n.yearly, style: AppTextStyles.bodySmall),
+                      for (final currency in currencies)
+                        Text(
+                          SubscriptionFormatter.formatCurrency(
+                            totals[currency]! * 12,
+                            currency,
+                          ),
+                          style: AppTextStyles.bodyMedium,
+                        ),
+                    ],
                     const Divider(color: AppColors.borderColor),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,

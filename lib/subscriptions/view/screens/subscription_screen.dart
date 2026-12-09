@@ -49,6 +49,13 @@ class SubscriptionScreen extends StatelessWidget {
             return const SubscriptionEmptyState();
           }
 
+          final ordered = [...state.subscriptions]
+            ..sort((a, b) {
+              if (a.inActive != b.inActive) return a.inActive ? 1 : -1;
+              final dateOrder = a.nextBillingDate.compareTo(b.nextBillingDate);
+              return dateOrder == 0 ? a.id.compareTo(b.id) : dateOrder;
+            });
+
           return CustomScrollView(
             slivers: [
               const SubscriptionSummaryHeader(),
@@ -56,7 +63,7 @@ class SubscriptionScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
-                    final subscription = state.subscriptions[index];
+                    final subscription = ordered[index];
                     return RepaintBoundary(
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -73,7 +80,7 @@ class SubscriptionScreen extends StatelessWidget {
                                   AppToast.show(
                                     context,
                                     type: AppToastType.deleteWithUndo,
-                                    title: context.l10n.accountDeleted,
+                                    title: context.l10n.subscriptionDeleted,
                                     onCompleted: () {
                                       subBloc.add(
                                         SubscriptionDeleted(
@@ -105,7 +112,7 @@ class SubscriptionScreen extends StatelessWidget {
                         ),
                       ),
                     );
-                  }, childCount: state.subscriptions.length),
+                  }, childCount: ordered.length),
                 ),
               ),
               const SliverToBoxAdapter(

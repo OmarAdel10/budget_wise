@@ -117,7 +117,7 @@ class _CategoryList extends StatelessWidget {
         );
     return BlocBuilder<CategoryBloc, CategoryState>(
       buildWhen: (previous, current) =>
-          previous.categoriesList != current.categoriesList &&
+          previous.categoriesList != current.categoriesList ||
           previous.totalSpentById != current.totalSpentById,
       builder: (context, state) {
         final categories = state.categoriesList

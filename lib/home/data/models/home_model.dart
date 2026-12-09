@@ -9,6 +9,7 @@ import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 class HomeModel extends Equatable {
   final double totalIncome;
   final double totalExpenses;
+  final String? summaryCurrency;
   final DateTime currentMonth;
   final String? filterAccountId;
   final String? selectedCategoryId;
@@ -18,6 +19,7 @@ class HomeModel extends Equatable {
   const HomeModel({
     required this.totalIncome,
     required this.totalExpenses,
+    this.summaryCurrency,
     required this.currentMonth,
     this.filterAccountId,
     this.selectedCategoryId,
@@ -29,6 +31,7 @@ class HomeModel extends Equatable {
   List<Object?> get props => [
     totalIncome,
     totalExpenses,
+    summaryCurrency,
     currentMonth,
     filterAccountId,
     selectedCategoryId,
@@ -39,6 +42,7 @@ class HomeModel extends Equatable {
   HomeModel copyWith({
     double? totalIncome,
     double? totalExpenses,
+    String? summaryCurrency,
     DateTime? currentMonth,
     String? filterAccountId,
     String? selectedCategoryId,
@@ -46,10 +50,14 @@ class HomeModel extends Equatable {
     List<TransactionModel>? transactions,
     bool clearFilteredAccountId = false,
     bool clearSelectedCategoryId = false,
+    bool clearSummaryCurrency = false,
   }) {
     return HomeModel(
       totalIncome: totalIncome ?? this.totalIncome,
       totalExpenses: totalExpenses ?? this.totalExpenses,
+      summaryCurrency: clearSummaryCurrency
+          ? null
+          : summaryCurrency ?? this.summaryCurrency,
       currentMonth: currentMonth ?? this.currentMonth,
       filterAccountId: clearFilteredAccountId
           ? null
@@ -66,6 +74,7 @@ class HomeModel extends Equatable {
     return <String, dynamic>{
       'totalIncome': totalIncome,
       'totalExpenses': totalExpenses,
+      'summaryCurrency': summaryCurrency,
       'currentMonth': currentMonth.millisecondsSinceEpoch,
       'filterAccountId': filterAccountId,
       'selectedCategoryId': selectedCategoryId,
@@ -78,6 +87,7 @@ class HomeModel extends Equatable {
     return HomeModel(
       totalIncome: (map['totalIncome'] as num).toDouble(),
       totalExpenses: (map['totalExpenses'] as num).toDouble(),
+      summaryCurrency: map['summaryCurrency'] as String?,
       currentMonth: DateTime.fromMillisecondsSinceEpoch(
         map['currentMonth'] as int,
       ),

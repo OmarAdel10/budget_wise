@@ -1,13 +1,12 @@
-import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
 import 'package:syncfusion_flutter_charts/charts.dart';
 
 import 'package:budget_wise/l10n/l10n_extension.dart';
+
 import '../../../shared/constants/colors.dart';
 import '../../../shared/constants/spacing.dart';
 import '../../../shared/constants/text_styles.dart';
+import 'statistics_format.dart';
 
 class TrendChartSection extends StatelessWidget {
   final List<double> dailyIncomeTrend;
@@ -15,6 +14,7 @@ class TrendChartSection extends StatelessWidget {
   final List<double> dailySavingsTrend;
   final List<double> dailySubscriptionTrend;
   final ValueNotifier<bool> isTrendExpandedNotifier;
+  final String currency;
 
   const TrendChartSection({
     super.key,
@@ -23,10 +23,21 @@ class TrendChartSection extends StatelessWidget {
     required this.dailySavingsTrend,
     required this.dailySubscriptionTrend,
     required this.isTrendExpandedNotifier,
+    required this.currency,
   });
 
   @override
   Widget build(BuildContext context) {
+    final series = [
+      dailyIncomeTrend,
+      dailyExpenseTrend,
+      dailySavingsTrend,
+      dailySubscriptionTrend,
+    ];
+    if (!series.any((values) => values.any((amount) => amount != 0))) {
+      return const SizedBox.shrink();
+    }
+    final formatter = statisticsMoney(context, currency);
     return Column(
       children: [
         Row(
@@ -102,22 +113,21 @@ class TrendChartSection extends StatelessWidget {
                           ),
                           axisLine: const AxisLine(width: 0),
                           labelStyle: AppTextStyles.bodySmall,
-                          numberFormat: NumberFormat.compactCurrency(
-                            symbol: NumberFormat.currency(
-                              name: context
-                                  .read<SettingsBloc>()
-                                  .state
-                                  .model
-                                  .defaultCurrency,
-                            ).currencySymbol,
-                            decimalDigits: 0,
-                          ),
+                          numberFormat: formatter,
                         ),
                         tooltipBehavior: TooltipBehavior(
                           enable: true,
                           header: '',
                           canShowMarker: true,
-                          format: '${context.l10n.day} point.x: point.y',
+                          builder: (data, point, _, pointIndex, seriesIndex) {
+                            return Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: Text(
+                                '${context.l10n.day} ${point.x}: ${formatter.format(point.y)}',
+                                style: AppTextStyles.bodyMedium,
+                              ),
+                            );
+                          },
                           duration: 1000,
                           textStyle: AppTextStyles.bodyMedium,
                           color: AppColors.cardBackground,
@@ -180,7 +190,7 @@ class TrendChartSection extends StatelessWidget {
                             enableTooltip: true,
                           ),
                           LineSeries<double, int>(
-                            name: context.l10n.totalSubscriptions,
+                            name: context.paidSubscriptions,
                             dataSource: dailySubscriptionTrend,
                             xValueMapper: (value, index) => index + 1,
                             yValueMapper: (value, _) => value,

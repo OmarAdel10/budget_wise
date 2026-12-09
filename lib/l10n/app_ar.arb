@@ -61,7 +61,7 @@
   "onboardingTitle3": "تأمين مستقبلك.",
   "onboardingDesc1": "تحكم في أموالك مع BudgetWise. تتبع دخلك ونفقاتك ومدخراتك بسهولة.",
   "onboardingDesc2": "أدخل دخلك الشهري وحدد تصنيفات مخصصة لتقسيم ميزانيتك.",
-  "onboardingDesc3": "أنشئ حسابًا لمزامنة مدخراتك عبر الأجهزة وعدم فقدان التقدم أبدًا.",
+  "onboardingDesc3": "تبقى ميزانيتك على هذا الجهاز. يمكنك تصدير نسخة CSV من سجلاتك عبر الإعدادات.",
   "onboardingDisclaimer": "إذا تابعت بدون حساب، فسيتم تخزين بياناتك محليًا فقط. هذا يعني أن معلوماتك ستفقد بشكل دائم إذا تم حذف التطبيق أو فقد جهازك.",
   "onboardingLoginSignUp": "تسجيل الدخول/إنشاء حساب",
   "onboardingSkipForNow": "تخطي الآن",
@@ -453,7 +453,7 @@
       }
     }
   },
-  "subNote": "اشتراك {name}، تم تجديد في {date}",
+  "subNote": "تم تسجيل دفعة اشتراك {name} في {date}.",
   "@subNote": {
     "placeholders": {
       "name": {
@@ -492,6 +492,7 @@
   "confirmAnyway": "تأكيد على أي حال",
   "retry": "إعادة المحاولة",
   "invalidAmount": "يرجى إدخال مبلغ صالح",
+  "cachedExchangeRate": "سعر صرف محفوظ",
   "conversionError": "تعذر تحميل أسعار الصرف",
   "manualOverride": "تعديل يدوي",
   "conversionEstimate": "تقدير التحويل",

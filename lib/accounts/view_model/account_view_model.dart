@@ -2,18 +2,15 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:budget_wise/accounts/data/models/account_model.dart';
-import 'package:budget_wise/accounts/data/repositories/account_repository.dart';
 import 'package:budget_wise/accounts/data/services/account_services.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_state.dart';
+import 'package:budget_wise/buckets/data/models/savings_movement.dart';
 import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
 import 'package:budget_wise/sst/data/service/voice_recovery_conflict.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
-import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/settings/view_model/settings_event.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
-import 'package:budget_wise/transaction/data/repositories/transaction_repository.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:uuid/uuid.dart';
 
@@ -26,16 +23,30 @@ typedef AppliedVoiceBalance = ({
 });
 
 class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
+  bool canDeleteAccount(AccountModel account) {
+    if (account.accountType == AccountType.saving && account.balance != 0) {
+      return false;
+    }
+    final snapshot = HydratedBloc.storage.read('BucketsBloc');
+    final goals = snapshot is Map ? snapshot['savingsList'] : null;
+    return goals is! List ||
+        !goals.whereType<Map>().any(
+          (goal) =>
+              goal['savingAccountId'] == account.id ||
+              goal['sourceAccountId'] == account.id,
+        );
+  }
+
   final SettingsBloc settingsBloc;
-  final AccountRepository accountRepo;
-  final AuthRepository authRepository;
-  final TransactionRepository transactionRepo;
+  final String ledgerOwnerId;
   final _accountNotifications = AccountNotificationService();
-  late final StreamSubscription<Object?> _authSubscription;
   late final StreamSubscription<Object?> _settingsSubscription;
   late final StreamSubscription<AccountState> _accountSubscription;
   final _appliedVoice = <String, AppliedVoiceBalance>{};
   final _legacyAppliedIds = <String>{};
+  final _appliedSavingsMovementIds = <String>{};
+  final _pendingSavingsAccounts =
+      <String, ({String debitId, String creditId})>{};
   final _legacyAccounts = <String, String>{};
   final _retainedAccounts = <String, AccountModel>{};
   final _preparedAccounts = <String, ({String accountId, String owner})>{};
@@ -43,7 +54,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
   final _markerCleanupInFlight = <String, AppliedVoiceBalance>{};
 
   bool voiceBalanceHeld(String accountId) =>
-      accountRepo.contributionInProgress(accountId) ||
       _preparedAccounts.values.any((hold) => hold.accountId == accountId) ||
       _legacyCleanupAccounts.containsValue(accountId) ||
       _appliedVoice.values.any((marker) => marker.accountId == accountId) ||
@@ -65,27 +75,21 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
   void releasePreparedVoiceBalance(String transactionId) =>
       _preparedAccounts.remove(transactionId);
 
-  bool _belongsTo(AccountModel account, String owner) =>
-      (account.userId.isEmpty || account.userId == owner) &&
-      !_preparedAccounts.values.any(
-        (hold) => hold.accountId == account.id && hold.owner != owner,
-      ) &&
-      ![
-        ..._appliedVoice.values,
-        ..._markerCleanupInFlight.values,
-      ].any((hold) => hold.accountId == account.id && hold.userId != owner);
+  bool _hasForeignVoiceHold(String accountId) =>
+      _preparedAccounts.values.any(
+        (hold) => hold.accountId == accountId && hold.owner != ledgerOwnerId,
+      ) ||
+      [..._appliedVoice.values, ..._markerCleanupInFlight.values].any(
+        (hold) => hold.accountId == accountId && hold.userId != ledgerOwnerId,
+      );
 
   void verifyVoiceAccountOwner(AccountModel account, String owner) {
-    if (!_belongsTo(account, owner)) {
+    if (owner != ledgerOwnerId ||
+        account.userId != owner ||
+        _hasForeignVoiceHold(account.id)) {
       throw const VoiceRecoveryConflict('account_owner_changed');
     }
-    if (account.userId != owner) {
-      throw const VoiceRecoveryConflict(
-        'account_claim_pending',
-        temporary: true,
-      );
-    }
-    if (accountRepo.contributionInProgress(account.id)) {
+    if (savingsMovementHeld(account.id)) {
       throw const VoiceRecoveryConflict(
         'account_contribution_in_progress',
         temporary: true,
@@ -93,17 +97,37 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     }
   }
 
-  Future<void> activateVoiceOwner(String owner) {
+  Future<void> ensureSavingsAccount(AccountModel account) {
     final completed = Completer<void>();
-    add(AccountEventActivateVoiceOwner(owner, completed));
+    add(AccountEventEnsureSavingsAccount(account, completed));
     return completed.future;
   }
 
-  Future<void> applyContribution(List<AccountModel> accounts) {
+  Future<void> applySavingsMovement(SavingsMovement movement) {
     final completed = Completer<void>();
-    add(AccountEventApplyContribution(accounts, completed));
+    add(AccountEventApplySavingsMovement(movement, completed));
     return completed.future;
   }
+
+  bool hasAppliedSavingsMovement(String id) =>
+      _appliedSavingsMovementIds.contains(id);
+
+  void holdSavingsMovement(SavingsMovement movement) {
+    _pendingSavingsAccounts[movement.id] = (
+      debitId: movement.debitId,
+      creditId: movement.creditId,
+    );
+  }
+
+  void releaseSavingsMovement(String movementId) {
+    _pendingSavingsAccounts.remove(movementId);
+  }
+
+  bool savingsMovementHeld(String accountId) => _pendingSavingsAccounts.values
+      .any((pair) => pair.debitId == accountId || pair.creditId == accountId);
+
+  bool _accountMutationHeld(String accountId) =>
+      voiceBalanceHeld(accountId) || savingsMovementHeld(accountId);
 
   bool hasLegacyVoiceBalance(String id) => _legacyAppliedIds.contains(id);
 
@@ -132,150 +156,117 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         : previous.add(const Duration(microseconds: 1));
   }
 
-  AccountBloc({
-    required this.settingsBloc,
-    required this.accountRepo,
-    required this.authRepository,
-    required this.transactionRepo,
-  }) : super(AccountStateInitial(accountsList: [], netWorth: 0)) {
-    accountRepo.hasUnpublishedBalance = voiceBalanceHeld;
-    _authSubscription = authRepository.authStateChanges.listen((user) {
-      _reconcileAccountNotifications();
-      if (user != null && settingsBloc.state.model.hasLoggedIn) {
-        add(const AccountEventFetchAll());
-      }
-    });
-
-    on<AccountEventActivateVoiceOwner>((event, emit) {
-      if ((authRepository.currentUser?.uid ?? '') == event.owner) {
-        final accounts = <String, AccountModel>{};
-        for (final account in state.accountsList) {
-          if (_belongsTo(account, event.owner)) {
-            accounts[account.id] = account;
-          } else if (voiceBalanceHeld(account.id)) {
-            _retainedAccounts[account.id] = account;
-          }
-        }
-        for (final account in _retainedAccounts.values.toList()) {
-          if (_belongsTo(account, event.owner)) {
-            accounts.putIfAbsent(account.id, () => account);
-            _retainedAccounts.remove(account.id);
-          }
-        }
-        final list = accounts.values.toList();
-        emit(
-          AccountStateSuccess(
-            accountsList: list,
-            netWorth: list.fold(0.0, (sum, account) => sum + account.balance),
-          ),
-        );
-        _syncToSharedPreferences(list);
-      }
-      event.completed.complete();
-    });
-
-    on<AccountEventApplyContribution>((event, emit) async {
-      final owner = authRepository.currentUser?.uid;
-      if (owner != null && event.accounts.every((a) => a.userId == owner)) {
-        final changed = {
-          for (final account in event.accounts) account.id: account,
-        };
-        for (final previous in state.accountsList) {
-          final current = changed[previous.id];
-          if (current != null) _notifyLowBalance(previous, current);
-        }
-        final accounts = [
-          for (final account in state.accountsList)
-            changed.remove(account.id) ?? account,
-          ...changed.values,
-        ];
-        emit(
-          AccountStateSuccess(
-            accountsList: accounts,
-            netWorth: accounts.fold(0.0, (sum, a) => sum + a.balance),
-          ),
-        );
-        _syncToSharedPreferences(accounts);
-        try {
-          await confirmLocalBalanceSnapshot();
-        } on Object catch (error, stack) {
-          event.completed.completeError(error, stack);
-          return;
-        }
-      }
-      event.completed.complete();
-    });
-
-    on<AccountEventFetchAll>((event, emit) async {
+  AccountBloc({required this.settingsBloc, required this.ledgerOwnerId})
+    : super(AccountStateInitial(accountsList: [], netWorth: 0)) {
+    on<AccountEventEnsureSavingsAccount>((event, emit) async {
       try {
-        final owner = authRepository.currentUser?.uid;
-        final baseline = {
-          for (final account in state.accountsList) account.id: account,
-        };
-        final remoteAccounts = await accountRepo.fetchAllAccounts();
-        if (authRepository.currentUser?.uid != owner) return;
-        final localAccountsMap = {
-          for (final acc in state.accountsList) acc.id: acc,
-        };
-        final updatedList = <AccountModel>[];
-
-        for (final remote in remoteAccounts) {
-          final remoteItem = remote.copyWith(isSynced: true);
-          final localItem = localAccountsMap[remoteItem.id];
-
-          if (localItem == null) {
-            // A local deletion or identity change during this read wins.
-            if (!baseline.containsKey(remoteItem.id) &&
-                !voiceBalanceHeld(remoteItem.id)) {
-              updatedList.add(remoteItem);
-            }
-          } else {
-            if (!voiceBalanceHeld(localItem.id) &&
-                identical(baseline[localItem.id], localItem) &&
-                localItem.userId.isEmpty &&
-                remoteItem.userId == owner &&
-                localItem.updatedAt == remoteItem.updatedAt) {
-              updatedList.add(
-                localItem.copyWith(userId: owner, isSynced: true),
-              );
-            } else if (!voiceBalanceHeld(localItem.id) &&
-                localItem.isSynced &&
-                identical(baseline[localItem.id], localItem) &&
-                remoteItem.updatedAt.isAfter(localItem.updatedAt)) {
-              updatedList.add(remoteItem);
-            } else {
-              updatedList.add(localItem);
-            }
-          }
-          localAccountsMap.remove(remoteItem.id);
+        final account = event.account;
+        if (account.id.isEmpty ||
+            account.accountType != AccountType.saving ||
+            account.initialBalance != 0 ||
+            account.balance != 0) {
+          throw const SavingsMovementRejected('invalid_savings_account');
         }
-        updatedList.addAll(localAccountsMap.values);
-        final double netWorth = updatedList.fold<double>(
-          0.0,
-          (previousValue, element) => previousValue + element.balance,
-        );
-        emit(
-          AccountStateSuccess(accountsList: updatedList, netWorth: netWorth),
-        );
-        _syncToSharedPreferences(updatedList);
-      } catch (e) {
-        log('Failed to fetch accounts: ${e.toString()}');
-        emit(
-          AccountStateError(
-            message: 'Failed to fetch accounts: ${e.toString()}',
-            accountsList: state.accountsList,
-            netWorth: state.netWorth,
-          ),
-        );
+        final existing = state.accountsList
+            .where((item) => item.id == account.id)
+            .firstOrNull;
+        if (existing == null) {
+          final accounts = [...state.accountsList, account];
+          emit(
+            AccountStateSuccess(
+              accountsList: accounts,
+              netWorth: state.netWorth,
+            ),
+          );
+          _syncToSharedPreferences(accounts);
+        } else if (existing.accountType != AccountType.saving ||
+            existing.userId != account.userId ||
+            existing.currency != account.currency) {
+          throw const SavingsMovementRejected('invalid_savings_account');
+        }
+        await confirmLocalBalanceSnapshot();
+        event.completed.complete();
+      } catch (error, stack) {
+        event.completed.completeError(error, stack);
+      }
+    });
+
+    on<AccountEventApplySavingsMovement>((event, emit) async {
+      try {
+        final movement = event.movement;
+        if (!_appliedSavingsMovementIds.contains(movement.id)) {
+          final debit = state.accountsList
+              .where((account) => account.id == movement.debitId)
+              .firstOrNull;
+          final credit = state.accountsList
+              .where((account) => account.id == movement.creditId)
+              .firstOrNull;
+          final amount = movement.amount;
+          if (debit == null ||
+              credit == null ||
+              debit.id == credit.id ||
+              debit.userId != movement.ownerId ||
+              credit.userId != movement.ownerId ||
+              debit.currency != movement.currency ||
+              credit.currency != movement.currency ||
+              debit.accountType == AccountType.gold ||
+              credit.accountType == AccountType.gold ||
+              (movement.delta > 0 ? credit.accountType : debit.accountType) !=
+                  AccountType.saving ||
+              !amount.isFinite ||
+              amount <= 0 ||
+              !debit.balance.isFinite ||
+              !(credit.balance + amount).isFinite) {
+            throw const SavingsMovementRejected('invalid_savings_accounts');
+          }
+          if (voiceBalanceHeld(debit.id) || voiceBalanceHeld(credit.id)) {
+            throw const SavingsMovementRejected('account_has_pending_transfer');
+          }
+          final remaining = debit.balance - amount;
+          if (remaining < -0.000000001) {
+            throw const SavingsMovementRejected('insufficient_funds');
+          }
+          final fundedDebit = debit.copyWith(
+            balance: remaining < 0 ? 0 : remaining,
+            updatedAt: _nextRevision(debit.updatedAt),
+            isSynced: false,
+          );
+          final fundedCredit = credit.copyWith(
+            balance: credit.balance + amount,
+            updatedAt: _nextRevision(credit.updatedAt),
+            isSynced: false,
+          );
+          final accounts = [
+            for (final account in state.accountsList)
+              if (account.id == debit.id)
+                fundedDebit
+              else if (account.id == credit.id)
+                fundedCredit
+              else
+                account,
+          ];
+          _appliedSavingsMovementIds.add(movement.id);
+          emit(
+            AccountStateSuccess(
+              accountsList: accounts,
+              netWorth: state.netWorth,
+            ),
+          );
+          _notifyLowBalance(debit, fundedDebit);
+          _syncToSharedPreferences(accounts);
+        }
+        await confirmLocalBalanceSnapshot();
+        event.completed.complete();
+      } catch (error, stack) {
+        event.completed.completeError(error, stack);
       }
     });
 
     on<AccountEventCreateAccount>((event, emit) {
-      final user = accountRepo.authRepo.currentUser;
       try {
         final newAccount = event.model.copyWith(
           id: event.model.id.isEmpty ? const Uuid().v4() : event.model.id,
-          userId: user != null ? user.uid : '',
+          userId: ledgerOwnerId,
           isSynced: false,
         );
 
@@ -304,17 +295,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           ),
         );
         _syncToSharedPreferences(updatedList);
-        if (settingsBloc.state.model.hasLoggedIn) {
-          _syncAccount(newAccount);
-          if (newAccount.initialBalance != 0) {
-            _createBalanceAdjustmentTransaction(
-              accountId: newAccount.id,
-              userId: newAccount.userId,
-              amount: newAccount.initialBalance,
-              currency: newAccount.currency,
-            );
-          }
-        }
       } catch (e) {
         log('Failed to create new account: ${e.toString()}');
         emit(
@@ -332,11 +312,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         final oldAccount = state.accountsList.firstWhere(
           (account) => account.id == event.model.id,
         );
-        if (oldAccount.userId.isNotEmpty &&
-            oldAccount.userId != authRepository.currentUser?.uid) {
-          return;
-        }
-        if (voiceBalanceHeld(oldAccount.id)) {
+        if (_accountMutationHeld(oldAccount.id)) {
           _reportHeldAccount(emit);
           return;
         }
@@ -346,6 +322,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           return;
         }
         final updatedAccount = event.model.copyWith(
+          userId: oldAccount.userId,
           updatedAt: _nextRevision(oldAccount.updatedAt),
           isSynced: false,
         );
@@ -375,17 +352,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         _syncToSharedPreferences(updatedList);
 
         _notifyLowBalance(oldAccount, updatedAccount);
-        if (settingsBloc.state.model.hasLoggedIn) {
-          _syncAccount(updatedAccount);
-          if (balanceDelta != 0) {
-            _createBalanceAdjustmentTransaction(
-              accountId: updatedAccount.id,
-              userId: updatedAccount.userId,
-              amount: balanceDelta,
-              currency: updatedAccount.currency,
-            );
-          }
-        }
       } catch (e) {
         log('Failed to update account: ${e.toString()}');
         emit(
@@ -401,7 +367,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     on<AccountEventUpdateUpdatedAtField>((event, emit) {
       try {
         final updatedAccountId = event.accountId;
-        if (voiceBalanceHeld(updatedAccountId)) return;
+        if (_accountMutationHeld(updatedAccountId)) return;
         final updatedList = state.accountsList
             .map(
               (account) => account.id == updatedAccountId
@@ -421,12 +387,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           ),
         );
         _syncToSharedPreferences(updatedList);
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          _syncAccount(
-            updatedList.firstWhere((account) => account.id == updatedAccountId),
-          );
-        }
       } catch (e) {
         log('Failed to update account: ${e.toString()}');
         emit(
@@ -441,13 +401,14 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
 
     on<AccountEventDeleteAccount>((event, emit) {
       try {
-        if (voiceBalanceHeld(event.accountId)) {
+        if (_accountMutationHeld(event.accountId)) {
           _reportHeldAccount(emit);
           return;
         }
         final accountToDelete = state.accountsList.firstWhere(
           (account) => account.id == event.accountId,
         );
+        if (!canDeleteAccount(accountToDelete)) return;
         final updatedList = state.accountsList
             .where((account) => account.id != event.accountId)
             .toList();
@@ -458,103 +419,11 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           ),
         );
         _syncToSharedPreferences(updatedList);
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          accountRepo.deleteAccount(event.accountId).catchError((e) {
-            log('Cloud sync failed(delete method): ${e.toString()}');
-            emit(
-              AccountStateError(
-                message: 'Cloud sync failed: ${e.toString()}',
-                accountsList: state.accountsList,
-                netWorth: state.netWorth,
-              ),
-            );
-          });
-        }
       } catch (e) {
         log('Failed to delete account: ${e.toString()}');
         emit(
           AccountStateError(
             message: 'Failed to delete account: ${e.toString()}',
-            accountsList: state.accountsList,
-            netWorth: state.netWorth,
-          ),
-        );
-      }
-    });
-
-    on<AccountEventMarkSynced>((event, emit) {
-      try {
-        final updatedList = state.accountsList
-            .map(
-              (account) =>
-                  account.id == event.accountId &&
-                      !voiceBalanceHeld(account.id) &&
-                      (account.userId.isEmpty ||
-                          account.userId == authRepository.currentUser?.uid) &&
-                      account.updatedAt == event.expectedUpdatedAt
-                  ? account.copyWith(isSynced: true)
-                  : account,
-            )
-            .toList();
-        emit(
-          AccountStateSuccess(
-            accountsList: updatedList,
-            netWorth: state.netWorth,
-          ),
-        );
-        _syncToSharedPreferences(updatedList);
-      } catch (e) {
-        log('Failed to mark account synced: ${e.toString()}');
-        emit(
-          AccountStateError(
-            message: 'Failed to mark account synced: ${e.toString()}',
-            accountsList: state.accountsList,
-            netWorth: state.netWorth,
-          ),
-        );
-      }
-    });
-
-    on<AccountEventSyncUnsynced>((event, emit) async {
-      try {
-        final unSynced = state.accountsList
-            .where(
-              (account) => !account.isSynced && !voiceBalanceHeld(account.id),
-            )
-            .toList();
-        if (unSynced.isEmpty) return;
-
-        final synced = unSynced
-            .map(
-              (unSyncedAccount) => accountRepo
-                  .addAccount(unSyncedAccount)
-                  .then(
-                    (e) => add(
-                      AccountEventMarkSynced(
-                        accountId: unSyncedAccount.id,
-                        expectedUpdatedAt: unSyncedAccount.updatedAt,
-                      ),
-                    ),
-                  )
-                  .catchError((e) {
-                    log('Cloud sync failed(delete method): ${e.toString()}');
-                    emit(
-                      AccountStateError(
-                        message: 'Cloud sync failed: ${e.toString()}',
-                        accountsList: state.accountsList,
-                        netWorth: state.netWorth,
-                      ),
-                    );
-                  }),
-            )
-            .toList();
-        await Future.wait(synced);
-      } catch (e) {
-        log('Failed to sync the unsynced account: ${e.toString()}');
-        emit(
-          AccountStateError(
-            message: 'Failed to sync the unsynced account: ${e.toString()}',
             accountsList: state.accountsList,
             netWorth: state.netWorth,
           ),
@@ -568,50 +437,23 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
       final operation = voice?.id;
       final started = trace?.elapsedMs;
       try {
-        final owner = authRepository.currentUser?.uid ?? '';
-        var contribution = accountRepo.waitForContribution(event.accountId);
-        while (contribution != null) {
-          await contribution;
-          contribution = accountRepo.waitForContribution(event.accountId);
-        }
-        if ((authRepository.currentUser?.uid ?? '') != owner) {
-          throw const VoiceRecoveryConflict(
-            'authentication_changed',
-            temporary: true,
-          );
-        }
         final oldAccount = state.accountsList.firstWhere(
           (account) => account.id == event.accountId,
         );
 
-        if ((oldAccount.userId.isNotEmpty && oldAccount.userId != owner) ||
-            _preparedAccounts.values.any(
-              (hold) => hold.accountId == oldAccount.id && hold.owner != owner,
-            ) ||
-            _appliedVoice.values.any(
-              (hold) => hold.accountId == oldAccount.id && hold.userId != owner,
-            )) {
-          throw const VoiceRecoveryConflict('different_account_owner');
-        }
         if (voice != null) {
-          if (voice.userId != owner) {
-            throw const VoiceRecoveryConflict(
-              'authentication_changed',
-              temporary: true,
-            );
-          }
+          verifyVoiceAccountOwner(oldAccount, voice.userId);
           if (oldAccount.currency != voice.currency ||
               !(oldAccount.balance + event.amountDelta).isFinite) {
             throw const VoiceRecoveryConflict(
               'account_balance_or_currency_changed',
             );
           }
-          final userId = owner;
           if (hasVoiceBalance(voice.id)) {
             final marker = _appliedVoice[voice.id];
             if (marker == null ||
                 marker.accountId != oldAccount.id ||
-                marker.userId != userId ||
+                marker.userId != voice.userId ||
                 marker.currency != voice.currency ||
                 marker.delta != event.amountDelta ||
                 oldAccount.updatedAt.isBefore(marker.revision)) {
@@ -688,17 +530,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           },
         );
         _syncToSharedPreferences(updatedList);
-
-        if (voice != null || voiceBalanceHeld(updatedAccount.id)) {
-          trace?.event(
-            'Persistence',
-            'balance.remote_sync_deferred',
-            operation: operation,
-            reason: 'local_publication_pending',
-          );
-        } else if (settingsBloc.state.model.hasLoggedIn) {
-          _syncAccount(updatedAccount);
-        }
       } catch (e, stackTrace) {
         trace?.event(
           'Persistence',
@@ -724,105 +555,12 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
       }
     });
 
-    on<AccountEventSyncPendingOnLogin>((event, emit) async {
-      try {
-        final owner = accountRepo.authRepo.currentUser?.uid;
-        if (owner == null) return;
-        final claimed = state.accountsList
-            .map(
-              (account) =>
-                  account.userId.isEmpty && !voiceBalanceHeld(account.id)
-                  ? account.copyWith(userId: owner, isSynced: false)
-                  : account,
-            )
-            .toList();
-        emit(
-          AccountStateSuccess(accountsList: claimed, netWorth: state.netWorth),
-        );
-        final pendingAccounts = state.accountsList
-            .where(
-              (account) =>
-                  !account.isSynced &&
-                  !voiceBalanceHeld(account.id) &&
-                  (account.userId.isEmpty ||
-                      account.userId == authRepository.currentUser?.uid) &&
-                  accountRepo.authRepo.currentUser != null,
-            )
-            .toList();
-        if (pendingAccounts.isEmpty) return;
-        for (final account in pendingAccounts) {
-          if (accountRepo.authRepo.currentUser?.uid != owner) {
-            return;
-          }
-          if (!_currentSnapshot(account)) continue;
-          final accountWithUserId = account.copyWith(userId: owner);
-          await accountRepo
-              .addAccount(accountWithUserId)
-              .then(
-                (_) => add(
-                  AccountEventMarkSynced(
-                    accountId: accountWithUserId.id,
-                    expectedUpdatedAt: accountWithUserId.updatedAt,
-                  ),
-                ),
-              )
-              .catchError((e) {
-                log('Failed to sync account ${account.id} on login: $e');
-              });
-        }
-        _syncToSharedPreferences(state.accountsList);
-      } catch (e) {
-        emit(
-          AccountStateError(
-            message: 'Sync on login failed: ${e.toString()}',
-            accountsList: state.accountsList,
-            netWorth: state.netWorth,
-          ),
-        );
-      }
-    });
-
-    on<AccountEventCheckAndSyncPending>((event, emit) async {
-      try {
-        if (accountRepo.authRepo.currentUser == null) return;
-
-        final pendingAccounts = state.accountsList
-            .where((a) => !a.isSynced && !voiceBalanceHeld(a.id))
-            .toList();
-        if (pendingAccounts.isEmpty) return;
-        for (final account in pendingAccounts) {
-          if (!_currentSnapshot(account)) continue;
-          await accountRepo
-              .addAccount(account)
-              .then(
-                (_) => add(
-                  AccountEventMarkSynced(
-                    accountId: account.id,
-                    expectedUpdatedAt: account.updatedAt,
-                  ),
-                ),
-              )
-              .catchError((e) {
-                log('Failed to sync account ${account.id}: $e');
-              });
-        }
-        _syncToSharedPreferences(state.accountsList);
-      } catch (e) {
-        emit(
-          AccountStateError(
-            message: 'Check and sync failed: ${e.toString()}',
-            accountsList: state.accountsList,
-            netWorth: state.netWorth,
-          ),
-        );
-      }
-    });
-
     on<AccountEventSetDefault>((event, emit) {
       try {
         final updatedList = state.accountsList.map((account) {
           final isDefault = account.id == event.accountId;
-          if (account.isDefault == isDefault || voiceBalanceHeld(account.id)) {
+          if (account.isDefault == isDefault ||
+              _accountMutationHeld(account.id)) {
             return account;
           }
           return account.copyWith(
@@ -839,15 +577,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           ),
         );
         _syncToSharedPreferences(updatedList);
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          final newDefault = updatedList.firstWhere(
-            (a) => a.id == event.accountId,
-          );
-          if (voiceBalanceHeld(newDefault.id)) return;
-          _syncAccount(newDefault);
-          // Ideally, we'd also sync the one that was previously default but is no longer.
-        }
       } catch (e) {
         log('Failed to set default account: ${e.toString()}');
       }
@@ -855,7 +584,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
 
     on<AccountEventUpdateExpiry>((event, emit) {
       try {
-        if (voiceBalanceHeld(event.accountId)) {
+        if (_accountMutationHeld(event.accountId)) {
           _reportHeldAccount(emit);
           return;
         }
@@ -876,13 +605,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           ),
         );
         _syncToSharedPreferences(updatedList);
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          final updated = updatedList.firstWhere(
-            (a) => a.id == event.accountId,
-          );
-          _syncAccount(updated);
-        }
       } catch (e) {
         log('Failed to update expiry: ${e.toString()}');
       }
@@ -899,10 +621,9 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
 
   void _reconcileAccountNotifications() {
     final settings = settingsBloc.state.model;
-    final owner = authRepository.currentUser?.uid ?? '';
     unawaited(
       _accountNotifications.reconcile(
-        state.accountsList.where((account) => _belongsTo(account, owner)),
+        state.accountsList,
         expiryEnabled:
             settings.allNotificationsEnabled &&
             settings.cardExpiryRemindersEnabled,
@@ -913,7 +634,6 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
 
   void _notifyLowBalance(AccountModel previous, AccountModel current) {
     if (!settingsBloc.state.model.allNotificationsEnabled) return;
-    final owner = authRepository.currentUser?.uid ?? '';
     unawaited(
       _accountNotifications.notifyLowBalance(
         previous,
@@ -921,11 +641,9 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
         canNotify: () =>
             !isClosed &&
             settingsBloc.state.model.allNotificationsEnabled &&
-            (authRepository.currentUser?.uid ?? '') == owner &&
             state.accountsList.any(
               (account) =>
                   account.id == current.id &&
-                  _belongsTo(account, owner) &&
                   account.lowBalanceAlertEnabled &&
                   account.lowBalanceAlertAmount ==
                       current.lowBalanceAlertAmount,
@@ -944,22 +662,17 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
   @override
   AccountState? fromJson(Map<String, dynamic> json) {
     try {
-      final List<dynamic>? list = json['accountsList'];
-      final netWorth = json['netWorth'];
-
-      if (list == null || netWorth == null) {
-        return const AccountStateSuccess(accountsList: [], netWorth: 0);
+      final list = json['accountsList'] as List<dynamic>? ?? const [];
+      final storedNetWorth = (json['netWorth'] as num?)?.toDouble();
+      final accounts = <String, AccountModel>{};
+      for (final item in list) {
+        final account = AccountModel.fromMap(item as Map<String, dynamic>);
+        accounts[account.id] = account;
       }
-      final List<AccountModel> accountsList = list
-          .map((e) => AccountModel.fromMap(e))
-          .toList();
 
-      final retained = json['retainedVoiceAccounts'];
-      if (retained is List) {
-        for (final item in retained.whereType<Map>()) {
-          final account = AccountModel.fromMap(Map<String, dynamic>.from(item));
-          _retainedAccounts[account.id] = account;
-        }
+      final savingsIds = json['appliedSavingsMovements'];
+      if (savingsIds is List) {
+        _appliedSavingsMovementIds.addAll(savingsIds.whereType<String>());
       }
 
       final voiceIds = json['appliedVoiceIds'];
@@ -980,12 +693,26 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           );
         }
       }
-      // Ensure SharedPreferences is updated after loading from Hydrated storage
-      _syncToSharedPreferences(accountsList);
+      final retained = json['retainedVoiceAccounts'];
+      var restoredSnapshot = false;
+      if (retained is List) {
+        for (final item in retained.whereType<Map>()) {
+          final account = AccountModel.fromMap(Map<String, dynamic>.from(item));
+          final visible = accounts[account.id];
+          if (visible == null || _preferRetainedSnapshot(visible, account)) {
+            accounts[account.id] = account;
+            restoredSnapshot = true;
+          }
+        }
+      }
 
+      final accountsList = accounts.values.toList();
+      _syncToSharedPreferences(accountsList);
       return AccountStateSuccess(
         accountsList: accountsList,
-        netWorth: netWorth,
+        netWorth: restoredSnapshot || storedNetWorth == null
+            ? accountsList.fold(0.0, (sum, account) => sum + account.balance)
+            : storedNetWorth,
       );
     } catch (e) {
       log('Error During Serialization: $e');
@@ -993,99 +720,30 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     }
   }
 
-  void _createBalanceAdjustmentTransaction({
-    required String accountId,
-    required String userId,
-    required double amount,
-    required String currency,
-  }) {
-    final isIncome = amount > 0;
-    final transaction = TransactionModel(
-      id: const Uuid().v4(),
-      userId: userId,
-      type: isIncome ? TransactionType.income : TransactionType.expense,
-      description: 'Initial balance adjustment',
-      transactionAmount: amount.abs(),
-      transactionCurrency: currency,
-      categoryId: SystemCategoryIds.balanceAdjustment,
-      accountId: accountId,
-      transactionDate: DateTime.now(),
-      transactionNotes: null,
-      isSynced: false,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
-    try {
-      transactionRepo.addTransaction(transaction);
-    } catch (e) {
-      log('Failed to create balance adjustment transaction: $e');
-    }
+  bool _preferRetainedSnapshot(AccountModel visible, AccountModel retained) {
+    bool matchesAppliedBalances(AccountModel account) => _appliedVoice.values
+        .where((marker) => marker.accountId == account.id)
+        .every(
+          (marker) =>
+              marker.userId == account.userId &&
+              marker.currency == account.currency &&
+              !account.updatedAt.isBefore(marker.revision),
+        );
+
+    final visibleMatches = matchesAppliedBalances(visible);
+    final retainedMatches = matchesAppliedBalances(retained);
+    if (visibleMatches != retainedMatches) return retainedMatches;
+
+    return retained.updatedAt.isAfter(visible.updatedAt);
   }
 
   /// Await the same local storage used by automatic hydration.
   Future<void> confirmLocalBalanceSnapshot() =>
       HydratedBloc.storage.write(storageToken, toJson(state));
 
-  bool _currentSnapshot(AccountModel account) =>
-      !voiceBalanceHeld(account.id) &&
-      state.accountsList.any(
-        (current) =>
-            current.id == account.id && current.updatedAt == account.updatedAt,
-      );
-
-  void _syncAccount(
-    AccountModel account, {
-    VoiceTrace? trace,
-    String? operation,
-  }) {
-    if (account.userId.isEmpty ||
-        authRepository.currentUser?.uid != account.userId ||
-        !_currentSnapshot(account)) {
-      return;
-    }
-    trace?.event(
-      'Persistence',
-      'balance.remote_sync_eligible',
-      operation: operation,
-    );
-    unawaited(
-      accountRepo
-          .addAccount(account)
-          .then((_) {
-            if (!isClosed &&
-                authRepository.currentUser?.uid == account.userId) {
-              add(
-                AccountEventMarkSynced(
-                  accountId: account.id,
-                  expectedUpdatedAt: account.updatedAt,
-                ),
-              );
-              trace?.event(
-                'Persistence',
-                'balance.remote_sync_acknowledged',
-                operation: operation,
-              );
-            }
-          })
-          .catchError((Object error, StackTrace stack) {
-            trace?.event(
-              'Persistence',
-              'balance.remote_sync_deferred',
-              operation: operation,
-              reason: error is AccountPublishDeferred
-                  ? 'local_publication_pending'
-                  : 'normal_sync_retry',
-              error: error,
-              stack: stack,
-              level: VoiceLogLevel.warning,
-            );
-          }),
-    );
-  }
-
   void _reportHeldAccount(Emitter<AccountState> emit) => emit(
     AccountStateError(
-      message: 'Account changed or has an unfinished voice transaction.',
+      message: 'Account changed or has an unfinished transaction.',
       accountsList: state.accountsList,
       netWorth: state.netWorth,
     ),
@@ -1096,6 +754,10 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     TransactionModel tx, {
     VoiceTrace? trace,
   }) async {
+    if (tx.userId != ledgerOwnerId) {
+      throw const VoiceRecoveryConflict('account_owner_changed');
+    }
+
     if (_markerCleanupInFlight.containsKey(tx.id) ||
         _legacyCleanupAccounts.containsKey(tx.id)) {
       throw const VoiceRecoveryConflict('cleanup_in_progress', temporary: true);
@@ -1117,7 +779,7 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           .firstOrNull;
       if (account == null ||
           account.currency != marker.currency ||
-          account.userId.isNotEmpty && account.userId != marker.userId ||
+          account.userId != marker.userId ||
           account.updatedAt.isBefore(marker.revision)) {
         throw const VoiceRecoveryConflict(
           'published_balance_snapshot_unverified',
@@ -1126,7 +788,21 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     }
     _appliedVoice.remove(tx.id);
     if (marker == null) {
-      if (!_legacyAppliedIds.remove(tx.id)) return;
+      if (!_legacyAppliedIds.contains(tx.id)) return;
+
+      final account = state.accountsList
+          .where((account) => account.id == tx.accountId)
+          .firstOrNull;
+      if (_legacyAccounts[tx.id] != tx.accountId ||
+          account == null ||
+          account.userId != ledgerOwnerId ||
+          account.currency != tx.transactionCurrency) {
+        throw const VoiceRecoveryConflict(
+          'published_balance_snapshot_unverified',
+        );
+      }
+
+      _legacyAppliedIds.remove(tx.id);
       _legacyAccounts.remove(tx.id);
       _legacyCleanupAccounts[tx.id] = tx.accountId;
       try {
@@ -1149,17 +825,11 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
     } finally {
       _markerCleanupInFlight.remove(tx.id);
     }
-    final account = state.accountsList
-        .where((a) => a.id == marker.accountId)
-        .firstOrNull;
-    if (account != null && settingsBloc.state.model.hasLoggedIn) {
-      _syncAccount(account, trace: trace, operation: tx.id);
-    }
+    trace?.event('Recovery', 'balance.marker_released', operation: tx.id);
   }
 
   @override
   Future<void> close() async {
-    await _authSubscription.cancel();
     await _settingsSubscription.cancel();
     await _accountSubscription.cancel();
     await super.close();
@@ -1188,6 +858,8 @@ class AccountBloc extends HydratedBloc<AccountEvent, AccountState> {
           .map((account) => account.toMap())
           .toList(),
       'netWorth': state.netWorth,
+      if (_appliedSavingsMovementIds.isNotEmpty)
+        'appliedSavingsMovements': _appliedSavingsMovementIds.toList(),
       if (_retainedAccounts.isNotEmpty)
         'retainedVoiceAccounts': _retainedAccounts.values
             .map((a) => a.toMap())

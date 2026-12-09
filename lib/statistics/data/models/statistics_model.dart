@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:budget_wise/shared/data/models/financial_breakdown_item.dart';
 import 'package:budget_wise/shared/utils/toggle_option_enum.dart';
 import 'package:equatable/equatable.dart';
@@ -21,6 +22,8 @@ class StatisticsModel extends Equatable {
   final StatisticsSorting sortingType;
   final DateTime selectedMonth;
   final ToggleOption toggleType;
+  final String selectedCurrency;
+  final List<String> availableCurrencies;
 
   const StatisticsModel({
     required this.totalIncome,
@@ -38,6 +41,8 @@ class StatisticsModel extends Equatable {
     required this.sortingType,
     required this.selectedMonth,
     this.toggleType = ToggleOption.income,
+    this.selectedCurrency = 'EGP',
+    this.availableCurrencies = const ['EGP'],
   });
 
   @override
@@ -57,6 +62,8 @@ class StatisticsModel extends Equatable {
     sortingType,
     selectedMonth,
     toggleType,
+    selectedCurrency,
+    availableCurrencies,
   ];
 
   StatisticsModel copyWith({
@@ -75,6 +82,8 @@ class StatisticsModel extends Equatable {
     StatisticsSorting? sortingType,
     DateTime? selectedMonth,
     ToggleOption? toggleType,
+    String? selectedCurrency,
+    List<String>? availableCurrencies,
   }) {
     return StatisticsModel(
       totalIncome: totalIncome ?? this.totalIncome,
@@ -94,6 +103,8 @@ class StatisticsModel extends Equatable {
       sortingType: sortingType ?? this.sortingType,
       selectedMonth: selectedMonth ?? this.selectedMonth,
       toggleType: toggleType ?? this.toggleType,
+      selectedCurrency: selectedCurrency ?? this.selectedCurrency,
+      availableCurrencies: availableCurrencies ?? this.availableCurrencies,
     );
   }
 
@@ -116,6 +127,8 @@ class StatisticsModel extends Equatable {
       'sortingType': sortingType.index,
       'selectedMonth': selectedMonth.millisecondsSinceEpoch,
       'toggleType': toggleType.index,
+      'selectedCurrency': selectedCurrency,
+      'availableCurrencies': availableCurrencies,
     };
   }
 
@@ -160,6 +173,10 @@ class StatisticsModel extends Equatable {
       sortingType: StatisticsSorting.values[map['sortingType'] as int],
       selectedMonth: DateTime.fromMillisecondsSinceEpoch(
         map['selectedMonth'] as int,
+      ),
+      selectedCurrency: map['selectedCurrency'] as String? ?? 'EGP',
+      availableCurrencies: List<String>.from(
+        map['availableCurrencies'] as List? ?? const ['EGP'],
       ),
       toggleType:
           map['toggleType'] != null &&

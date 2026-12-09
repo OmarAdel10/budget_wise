@@ -22,14 +22,6 @@ class SettingsEventOnBoardingFinished extends SettingsEvent {
   const SettingsEventOnBoardingFinished();
 }
 
-class SettingsEventLoggedIn extends SettingsEvent {
-  const SettingsEventLoggedIn();
-}
-
-class SettingsEventLoggedOut extends SettingsEvent {
-  const SettingsEventLoggedOut();
-}
-
 class SettingsEventUpdateLastForegroundActivityDateTime extends SettingsEvent {
   final DateTime? dateTime;
   const SettingsEventUpdateLastForegroundActivityDateTime(this.dateTime);
@@ -115,4 +107,9 @@ class SettingsEventUpdateWeekStartDay extends SettingsEvent {
 
 class SettingsEventToggleCardExpiryReminders extends SettingsEvent {
   const SettingsEventToggleCardExpiryReminders();
+}
+
+class SettingsEventUpdateLocalProfileName extends SettingsEvent {
+  final String name;
+  const SettingsEventUpdateLocalProfileName(this.name);
 }

@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:budget_wise/l10n/l10n_extension.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
 import 'package:budget_wise/buckets/view/screens/edit_saving_goal_screen.dart';
@@ -9,6 +10,7 @@ import 'package:budget_wise/shared/utils/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+
 import '../../../shared/constants/colors.dart';
 import '../../../shared/constants/spacing.dart';
 import '../../../shared/constants/text_styles.dart';
@@ -76,12 +78,13 @@ class _SavingGoalDetailScreenState extends State<SavingGoalDetailScreen> {
       listeners: [
         BlocListener<BucketsBloc, BucketsState>(
           listener: (context, state) {
-            if (state is BucketsStateError &&
-                state.message == 'insufficient_funds') {
+            if (state is BucketsStateError) {
               AppToast.show(
                 context,
                 type: AppToastType.error,
-                title: context.l10n.insufficientFundsForSaving,
+                title: state.message == 'insufficient_funds'
+                    ? context.l10n.insufficientFundsForSaving
+                    : context.l10n.operationFailed,
               );
             }
           },

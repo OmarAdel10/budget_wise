@@ -195,7 +195,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get onboardingDesc3 =>
-      'أنشئ حسابًا لمزامنة مدخراتك عبر الأجهزة وعدم فقدان التقدم أبدًا.';
+      'تبقى ميزانيتك على هذا الجهاز. يمكنك تصدير نسخة CSV من سجلاتك عبر الإعدادات.';
 
   @override
   String get onboardingDisclaimer =>
@@ -1264,7 +1264,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String subNote(String name, String date) {
-    return 'اشتراك $name، تم تجديد في $date';
+    return 'تم تسجيل دفعة اشتراك $name في $date.';
   }
 
   @override
@@ -1312,6 +1312,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get invalidAmount => 'يرجى إدخال مبلغ صالح';
+
+  @override
+  String get cachedExchangeRate => 'سعر صرف محفوظ';
 
   @override
   String get conversionError => 'تعذر تحميل أسعار الصرف';

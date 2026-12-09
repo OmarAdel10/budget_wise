@@ -21,6 +21,14 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
     // Initial sync of notification settings to Repository/Snapshots
     settingsRepository.saveNotificationSettings(state.model);
 
+    on<SettingsEventUpdateLocalProfileName>((event, emit) {
+      final name = event.name.trim();
+      if (name == state.model.localProfileName) return;
+
+      final model = state.model.copyWith(localProfileName: name);
+      emit(SettingsStateSuccess(model, state.currencySymbol));
+    });
+
     on<SettingsEventLocalAuth>((event, emit) {
       final newModel = state.model.copyWith(
         localAuthEnabled: !state.model.localAuthEnabled,
@@ -35,16 +43,6 @@ class SettingsBloc extends HydratedBloc<SettingsEvent, SettingsState> {
 
     on<SettingsEventOnBoardingFinished>((event, emit) {
       final newModel = state.model.copyWith(isOnboardingCompleted: true);
-      emit(SettingsStateSuccess(newModel, state.currencySymbol));
-    });
-
-    on<SettingsEventLoggedIn>((event, emit) {
-      final newModel = state.model.copyWith(hasLoggedIn: true);
-      emit(SettingsStateSuccess(newModel, state.currencySymbol));
-    });
-
-    on<SettingsEventLoggedOut>((event, emit) {
-      final newModel = state.model.copyWith(hasLoggedIn: false);
       emit(SettingsStateSuccess(newModel, state.currencySymbol));
     });
 

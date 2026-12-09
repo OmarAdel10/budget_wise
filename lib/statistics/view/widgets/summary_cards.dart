@@ -1,11 +1,9 @@
-import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/shared/widgets/summary_card.dart' as shared;
-import 'package:budget_wise/transaction/view/widgets/all_transactions_bottom_sheet.dart';
 import 'package:flutter/material.dart';
 
 import 'package:budget_wise/l10n/l10n_extension.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:intl/intl.dart';
+
+import 'statistics_format.dart';
 import '../../../shared/constants/colors.dart';
 import '../../../shared/constants/spacing.dart';
 
@@ -14,6 +12,9 @@ class SummaryCards extends StatelessWidget {
   final double totalExpenses;
   final double totalSavings;
   final double totalSubscriptions;
+  final String currency;
+  final VoidCallback onIncomeTap;
+  final VoidCallback onExpenseTap;
 
   const SummaryCards({
     super.key,
@@ -21,13 +22,14 @@ class SummaryCards extends StatelessWidget {
     required this.totalExpenses,
     required this.totalSavings,
     required this.totalSubscriptions,
+    required this.currency,
+    required this.onIncomeTap,
+    required this.onExpenseTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final currencySymbol = NumberFormat.currency(
-      name: context.read<SettingsBloc>().state.model.defaultCurrency,
-    ).currencySymbol;
+    final formatter = statisticsMoney(context, currency);
 
     return Column(
       children: [
@@ -37,14 +39,9 @@ class SummaryCards extends StatelessWidget {
               child: shared.SummaryCard(
                 isCompact: true,
                 title: context.l10n.totalIncome,
-                amount: "$currencySymbol ${totalIncome.toStringAsFixed(0)}",
+                amount: formatter.format(totalIncome),
                 amountColor: AppColors.income,
-                onTap: () {
-                  AllTransactionsBottomSheet.show(
-                    context,
-                    initialTab: 'income',
-                  );
-                },
+                onTap: onIncomeTap,
                 hasFixedHeight: true,
               ),
             ),
@@ -53,14 +50,9 @@ class SummaryCards extends StatelessWidget {
               child: shared.SummaryCard(
                 isCompact: true,
                 title: context.l10n.totalExpenses,
-                amount: "$currencySymbol ${totalExpenses.toStringAsFixed(0)}",
+                amount: formatter.format(totalExpenses),
                 amountColor: AppColors.expense,
-                onTap: () {
-                  AllTransactionsBottomSheet.show(
-                    context,
-                    initialTab: 'expense',
-                  );
-                },
+                onTap: onExpenseTap,
                 hasFixedHeight: true,
               ),
             ),
@@ -72,8 +64,8 @@ class SummaryCards extends StatelessWidget {
             Expanded(
               child: shared.SummaryCard(
                 isCompact: true,
-                title: context.l10n.currentSavings,
-                amount: "$currencySymbol ${totalSavings.toStringAsFixed(0)}",
+                title: context.savingsThisMonth,
+                amount: formatter.format(totalSavings),
                 amountColor: AppColors.savings,
                 hasFixedHeight: true,
               ),
@@ -82,9 +74,8 @@ class SummaryCards extends StatelessWidget {
             Expanded(
               child: shared.SummaryCard(
                 isCompact: true,
-                title: context.l10n.totalSubscriptions,
-                amount:
-                    "$currencySymbol ${totalSubscriptions.toStringAsFixed(0)}",
+                title: context.paidSubscriptions,
+                amount: formatter.format(totalSubscriptions),
                 amountColor: AppColors.subscription,
                 hasFixedHeight: true,
               ),

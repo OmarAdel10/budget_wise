@@ -2,7 +2,6 @@
 import 'dart:convert';
 
 import 'package:budget_wise/accounts/data/models/card_brand.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -254,14 +253,10 @@ class AccountModel {
       walletProvider: map['walletProvider'] is String
           ? map['walletProvider']
           : null,
-      createdAt: map['createdAt'] is Timestamp
-          ? (map['createdAt'] as Timestamp).toDate()
-          : map['createdAt'] is String
+      createdAt: map['createdAt'] is String
           ? DateTime.tryParse(map['createdAt']) ?? DateTime.now()
           : DateTime.now(),
-      updatedAt: map['updatedAt'] is Timestamp
-          ? (map['updatedAt'] as Timestamp).toDate()
-          : map['updatedAt'] is String
+      updatedAt: map['updatedAt'] is String
           ? DateTime.tryParse(map['updatedAt']) ?? DateTime.now()
           : DateTime.now(),
       isSynced: map['isSynced'] is bool ? map['isSynced'] : false,

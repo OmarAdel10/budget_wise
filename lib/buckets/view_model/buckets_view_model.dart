@@ -1,443 +1,438 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
+
+import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
+import 'package:budget_wise/buckets/data/models/savings_movement.dart';
+import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
-import 'package:budget_wise/buckets/data/repositories/saving_goal_repository.dart';
 import 'package:budget_wise/buckets/view_model/buckets_event.dart';
 import 'package:budget_wise/buckets/view_model/buckets_state.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
 import 'package:budget_wise/settings/view_model/settings_event.dart';
 import 'package:budget_wise/settings/view_model/settings_state.dart';
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:uuid/uuid.dart';
 
+class _RecoverSavings extends BucketsEvent {
+  const _RecoverSavings();
+}
+
+typedef _ContributionReceipt = ({int sequence, int amount});
+
 class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
   final SettingsBloc settingsBloc;
-  final SavingGoalRepository savingGoalRepo;
-  final AuthRepository authRepository;
+  final String ledgerOwnerId;
   final AccountBloc accountBloc;
+  final TransactionBloc transactionBloc;
   late final StreamSubscription<SettingsState> _reminderSettings;
   late final StreamSubscription<BucketsState> _reminderGoals;
   Future<void> _reminderWork = Future<void>.value();
   String? _reminderSignature;
+  final _receipts = <String, _ContributionReceipt>{};
+  SavingGoalModel? _pendingGoal;
+  SavingsMovement? _pendingMovement;
+  bool _snapshotNeedsFlush = false;
+  String? _releaseAfterFlush;
 
   BucketsBloc({
     required this.settingsBloc,
-    required this.savingGoalRepo,
-    required this.authRepository,
+    required this.ledgerOwnerId,
     required this.accountBloc,
+    required this.transactionBloc,
   }) : super(const BucketsStateInitial(savingsList: [])) {
-    authRepository.authStateChanges.listen((user) {
-      if (user != null && settingsBloc.state.model.hasLoggedIn) {
-        add(const BucketsEventFetchAll());
-      }
-    });
-
     _reminderSettings = settingsBloc.stream.listen((_) => _refreshReminders());
     _reminderGoals = stream.listen((_) => _refreshReminders());
     _refreshReminders();
 
-    on<BucketsEventFetchAll>((event, emit) async {
-      try {
-        final remoteGoals = await savingGoalRepo.fetchAllSavingGoals();
-        final localGoalsMap = {
-          for (final goal in state.savingsList) goal.id: goal,
-        };
-        final updatedList = <SavingGoalModel>[];
+    // Recovery and all goal edits share one queue. The journal describes at
+    // most one unapplied create or movement at any instant.
+    on<BucketsEvent>(
+      _handleEvent,
+      transformer: (events, mapper) => events.asyncExpand(mapper),
+    );
+    if (_pendingMovement case final movement?) {
+      accountBloc.holdSavingsMovement(movement);
+    }
+    add(const _RecoverSavings());
+  }
 
-        for (final remoteItem in remoteGoals) {
-          final localItem = localGoalsMap[remoteItem.id];
+  Future<void> _handleEvent(
+    BucketsEvent event,
+    Emitter<BucketsState> emit,
+  ) async {
+    final completion = switch (event) {
+      BucketsEventCreateGoal(:final completer) => completer,
+      BucketsEventEditGoal(:final completer) => completer,
+      BucketsEventBulkCreate(:final completer) => completer,
+      _ => null,
+    };
+    try {
+      if (_snapshotNeedsFlush) await _persistSavingsNow();
+      await _recover(emit);
 
-          if (localItem == null) {
-            updatedList.add(remoteItem);
-          } else {
-            if (remoteItem.updatedAt.isAfter(localItem.updatedAt)) {
-              updatedList.add(remoteItem);
-            } else {
-              updatedList.add(localItem);
-            }
-          }
-          localGoalsMap.remove(remoteItem.id);
+      if (event is BucketsEventCreateGoal) {
+        await _beginGoal(event.model, emit);
+      } else if (event is BucketsEventEditGoal) {
+        final existing = _findGoal(event.model.id);
+        final requested = event.model;
+        if (existing.userId != ledgerOwnerId ||
+            requested.currency != existing.currency) {
+          throw const SavingsMovementRejected(
+            'savings_currency_or_owner_changed',
+          );
         }
-        updatedList.addAll(localGoalsMap.values);
-
-        _syncToSharedPreferences(updatedList);
-        emit(BucketsStateSuccess(savingsList: updatedList));
-      } catch (e) {
-        log('Failed to fetch saving goals: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to fetch saving goals: ${e.toString()}',
-            savingsList: state.savingsList,
-          ),
-        );
-      }
-    });
-
-    on<BucketsEventCreateGoal>((event, emit) async {
-      final user = authRepository.currentUser;
-      try {
-        final newGoal = event.model.copyWith(
-          id: event.model.id.isEmpty ? const Uuid().v4() : event.model.id,
-          userId: user != null ? user.uid : '',
-          isSynced: false,
-        );
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          await savingGoalRepo.createGoalWithAccount(newGoal);
-          add(const BucketsEventFetchAll());
-        } else {
-          final updatedList = [...state.savingsList, newGoal];
-          _syncToSharedPreferences(updatedList);
-          emit(BucketsStateSuccess(savingsList: updatedList));
+        final sourceChanged =
+            requested.sourceAccountId != existing.sourceAccountId;
+        if (sourceChanged &&
+            (!canChangeSavingsSource(existing) ||
+                !_validSource(_account(requested.sourceAccountId), existing))) {
+          throw const SavingsMovementRejected('invalid_savings_accounts');
         }
-      } catch (e) {
-        log('Failed to create saving goal: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to create saving goal: ${e.toString()}',
-            savingsList: state.savingsList,
-          ),
-        );
-      }
-    });
-
-    on<BucketsEventEditGoal>((event, emit) {
-      try {
-        final updatedGoal = event.model.copyWith(
+        final edited = existing.copyWith(
+          sourceAccountId: requested.sourceAccountId,
+          name: requested.name,
+          colorValue: requested.colorValue,
+          targetAmount: requested.targetAmount,
+          targetDate: requested.targetDate,
+          targetDays: requested.targetDays,
+          method: requested.method,
+          constantAmount: requested.constantAmount,
           updatedAt: DateTime.now(),
           isSynced: false,
         );
-        final updatedList = state.savingsList
-            .map((goal) => goal.id == updatedGoal.id ? updatedGoal : goal)
-            .toList();
-
-        _syncToSharedPreferences(updatedList);
-        emit(BucketsStateSuccess(savingsList: updatedList));
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          savingGoalRepo
-              .updateSavingGoal(updatedGoal)
-              .then((_) => add(BucketsEventMarkSynced(goalId: updatedGoal.id)))
-              .catchError((e) {
-                log('Cloud sync failed(edit goal): ${e.toString()}');
-                emit(
-                  BucketsStateError(
-                    message: 'Cloud sync failed: ${e.toString()}',
-                    savingsList: state.savingsList,
-                  ),
-                );
-              });
+        if (sourceChanged && edited.savingAccountId.isEmpty) {
+          await _linkSavingsAccount(edited, emit);
+        } else {
+          await _publish(emit, [
+            for (final goal in state.savingsList)
+              goal.id == edited.id ? edited : goal,
+          ]);
         }
-      } catch (e) {
-        log('Failed to edit saving goal: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to edit saving goal: ${e.toString()}',
-            savingsList: state.savingsList,
-          ),
-        );
-      }
-    });
-
-    on<BucketsEventDeleteGoal>((event, emit) {
-      try {
-        if (!state.savingsList.any((goal) => goal.id == event.goalId)) return;
-
-        final updatedList = state.savingsList
-            .where((goal) => goal.id != event.goalId)
-            .toList();
-        _syncToSharedPreferences(updatedList);
-        emit(BucketsStateSuccess(savingsList: updatedList));
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          savingGoalRepo.deleteSavingGoal(event.goalId).catchError((e) {
-            log('Cloud sync failed(delete goal): ${e.toString()}');
-            emit(
-              BucketsStateError(
-                message: 'Cloud sync failed: ${e.toString()}',
-                savingsList: state.savingsList,
-              ),
-            );
-          });
+      } else if (event is BucketsEventDeleteGoal) {
+        final existing = _findGoal(event.goalId);
+        if (existing.userId != ledgerOwnerId) {
+          throw const SavingsMovementRejected('different_savings_owner');
         }
-      } catch (e) {
-        log('Failed to delete saving goal: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to delete saving goal: ${e.toString()}',
-            savingsList: state.savingsList,
-          ),
-        );
-      }
-    });
-
-    on<BucketsEventToggleDayContribution>((event, emit) async {
-      try {
-        final goal = state.savingsList.firstWhere((g) => g.id == event.goalId);
-        final bool isCompleting = !goal.completedDays.contains(event.day);
-        final bool wasCompletedBefore = goal.isCompleted;
-
-        if (isCompleting) {
-          final amount = goal.getAmountForDay(event.day);
-          final sourceAccount = accountBloc.state.accountsList.firstWhere(
-            (a) => a.id == goal.sourceAccountId,
+        await _publish(emit, [
+          for (final goal in state.savingsList)
+            if (goal.id != existing.id) goal,
+        ]);
+      } else if (event is BucketsEventToggleDayContribution) {
+        final goal = _findGoal(event.goalId);
+        final completed = goal.completedDays.contains(event.day);
+        if (event.expectedCompleted == null ||
+            event.expectedCompleted == completed) {
+          await _beginMovement(
+            goal,
+            event.day,
+            completed ? 0 : goal.getAmountForDay(event.day),
+            false,
+            emit,
           );
-          final savingAccount = accountBloc.state.accountsList.firstWhere(
-            (a) => a.id == goal.savingAccountId,
-          );
-
-          if (sourceAccount.balance < amount) {
-            emit(
-              BucketsStateError(
-                message: 'insufficient_funds',
-                savingsList: state.savingsList,
-              ),
-            );
-            return;
-          }
-
-          if (settingsBloc.state.model.hasLoggedIn) {
-            await savingGoalRepo.processContribution(
-              goal: goal,
-              day: event.day,
-              amount: amount,
-              sourceAccount: sourceAccount,
-              savingAccount: savingAccount,
-              applyAccounts: accountBloc.applyContribution,
-            );
-
-            final remoteGoals = await savingGoalRepo.fetchAllSavingGoals();
-            final updatedGoal = remoteGoals.firstWhere((g) => g.id == goal.id);
-            final bool nowCompleted = updatedGoal.isCompleted;
-
-            emit(
-              BucketsStateSuccess(
-                savingsList: remoteGoals,
-                showCompletionToast: !wasCompletedBefore && nowCompleted,
-                completedGoalName: updatedGoal.name,
-              ),
-            );
-          }
         }
-      } catch (e) {
-        log('Failed to toggle contribution: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to toggle contribution: ${e.toString()}',
-            savingsList: state.savingsList,
-          ),
-        );
-      }
-    });
-
-    on<BucketsEventUpdateCustomAmount>((event, emit) {
-      try {
-        final goal = state.savingsList.firstWhere((g) => g.id == event.goalId);
-        final bool wasCompletedBefore = goal.isCompleted;
-
-        final updatedList = state.savingsList.map((goal) {
-          if (goal.id == event.goalId) {
-            final Map<int, double> updatedCustomAmounts = Map.from(
-              goal.customAmounts,
-            );
-            final List<int> updatedDays = List.from(goal.completedDays);
-            final Map<int, DateTime> updatedDates = Map.from(
-              goal.contributionDates,
-            );
-            double newAmount = goal.currentAmount;
-
-            if (updatedCustomAmounts.containsKey(event.day)) {
-              newAmount -= updatedCustomAmounts[event.day]!;
-            }
-
-            updatedCustomAmounts[event.day] = event.amount;
-            newAmount += event.amount;
-
-            if (event.amount > 0 && !updatedDays.contains(event.day)) {
-              updatedDays.add(event.day);
-              updatedDates[event.day] = DateTime.now();
-            } else if (event.amount <= 0) {
-              updatedDays.remove(event.day);
-              updatedDates.remove(event.day);
-            }
-
-            return goal.copyWith(
-              customAmounts: updatedCustomAmounts,
-              completedDays: updatedDays,
-              contributionDates: updatedDates,
-              currentAmount: newAmount,
-              updatedAt: DateTime.now(),
-              isSynced: false,
-            );
-          }
-          return goal;
-        }).toList();
-
-        final updatedGoal = updatedList.firstWhere(
-          (goal) => goal.id == event.goalId,
-        );
-        final bool nowCompleted = updatedGoal.isCompleted;
-
-        _syncToSharedPreferences(updatedList);
-        emit(
-          BucketsStateSuccess(
-            savingsList: updatedList,
-            showCompletionToast: !wasCompletedBefore && nowCompleted,
-            completedGoalName: updatedGoal.name,
-          ),
-        );
-
-        if (settingsBloc.state.model.hasLoggedIn) {
-          savingGoalRepo
-              .updateContribution(
-                updatedGoal.id,
-                updatedGoal.currentAmount,
-                updatedGoal.completedDays,
-                updatedGoal.contributionDates,
-                updatedGoal.customAmounts,
-                updatedGoal.updatedAt,
-              )
-              .then((_) => add(BucketsEventMarkSynced(goalId: updatedGoal.id)))
-              .catchError((e) {
-                log('Cloud sync failed(update custom): ${e.toString()}');
-                emit(
-                  BucketsStateError(
-                    message: 'Cloud sync failed: ${e.toString()}',
-                    savingsList: state.savingsList,
-                  ),
-                );
-              });
+      } else if (event is BucketsEventUpdateCustomAmount) {
+        final goal = _findGoal(event.goalId);
+        if (goal.method != SavingGoalMethod.custom) {
+          throw const SavingsMovementRejected('invalid_savings_method');
         }
-      } catch (e) {
-        log('Failed to update custom amount: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to update custom amount: ${e.toString()}',
-            savingsList: state.savingsList,
-          ),
-        );
-      }
-    });
-
-    on<BucketsEventMarkSynced>((event, emit) {
-      final updatedList = state.savingsList
-          .map(
-            (goal) =>
-                goal.id == event.goalId ? goal.copyWith(isSynced: true) : goal,
-          )
-          .toList();
-      _syncToSharedPreferences(updatedList);
-      emit(BucketsStateSuccess(savingsList: updatedList));
-    });
-
-    on<BucketsEventSyncPendingOnLogin>((event, emit) async {
-      final pendingGoals = state.savingsList
-          .where(
-            (goal) =>
-                goal.isSynced == false && authRepository.currentUser != null,
-          )
-          .toList();
-      if (pendingGoals.isEmpty) return;
-
-      for (var goal in pendingGoals) {
-        final goalWithUserId = goal.copyWith(
-          userId: authRepository.currentUser!.uid,
-        );
-        await savingGoalRepo
-            .addSavingGoal(goalWithUserId)
-            .then((_) => add(BucketsEventMarkSynced(goalId: goalWithUserId.id)))
-            .catchError(
-              (e) => log('Failed to sync goal ${goal.id} on login: $e'),
-            );
-      }
-      _syncToSharedPreferences(state.savingsList);
-    });
-
-    on<BucketsEventCheckAndSyncPending>((event, emit) async {
-      if (authRepository.currentUser == null) return;
-      final pendingGoals = state.savingsList
-          .where((goal) => goal.isSynced == false)
-          .toList();
-      if (pendingGoals.isEmpty) return;
-
-      for (var goal in pendingGoals) {
-        await savingGoalRepo
-            .addSavingGoal(goal)
-            .then((_) => add(BucketsEventMarkSynced(goalId: goal.id)))
-            .catchError((e) => log('Failed to sync goal ${goal.id}: $e'));
-      }
-      _syncToSharedPreferences(state.savingsList);
-    });
-
-    on<BucketsEventBulkCreate>((event, emit) async {
-      try {
-        if (event.goals.isEmpty) {
-          event.completer?.complete();
-          return;
-        }
-
-        final userId = authRepository.currentUser?.uid ?? '';
-        final normalizedGoals = <SavingGoalModel>[];
-        final seenKeys = <String>{};
-
+        await _beginMovement(goal, event.day, event.amount, true, emit);
+      } else if (event is BucketsEventBulkCreate) {
+        final seenKeys = state.savingsList.map(_savingGoalImportKey).toSet();
         for (final goal in event.goals) {
-          final normalized = goal.copyWith(
-            id: goal.id.isEmpty ? const Uuid().v4() : goal.id,
-            userId: userId,
-            isSynced: false,
-          );
-
-          if (seenKeys.add(_savingGoalImportKey(normalized))) {
-            normalizedGoals.add(normalized);
+          if (seenKeys.add(_savingGoalImportKey(goal))) {
+            await _beginGoal(goal, emit, imported: true);
           }
         }
+      }
+      completion?.complete();
+    } catch (error, stack) {
+      log('Local savings operation failed', error: error, stackTrace: stack);
+      completion?.completeError(error, stack);
+      emit(
+        BucketsStateError(
+          message: error is SavingsMovementRejected
+              ? error.code
+              : 'savings_storage_error',
+          savingsList: state.savingsList,
+        ),
+      );
+    }
+  }
 
-        if (normalizedGoals.isEmpty) {
-          event.completer?.complete();
-          return;
+  SavingGoalModel _findGoal(String id) =>
+      state.savingsList.firstWhere((goal) => goal.id == id);
+
+  String _receiptKey(String goalId, int day) =>
+      '${Uri.encodeComponent(goalId)}:$day';
+
+  bool canChangeSavingsSource(SavingGoalModel goal) {
+    final prefix = '${Uri.encodeComponent(goal.id)}:';
+    return !_receipts.entries.any(
+      (entry) => entry.key.startsWith(prefix) && entry.value.amount > 0,
+    );
+  }
+
+  Future<void> _persistSavingsNow() async {
+    _snapshotNeedsFlush = true;
+    await HydratedBloc.storage.write(storageToken, toJson(state));
+    _snapshotNeedsFlush = false;
+    if (_releaseAfterFlush case final movementId?) {
+      accountBloc.releaseSavingsMovement(movementId);
+      _releaseAfterFlush = null;
+    }
+  }
+
+  Future<void> _publish(
+    Emitter<BucketsState> emit,
+    List<SavingGoalModel> goals, {
+    String? completedGoalName,
+  }) async {
+    emit(
+      BucketsStateSuccess(
+        savingsList: goals,
+        showCompletionToast: completedGoalName != null,
+        completedGoalName: completedGoalName,
+      ),
+    );
+    await _persistSavingsNow();
+    _syncToSharedPreferences(goals);
+  }
+
+  Future<void> _beginGoal(
+    SavingGoalModel requested,
+    Emitter<BucketsState> emit, {
+    bool imported = false,
+  }) async {
+    final id = requested.id.isEmpty ? const Uuid().v4() : requested.id;
+    if (state.savingsList.any((goal) => goal.id == id)) return;
+    final goal = requested.copyWith(
+      id: id,
+      userId: ledgerOwnerId,
+      isSynced: false,
+    );
+    final source = _account(goal.sourceAccountId);
+    if (!_validSource(source, goal)) {
+      if (!imported) {
+        throw const SavingsMovementRejected('invalid_savings_accounts');
+      }
+      // An imported legacy plan may not include a local funding account.
+      await _publish(emit, [...state.savingsList, goal]);
+      return;
+    }
+    await _linkSavingsAccount(goal, emit);
+  }
+
+  Future<void> _linkSavingsAccount(
+    SavingGoalModel goal,
+    Emitter<BucketsState> emit,
+  ) async {
+    final current = _account(goal.savingAccountId);
+    if (current != null && !_validDestination(current, goal)) {
+      throw const SavingsMovementRejected('invalid_savings_accounts');
+    }
+    final destination =
+        current?.id ?? 'savings-account:${Uri.encodeComponent(goal.id)}';
+    if (destination == goal.sourceAccountId) {
+      throw const SavingsMovementRejected('invalid_savings_accounts');
+    }
+    _pendingGoal = goal.copyWith(savingAccountId: destination);
+    await _persistSavingsNow();
+    await _recover(emit);
+  }
+
+  AccountModel? _account(String id) => accountBloc.state.accountsList
+      .where((account) => account.id == id)
+      .firstOrNull;
+
+  bool _validSource(AccountModel? account, SavingGoalModel goal) =>
+      account != null &&
+      account.id.isNotEmpty &&
+      account.id != goal.savingAccountId &&
+      account.userId == goal.userId &&
+      account.accountType != AccountType.gold &&
+      account.currency == goal.currency;
+
+  bool _validDestination(AccountModel account, SavingGoalModel goal) =>
+      account.id != goal.sourceAccountId &&
+      account.userId == goal.userId &&
+      account.accountType == AccountType.saving &&
+      account.currency == goal.currency;
+
+  Future<void> _beginMovement(
+    SavingGoalModel goal,
+    int day,
+    double requested,
+    bool customAmount,
+    Emitter<BucketsState> emit,
+  ) async {
+    if (goal.userId != ledgerOwnerId ||
+        day <= 0 ||
+        !RegExp(r'^[A-Z]{3}$').hasMatch(goal.currency)) {
+      throw const SavingsMovementRejected('invalid_savings_contribution');
+    }
+    final key = _receiptKey(goal.id, day);
+    final receipt = _receipts[key];
+    if (goal.completedDays.contains(day) && receipt == null) {
+      // Legacy completions say a day was funded without saving its amount.
+      throw const SavingsMovementRejected('legacy_contribution_unverified');
+    }
+    final previous = receipt?.amount ?? 0;
+    final next = SavingsMovement.toMinorUnits(requested, goal.currency);
+    if (goal.targetDays > 0 &&
+        day > goal.targetDays &&
+        (previous == 0 || next > previous)) {
+      throw const SavingsMovementRejected('invalid_savings_contribution');
+    }
+    if (next == previous) {
+      if (customAmount && next == 0 && !goal.customAmounts.containsKey(day)) {
+        final draft = goal.copyWith(
+          customAmounts: {...goal.customAmounts, day: 0},
+        );
+        await _publish(emit, [
+          for (final item in state.savingsList)
+            item.id == draft.id ? draft : item,
+        ]);
+      }
+      return;
+    }
+
+    if (!_validSource(_account(goal.sourceAccountId), goal)) {
+      throw const SavingsMovementRejected('invalid_savings_accounts');
+    }
+    if (goal.savingAccountId.isEmpty) {
+      await _linkSavingsAccount(goal, emit);
+      goal = _findGoal(goal.id);
+    }
+    final destination = _account(goal.savingAccountId);
+    if (destination == null || !_validDestination(destination, goal)) {
+      throw const SavingsMovementRejected('invalid_savings_accounts');
+    }
+
+    _pendingMovement = SavingsMovement(
+      goalId: goal.id,
+      goalName: goal.name,
+      day: day,
+      sequence: (receipt?.sequence ?? 0) + 1,
+      ownerId: ledgerOwnerId,
+      currency: goal.currency,
+      sourceAccountId: goal.sourceAccountId,
+      savingAccountId: goal.savingAccountId,
+      previousAmount: previous,
+      nextAmount: next,
+      customAmount: customAmount,
+      date: DateTime.now(),
+    );
+    accountBloc.holdSavingsMovement(_pendingMovement!);
+    await _persistSavingsNow();
+    await _recover(emit);
+  }
+
+  Future<void> _recover(Emitter<BucketsState> emit) async {
+    final goal = _pendingGoal;
+    if (goal != null) {
+      try {
+        if (goal.userId != ledgerOwnerId) {
+          throw const SavingsMovementRejected('different_savings_owner');
         }
-
-        final updatedList = [...normalizedGoals, ...state.savingsList];
-
-        _syncToSharedPreferences(updatedList);
-        emit(BucketsStateSuccess(savingsList: updatedList));
-
-        if (settingsBloc.state.model.hasLoggedIn &&
-            authRepository.currentUser != null) {
-          final syncedGoals = normalizedGoals
-              .map((goal) => goal.copyWith(isSynced: true))
-              .toList();
-          final persistedGoals = await savingGoalRepo
-              .bulkCreateGoalsWithAccounts(syncedGoals);
-
-          final persistedById = {
-            for (final goal in persistedGoals)
-              goal.id: goal.copyWith(isSynced: true),
-          };
-          final finalList = updatedList.map((goal) {
-            return persistedById[goal.id] ?? goal;
-          }).toList();
-
-          _syncToSharedPreferences(finalList);
-          emit(BucketsStateSuccess(savingsList: finalList));
-        }
-
-        event.completer?.complete();
-      } catch (e) {
-        event.completer?.completeError(e);
-        log('Failed to bulk import savings goals: ${e.toString()}');
-        emit(
-          BucketsStateError(
-            message: 'Failed to bulk import savings goals: ${e.toString()}',
-            savingsList: state.savingsList,
+        await accountBloc.ensureSavingsAccount(
+          AccountModel(
+            id: goal.savingAccountId,
+            userId: goal.userId,
+            accountType: AccountType.saving,
+            title: goal.name,
+            accountIcon: PhosphorIconsBold.tipJar,
+            initialBalance: 0,
+            balance: 0,
+            currency: goal.currency,
+            createdAt: goal.createdAt,
+            updatedAt: goal.createdAt,
           ),
         );
+      } on SavingsMovementRejected {
+        _pendingGoal = null;
+        await _persistSavingsNow();
+        rethrow;
       }
-    });
+      final exists = state.savingsList.any((item) => item.id == goal.id);
+      _pendingGoal = null;
+      await _publish(emit, [
+        for (final item in state.savingsList) item.id == goal.id ? goal : item,
+        if (!exists) goal,
+      ]);
+    }
+
+    final movement = _pendingMovement;
+    if (movement == null) return;
+    final original = _findGoal(movement.goalId);
+    final key = _receiptKey(original.id, movement.day);
+    if (movement.ownerId != ledgerOwnerId ||
+        movement.ownerId != original.userId ||
+        movement.savingAccountId != original.savingAccountId ||
+        movement.sourceAccountId != original.sourceAccountId ||
+        movement.currency != original.currency ||
+        (_receipts[key]?.amount ?? 0) != movement.previousAmount ||
+        (_receipts[key]?.sequence ?? 0) + 1 != movement.sequence) {
+      throw StateError('Unverified savings recovery record.');
+    }
+    final current =
+        original.currentAmount +
+        SavingsMovement.fromMinorUnits(movement.delta, movement.currency);
+    if (!current.isFinite || current < -0.000000001) {
+      throw StateError('Invalid savings progress after movement.');
+    }
+    try {
+      await accountBloc.applySavingsMovement(movement);
+    } on SavingsMovementRejected {
+      // This means the account handler rejected the operation before writing
+      // either balance. An uncertain write takes the recovery path instead.
+      _pendingMovement = null;
+      _releaseAfterFlush = movement.id;
+      await _persistSavingsNow();
+      rethrow;
+    }
+    await transactionBloc.publishSavingsMovement(movement);
+
+    final days = {...original.completedDays};
+    final dates = {...original.contributionDates};
+    final custom = {...original.customAmounts};
+    if (movement.nextAmount > 0) {
+      days.add(movement.day);
+      dates.putIfAbsent(movement.day, () => movement.date);
+    } else {
+      days.remove(movement.day);
+      dates.remove(movement.day);
+    }
+    if (movement.customAmount) {
+      custom[movement.day] = SavingsMovement.fromMinorUnits(
+        movement.nextAmount,
+        movement.currency,
+      );
+    }
+    final updated = original.copyWith(
+      currentAmount: current < 0 ? 0 : current,
+      completedDays: days.toList(),
+      contributionDates: dates,
+      customAmounts: custom,
+      updatedAt: movement.date,
+      isSynced: false,
+    );
+    _receipts[key] = (sequence: movement.sequence, amount: movement.nextAmount);
+    _pendingMovement = null;
+    _releaseAfterFlush = movement.id;
+    await _publish(
+      emit,
+      [
+        for (final goal in state.savingsList)
+          goal.id == updated.id ? updated : goal,
+      ],
+      completedGoalName: !original.isCompleted && updated.isCompleted
+          ? updated.name
+          : null,
+    );
   }
 
   void _syncToSharedPreferences(List<SavingGoalModel> goals) {
@@ -588,7 +583,29 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
           .map((e) => SavingGoalModel.fromMap(e))
           .toList();
 
-      // Mirror to Snapshot on load
+      final receipts = json['localContributionReceipts'];
+      if (receipts is Map) {
+        for (final entry in receipts.entries) {
+          final receipt = entry.value as Map;
+          _receipts[entry.key as String] = (
+            sequence: receipt['sequence'] as int,
+            amount: receipt['amount'] as int,
+          );
+        }
+      }
+      final pendingGoal = json['pendingLinkedSavingsGoal'];
+      if (pendingGoal is Map) {
+        _pendingGoal = SavingGoalModel.fromMap(
+          Map<String, dynamic>.from(pendingGoal),
+        );
+      }
+      final pendingMovement = json['pendingSavingsMovement'];
+      if (pendingMovement is Map) {
+        _pendingMovement = SavingsMovement.fromMap(
+          Map<String, dynamic>.from(pendingMovement),
+        );
+      }
+
       _syncToSharedPreferences(savingsList);
 
       return BucketsStateSuccess(savingsList: savingsList);
@@ -602,6 +619,18 @@ class BucketsBloc extends HydratedBloc<BucketsEvent, BucketsState> {
   Map<String, dynamic>? toJson(BucketsState state) {
     return {
       'savingsList': state.savingsList.map((goal) => goal.toMap()).toList(),
+      if (_receipts.isNotEmpty)
+        'localContributionReceipts': {
+          for (final entry in _receipts.entries)
+            entry.key: {
+              'sequence': entry.value.sequence,
+              'amount': entry.value.amount,
+            },
+        },
+      if (_pendingGoal case final goal?)
+        'pendingLinkedSavingsGoal': goal.toMap(),
+      if (_pendingMovement case final movement?)
+        'pendingSavingsMovement': movement.toMap(),
     };
   }
 }

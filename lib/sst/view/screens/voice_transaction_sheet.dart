@@ -643,8 +643,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
       if (parserDuration != null) {
         _recordingMetrics['parser_ms'] = parserDuration;
       }
-      final userId =
-          context.read<TransactionBloc>().authRepository.currentUser?.uid ?? '';
+      final userId = context.read<TransactionBloc>().ledgerOwnerId;
       final accounts = voiceAccounts(
         context.read<AccountBloc>().state.accountsList,
         userId,
@@ -1006,8 +1005,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final accountBloc = context.read<AccountBloc>();
     final l10n = context.l10n;
     final userId = _sessionUserId;
-    if (userId == null ||
-        (transactionBloc.authRepository.currentUser?.uid ?? '') != userId) {
+    if (userId == null || transactionBloc.ledgerOwnerId != userId) {
       trace?.event(
         'Persistence',
         'confirmation.rejected',
@@ -1175,8 +1173,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final accountBloc = context.read<AccountBloc>();
     final l10n = context.l10n;
     final userId = _sessionUserId;
-    if (userId == null ||
-        (transactionBloc.authRepository.currentUser?.uid ?? '') != userId) {
+    if (userId == null || transactionBloc.ledgerOwnerId != userId) {
       trace?.event(
         'Persistence',
         'confirmation.rejected',

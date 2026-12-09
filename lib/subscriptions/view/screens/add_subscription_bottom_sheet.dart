@@ -1,4 +1,5 @@
-import 'package:budget_wise/currency_conversions/view/currency_conversion_preview.dart';
+import 'package:budget_wise/accounts/data/models/account_model.dart';
+import 'package:budget_wise/shared/widgets/account_dropdown.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/buckets/view/widgets/savings_color_picker.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
@@ -27,6 +28,7 @@ import 'package:budget_wise/subscriptions/view/widgets/subscription_basic_info_f
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+import 'package:intl/intl.dart';
 
 class AddSubscriptionBottomSheet extends StatefulWidget {
   static const String routeName = '/add-subscription';
@@ -65,7 +67,9 @@ class _AddSubscriptionBottomSheetState
     if (_isEditMode) {
       final sub = widget.subscriptionToEdit!;
       _nameController.text = sub.name;
-      _amountController.text = sub.amount.toStringAsFixed(2);
+      final decimals =
+          NumberFormat.simpleCurrency(name: sub.currency).decimalDigits ?? 2;
+      _amountController.text = sub.amount.toStringAsFixed(decimals);
       _startDateNotifier = ValueNotifier(sub.startDate);
       _billingCycleNotifier = ValueNotifier(sub.billingCycle);
       _selectedCategoryIdNotifier = ValueNotifier(sub.categoryId);
@@ -86,11 +90,11 @@ class _AddSubscriptionBottomSheetState
         Color(SavingGoalColorPicker.colorOptions.first),
       );
       _selectedCurrency = ValueNotifier(
-        context.read<SettingsBloc>().state.currencySymbol,
+        context.read<SettingsBloc>().state.model.defaultCurrency,
       );
       reminderEnabledNotifier = ValueNotifier(true);
       reminderController.text = '1';
-      inActiveStatusNotifier = ValueNotifier(false);
+      inActiveStatusNotifier = ValueNotifier(true);
     }
   }
 
@@ -175,11 +179,18 @@ class _AddSubscriptionBottomSheetState
     final reminderBeforeDaysCount = int.tryParse(reminderController.text) ?? 1;
     final startDate = _startDateNotifier.value;
     final billingCycle = _billingCycleNotifier.value;
-    final nextBilling = BillingUtils.calculateNextBillingDate(
-      lastBillingDate: startDate,
-      billingDay: startDate.day,
-      cycle: billingCycle,
-    );
+    final original = widget.subscriptionToEdit;
+    final sameSchedule =
+        original != null &&
+        original.billingCycle == billingCycle &&
+        original.startDate.isAtSameMomentAs(startDate);
+    final nextBilling = sameSchedule
+        ? original.nextBillingDate
+        : BillingUtils.calculateNextBillingDate(
+            lastBillingDate: startDate,
+            billingDay: startDate.day,
+            cycle: billingCycle,
+          );
 
     if (name.isEmpty ||
         amount == null ||
@@ -188,6 +199,38 @@ class _AddSubscriptionBottomSheetState
       AppToast.show(
         context,
         title: context.l10n.pleaseFillRequiredFields,
+        type: AppToastType.error,
+      );
+      return;
+    }
+
+    final currency = _selectedCurrency.value;
+    final account = context
+        .read<AccountBloc>()
+        .state
+        .accountsList
+        .where((item) => item.id == _selectedAccountIdNotifier.value)
+        .firstOrNull;
+    final decimals =
+        NumberFormat.simpleCurrency(name: currency).decimalDigits ?? 2;
+    if (!amount.isFinite ||
+        amount <= 0 ||
+        amount != double.parse(amount.toStringAsFixed(decimals))) {
+      AppToast.show(
+        context,
+        title: context.l10n.voiceCheckAmount,
+        type: AppToastType.error,
+      );
+      return;
+    }
+    if (account == null ||
+        account.accountType == AccountType.gold ||
+        account.currency != currency) {
+      AppToast.show(
+        context,
+        title: account?.currency != null && account!.currency != currency
+            ? context.l10n.voiceCurrencyMismatch
+            : context.l10n.selectAccountLabel,
         type: AppToastType.error,
       );
       return;
@@ -300,57 +343,9 @@ class _AddSubscriptionBottomSheetState
                   ),
                   const SizedBox(height: AppSpacing.lg),
 
-                  // RepaintBoundary(
-                  //   child: AccountField(
-                  //     // iconBackgroundColor: AppColors.primaryAccent,
-                  //     selectedAccountIdNotifier: _selectedAccountIdNotifier,
-                  //   ),
-                  // ),
-                  ValueListenableBuilder<String?>(
-                    valueListenable: _selectedAccountIdNotifier,
-                    builder: (context, accountId, _) {
-                      return ValueListenableBuilder<String>(
-                        valueListenable: _selectedCurrency,
-                        builder: (context, currency, _) {
-                          if (accountId == null) {
-                            return const SizedBox.shrink();
-                          }
-
-                          final account = context
-                              .read<AccountBloc>()
-                              .state
-                              .accountsList
-                              .firstWhere((a) => a.id == accountId);
-
-                          if (account.currency == currency) {
-                            return const SizedBox.shrink();
-                          }
-
-                          return Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.lg),
-                            child: ListenableBuilder(
-                              listenable: _amountController,
-                              builder: (context, _) {
-                                final amount =
-                                    double.tryParse(
-                                      _amountController.text.replaceAll(
-                                        ',',
-                                        '',
-                                      ),
-                                    ) ??
-                                    0.0;
-                                return CurrencyConversionPreview(
-                                  amount: amount,
-                                  fromCurrency: currency,
-                                  toCurrency: account.currency,
-                                  onConvertedAmountChanged: (val) {},
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      );
-                    },
+                  AccountDropdown(
+                    selectedAccountId: _selectedAccountIdNotifier,
+                    selectedCurrency: _selectedCurrency,
                   ),
                   const SizedBox(height: AppSpacing.lg),
 

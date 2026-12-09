@@ -1,0 +1,1 @@
+const subscriptionReceiptPrefix = 'subscription-payment:';

@@ -1,6 +1,32 @@
 import 'package:budget_wise/subscriptions/data/models/billing_cycle.dart';
+import 'subscription_receipt_key.dart';
 
 class BillingUtils {
+  static const paymentReceiptPrefix = subscriptionReceiptPrefix;
+
+  /// The scheduled calendar date identifies the occurrence. The receipt itself
+  /// uses the date when the payment was actually recorded.
+  static String paymentReceiptId(String subscriptionId, DateTime due) {
+    final month = due.month.toString().padLeft(2, '0');
+    final day = due.day.toString().padLeft(2, '0');
+    return '$paymentReceiptPrefix${Uri.encodeComponent(subscriptionId)}:'
+        '${due.year}-$month-$day';
+  }
+
+  static bool isPaymentReceiptFor(String id, String subscriptionId) =>
+      id.startsWith(
+        '$paymentReceiptPrefix${Uri.encodeComponent(subscriptionId)}:',
+      );
+
+  static double monthlyEquivalent(double amount, BillingCycle cycle) =>
+      switch (cycle) {
+        BillingCycle.weekly => amount * 52 / 12,
+        BillingCycle.monthly => amount,
+        BillingCycle.quarterly => amount / 3,
+        BillingCycle.halfYearly => amount / 6,
+        BillingCycle.yearly => amount / 12,
+      };
+
   /// Calculates the next billing date based on the [lastBillingDate],
   /// the [billingDay] (1-31) they signed up on, and the [cycle].
   ///
@@ -14,7 +40,7 @@ class BillingUtils {
   }) {
     switch (cycle) {
       case BillingCycle.weekly:
-        return lastBillingDate.add(const Duration(days: 7));
+        return _nextWeek(lastBillingDate);
       case BillingCycle.monthly:
         return _addMonths(lastBillingDate, 1, billingDay);
       case BillingCycle.quarterly:
@@ -24,6 +50,23 @@ class BillingUtils {
       case BillingCycle.yearly:
         return _addMonths(lastBillingDate, 12, billingDay);
     }
+  }
+
+  static DateTime _nextWeek(DateTime from) =>
+      _atCalendarDate(from, from.year, from.month, from.day + 7);
+
+  static DateTime _atCalendarDate(DateTime from, int year, int month, int day) {
+    final create = from.isUtc ? DateTime.utc : DateTime.new;
+    return create(
+      year,
+      month,
+      day,
+      from.hour,
+      from.minute,
+      from.second,
+      from.millisecond,
+      from.microsecond,
+    );
   }
 
   static DateTime _addMonths(DateTime from, int monthsToAdd, int originalDay) {
@@ -40,17 +83,15 @@ class BillingUtils {
     int lastDayOfTargetMonth = DateTime(year, month + 1, 0).day;
 
     // Snap to the last day if originalDay doesn't exist in target month
-    int day = originalDay > lastDayOfTargetMonth
-        ? lastDayOfTargetMonth
-        : originalDay;
+    final day = originalDay.clamp(1, lastDayOfTargetMonth);
 
-    return DateTime(year, month, day, from.hour, from.minute, from.second);
+    return _atCalendarDate(from, year, month, day);
   }
 
   /// Checks if a subscription is overdue.
   static bool isOverdue(DateTime nextBillingDate) {
     final now = DateTime.now();
-    return now.isAfter(nextBillingDate);
+    return !now.isBefore(nextBillingDate);
   }
 
   /// Returns the number of days until the next billing date.

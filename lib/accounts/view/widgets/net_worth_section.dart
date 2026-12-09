@@ -13,14 +13,17 @@ class NetWorthSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final netWorth = context.select<AccountBloc, double>(
-      (bloc) => bloc.state.netWorth,
-    );
     final defaultCurrency = context.select<SettingsBloc, String>(
       (bloc) => bloc.state.model.defaultCurrency,
     );
-
-    final currency = NumberFormat.currency(name: defaultCurrency).currencyName;
+    final subtotal = context.select<AccountBloc, double>(
+      (bloc) => bloc.state.balanceInCurrency(defaultCurrency),
+    );
+    final money = NumberFormat.currency(
+      locale: Localizations.localeOf(context).toString(),
+      name: defaultCurrency,
+      symbol: '$defaultCurrency ',
+    );
 
     return Container(
       margin: const EdgeInsets.all(AppSpacing.lg),
@@ -33,14 +36,14 @@ class NetWorthSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            context.l10n.netWorth,
+            '${context.l10n.netWorth} ($defaultCurrency)',
             style: AppTextStyles.bodySmall.copyWith(
               color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            '$currency $netWorth',
+            money.format(subtotal),
             style: AppTextStyles.heading1.copyWith(fontSize: 34),
           ),
           const SizedBox(height: AppSpacing.md),

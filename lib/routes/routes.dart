@@ -1,10 +1,6 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view/screens/edit_account_screen.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
-import 'package:budget_wise/auth/view/screens/forgot_password_screen.dart';
 import 'package:budget_wise/auth/view/screens/local_auth_screen.dart';
-import 'package:budget_wise/auth/view/screens/login_screen.dart';
-import 'package:budget_wise/auth/view/screens/signup_screen.dart';
 import 'package:budget_wise/buckets/data/models/saving_goal_model.dart';
 import 'package:budget_wise/buckets/view/screens/edit_saving_goal_screen.dart';
 import 'package:budget_wise/buckets/view/screens/saving_goal_detail_screen.dart';
@@ -19,7 +15,6 @@ import 'package:budget_wise/statistics/view/screens/statistics_screen.dart';
 import 'package:budget_wise/subscriptions/view/screens/subscription_details_screen.dart';
 import 'package:budget_wise/subscriptions/view/screens/subscription_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:page_transition/page_transition.dart';
 
 class Routes {
@@ -49,39 +44,6 @@ class Routes {
           curve: Curves.easeIn,
           settings: settings,
           child: const OnboardingScreen(),
-        );
-      case LoginScreen.routeName:
-        return PageTransition(
-          type: PageTransitionType.fade,
-          reverseType: PageTransitionType.leftToRightWithFade,
-          ctx: context,
-          duration: Duration(milliseconds: 500),
-          reverseDuration: Duration(milliseconds: 500),
-          curve: Curves.easeIn,
-          settings: settings,
-          child: const LoginScreen(),
-        );
-      case SignUpScreen.routeName:
-        return PageTransition(
-          type: PageTransitionType.rightToLeftWithFade,
-          reverseType: PageTransitionType.leftToRightWithFade,
-          ctx: context,
-          duration: Duration(milliseconds: 500),
-          reverseDuration: Duration(milliseconds: 500),
-          curve: Curves.easeIn,
-          settings: settings,
-          child: const SignUpScreen(),
-        );
-      case ForgotPasswordScreen.routeName:
-        return PageTransition(
-          type: PageTransitionType.rightToLeftWithFade,
-          reverseType: PageTransitionType.leftToRightWithFade,
-          ctx: context,
-          duration: Duration(milliseconds: 500),
-          reverseDuration: Duration(milliseconds: 500),
-          curve: Curves.easeIn,
-          settings: settings,
-          child: const ForgotPasswordScreen(),
         );
       case LocalAuthScreen.routeName:
         return PageTransition(
@@ -165,7 +127,7 @@ class Routes {
           reverseDuration: const Duration(milliseconds: 500),
           curve: Curves.easeIn,
           settings: settings,
-          child: const StatisticsScreenBody(),
+          child: const StatisticsScreen(showBackButton: true),
         );
       default:
         return null;
@@ -257,9 +219,7 @@ class Routes {
           reverseDuration: Duration(milliseconds: 500),
           curve: Curves.easeIn,
           settings: settings,
-          child: EditProfileScreen(
-            authRepository: context.read<AuthRepository>(),
-          ),
+          child: const EditProfileScreen(),
         );
       default:
         return null;

@@ -9,6 +9,7 @@ class TargetAmountInput extends StatelessWidget {
   final FocusNode focusNode;
   final ValueNotifier<String?> selectedCurrencyNotifier;
   final VoidCallback onChanged;
+  final bool allowCurrencyChange;
 
   const TargetAmountInput({
     super.key,
@@ -18,6 +19,7 @@ class TargetAmountInput extends StatelessWidget {
     required this.focusNode,
     required this.selectedCurrencyNotifier,
     required this.onChanged,
+    this.allowCurrencyChange = true,
   });
 
   @override
@@ -39,6 +41,11 @@ class TargetAmountInput extends StatelessWidget {
           child: BalanceInputWithCurrency.savingBalance(
             balanceController: controller,
             selectedCurrency: selectedCurrencyNotifier,
+            onChanged: (_) => onChanged(),
+            hasCurrencyPrefix: allowCurrencyChange,
+            suffixText: allowCurrencyChange
+                ? null
+                : selectedCurrencyNotifier.value,
           ),
         );
       },

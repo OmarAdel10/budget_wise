@@ -1,18 +1,13 @@
 import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
+
 import 'dart:async';
 
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:equatable/equatable.dart';
+import 'package:budget_wise/buckets/data/models/savings_movement.dart';
 
 sealed class AccountEvent extends Equatable {
   const AccountEvent();
-
-  @override
-  List<Object> get props => [];
-}
-
-class AccountEventFetchAll extends AccountEvent {
-  const AccountEventFetchAll();
 
   @override
   List<Object> get props => [];
@@ -58,26 +53,6 @@ class AccountEventDeleteAccount extends AccountEvent {
   List<Object> get props => [accountId];
 }
 
-class AccountEventMarkSynced extends AccountEvent {
-  final String accountId;
-  final DateTime expectedUpdatedAt;
-  const AccountEventMarkSynced({
-    required this.accountId,
-    required this.expectedUpdatedAt,
-  });
-
-  @override
-  List<Object> get props => [accountId, expectedUpdatedAt];
-}
-
-class AccountEventSyncUnsynced extends AccountEvent {
-  final String accountId;
-  const AccountEventSyncUnsynced({required this.accountId});
-
-  @override
-  List<Object> get props => [accountId];
-}
-
 class AccountEventUpdateBalance extends AccountEvent {
   final String accountId;
   final double amountDelta;
@@ -94,20 +69,6 @@ class AccountEventUpdateBalance extends AccountEvent {
 
   @override
   List<Object> get props => [accountId, amountDelta, ?localApplied, ?voice];
-}
-
-class AccountEventSyncPendingOnLogin extends AccountEvent {
-  const AccountEventSyncPendingOnLogin();
-
-  @override
-  List<Object> get props => [];
-}
-
-class AccountEventCheckAndSyncPending extends AccountEvent {
-  const AccountEventCheckAndSyncPending();
-
-  @override
-  List<Object> get props => [];
 }
 
 class AccountEventSetDefault extends AccountEvent {
@@ -130,14 +91,16 @@ class AccountEventUpdateExpiry extends AccountEvent {
   List<Object> get props => [accountId, newExpiry];
 }
 
-class AccountEventActivateVoiceOwner extends AccountEvent {
-  const AccountEventActivateVoiceOwner(this.owner, this.completed);
-  final String owner;
+class AccountEventEnsureSavingsAccount extends AccountEvent {
+  const AccountEventEnsureSavingsAccount(this.account, this.completed);
+
+  final AccountModel account;
   final Completer<void> completed;
 }
 
-class AccountEventApplyContribution extends AccountEvent {
-  const AccountEventApplyContribution(this.accounts, this.completed);
-  final List<AccountModel> accounts;
+class AccountEventApplySavingsMovement extends AccountEvent {
+  const AccountEventApplySavingsMovement(this.movement, this.completed);
+
+  final SavingsMovement movement;
   final Completer<void> completed;
 }

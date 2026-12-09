@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
+
 import '../constants/colors.dart';
 import '../constants/text_styles.dart';
 import '../constants/spacing.dart';
@@ -8,7 +9,6 @@ class SavingGoalItem extends StatelessWidget {
   final String name;
   final double currentAmount;
   final double targetAmount;
-  final String? imageUrl;
   final VoidCallback onTap;
 
   const SavingGoalItem({
@@ -16,7 +16,6 @@ class SavingGoalItem extends StatelessWidget {
     required this.name,
     required this.currentAmount,
     required this.targetAmount,
-    this.imageUrl,
     required this.onTap,
   });
 
@@ -42,20 +41,12 @@ class SavingGoalItem extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.cardBackground,
                 borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                image: imageUrl != null && imageUrl!.isNotEmpty
-                    ? DecorationImage(
-                        image: NetworkImage(imageUrl!),
-                        fit: BoxFit.cover,
-                      )
-                    : null,
               ),
-              child: imageUrl == null || imageUrl!.isEmpty
-                  ? Icon(
-                      PhosphorIconsRegular.piggyBank,
-                      color: AppColors.textSecondary,
-                      size: 24,
-                    )
-                  : null,
+              child: Icon(
+                PhosphorIconsRegular.piggyBank,
+                color: AppColors.textSecondary,
+                size: 24,
+              ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(

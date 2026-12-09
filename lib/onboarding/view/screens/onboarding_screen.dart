@@ -1,9 +1,6 @@
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
-import 'package:budget_wise/auth/utils/auth_constants.dart';
-import 'package:budget_wise/auth/view/screens/login_screen.dart';
-import 'package:budget_wise/auth/view/screens/signup_screen.dart';
 import 'package:budget_wise/category/data/models/category_model.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
 import 'package:budget_wise/category/view_model/category_event.dart';
@@ -13,7 +10,6 @@ import 'package:budget_wise/transaction/view_model/transaction_view_model.dart';
 import 'package:budget_wise/main_navigation/view/screens/main_screen.dart';
 import 'package:budget_wise/settings/view_model/settings_event.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
-import 'package:budget_wise/shared/constants/text_styles.dart';
 import 'package:budget_wise/shared/utils/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:budget_wise/l10n/l10n_extension.dart';
@@ -51,59 +47,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void dispose() {
     _pageController.dispose();
     super.dispose();
-  }
-
-  void _openAuthFlow({bool startWithLogin = true}) {
-    Future<dynamic> navFuture;
-    if (startWithLogin) {
-      navFuture = Navigator.of(context).pushNamed(
-        LoginScreen.routeName,
-        arguments: {'loginRouting': LoginRouting.fromOnboarding},
-      );
-    } else {
-      navFuture = Navigator.of(
-        context,
-      ).pushNamed(SignUpScreen.routeName, arguments: true);
-    }
-
-    navFuture.then((result) {
-      if (!mounted) return;
-
-      if (result == 'switch_to_signup') {
-        _openAuthFlow(startWithLogin: false);
-      } else if (result == 'switch_to_login') {
-        _openAuthFlow(startWithLogin: true);
-      } else if (result == true) {
-        _pageController.nextPage(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
-        AppToast.show(
-          context,
-          type: AppToastType.success,
-          title: context.l10n.loginSuccessful,
-          description: context.l10n.continueOnboarding,
-        );
-      } else {
-        AppToast.show(
-          context,
-          type: AppToastType.error,
-          title: context.l10n.loginFailed,
-          description: context.l10n.tryAgainLocally,
-        );
-      }
-    });
-  }
-
-  void _onLoginSignUpPressed() {
-    _openAuthFlow(startWithLogin: true);
-  }
-
-  void _onSkipForNowPressed() {
-    _pageController.nextPage(
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
   }
 
   void _nextPage() {
@@ -293,7 +236,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   OnboardingPageWidget(
                     title: context.l10n.onboardingTitle3,
                     description: context.l10n.onboardingDesc3,
-                    placeholderIcon: PhosphorIconsFill.cloudArrowUp,
+                    placeholderIcon: PhosphorIconsFill.deviceMobile,
                   ),
                   IncomeSetupPage(
                     onDataChanged: (amount, categoryTitle, selectedCurrency) {
@@ -314,79 +257,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ],
               ),
             ),
-            if (_currentPage == 2) ...[
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppColors.cardBackground.withValues(alpha: .6),
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        context.l10n.disclaimerLabel,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.danger,
-                        ),
-                      ),
-                      Text(
-                        context.l10n.onboardingDisclaimer,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textSecondary.withValues(alpha: .7),
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                child: Column(
-                  children: [
-                    PageIndicatorWidget(count: 5, currentPage: _currentPage),
-                    const SizedBox(height: AppSpacing.xl),
-                    // Button Logic
-                    if (_currentPage == 0)
-                      CustomButton(
-                        text: context.l10n.next,
-                        onPressed: _nextPage,
-                      )
-                    else
-                      Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: CustomButton(
-                                  text: context.l10n.back,
-                                  type: CustomButtonType.secondary,
-                                  onPressed: _previousPage,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.md),
-                              Expanded(
-                                child: CustomButton(
-                                  text: context.l10n.onboardingSkipForNow,
-                                  onPressed: _onSkipForNowPressed,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          CustomButton(
-                            text: context.l10n.onboardingLoginSignUp,
-                            onPressed: _onLoginSignUpPressed,
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: AppSpacing.sm),
-                  ],
-                ),
-              ),
-            ] else ...[
+            ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
                 child: Column(

@@ -1,19 +1,20 @@
 import 'package:budget_wise/accounts/view_model/account_state.dart';
 import 'package:budget_wise/sst/data/service/voice_recovery_conflict.dart';
 import 'package:budget_wise/sst/data/diagnostics/voice_diagnostics.dart';
+
 import 'dart:async';
 import 'dart:developer';
+
 import 'package:budget_wise/accounts/data/models/account_model.dart';
 import 'package:budget_wise/accounts/view_model/account_event.dart';
 import 'package:budget_wise/accounts/view_model/account_view_model.dart';
 import 'package:budget_wise/category/data/constants/system_category_ids.dart';
 import 'package:budget_wise/category/view_model/category_event.dart';
 import 'package:budget_wise/category/view_model/category_view_model.dart';
-import 'package:budget_wise/auth/data/repositories/auth_repository.dart';
+import 'package:budget_wise/buckets/data/models/savings_movement.dart';
 import 'package:budget_wise/notifications/data/repositories/notification_repository.dart';
 import 'package:budget_wise/transaction/data/models/transaction_extensions.dart';
 import 'package:budget_wise/transaction/data/models/transaction_model.dart';
-import 'package:budget_wise/transaction/data/repositories/transaction_repository.dart';
 import 'package:budget_wise/transaction/view_model/transaction_event.dart';
 import 'package:budget_wise/transaction/view_model/transaction_state.dart';
 import 'package:budget_wise/settings/view_model/settings_view_model.dart';
@@ -27,8 +28,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
   final SettingsBloc settingsBloc;
   final AccountBloc accountBloc;
   final CategoryBloc categoryBloc;
-  final TransactionRepository transactionRepository;
-  final AuthRepository authRepository;
+  final String ledgerOwnerId;
 
   // Persisted beside the transaction to recover an interrupted balance update.
   final _retainedVoiceTransactions = <String, TransactionModel>{};
@@ -36,11 +36,10 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
   final _voiceSavesInFlight = <String>{};
   final _voiceConflicts = <String, String>{};
   final _voiceRecoveryUpdates = StreamController<void>.broadcast();
-  late final StreamSubscription<dynamic> _voiceAuthSubscription;
 
   Stream<void> get voiceRecoveryUpdates => _voiceRecoveryUpdates.stream;
   Iterable<TransactionModel> get _ownedRecoveryTransactions sync* {
-    final owner = authRepository.currentUser?.uid ?? '';
+    final owner = ledgerOwnerId;
     yield* _pendingVoiceTransactions.values.where((tx) => tx.userId == owner);
     yield* state.transactionsList.where(
       (tx) =>
@@ -58,7 +57,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       (accountBloc.hasUnboundLegacyVoiceBalance ? 1 : 0);
 
   bool get guestVoiceRecoveryPending =>
-      authRepository.currentUser != null &&
+      ledgerOwnerId.isNotEmpty &&
       (_pendingVoiceTransactions.values.any((tx) => tx.userId.isEmpty) ||
           _retainedVoiceTransactions.values.any((tx) => tx.userId.isEmpty));
 
@@ -70,6 +69,42 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       !_voiceSavesInFlight.contains(tx.id) &&
       !accountBloc.hasVoiceBalance(tx.id);
 
+  bool _accountUsesDifferentCurrency(String accountId, String currency) {
+    final account = accountBloc.state.accountsList
+        .where((account) => account.id == accountId)
+        .firstOrNull;
+    return account != null && account.currency != currency;
+  }
+
+  bool hasAccountCurrencyMismatch(
+    TransactionModel transaction, {
+    bool includeTransferGroup = false,
+  }) {
+    final currency = transaction.transactionCurrency;
+    if (_accountUsesDifferentCurrency(transaction.accountId, currency)) {
+      return true;
+    }
+
+    final destination = transaction.toAccountId;
+    if (transaction.type == TransactionType.transfer &&
+        destination != null &&
+        _accountUsesDifferentCurrency(destination, currency)) {
+      return true;
+    }
+
+    return includeTransferGroup &&
+        transaction.isTransferLeg &&
+        state.transactionsList.any(
+          (leg) =>
+              leg.transferGroupId == transaction.transferGroupId &&
+              (leg.transactionCurrency != currency ||
+                  _accountUsesDifferentCurrency(leg.accountId, currency)),
+        );
+  }
+
+  static const _currencyMismatch =
+      'The amount and account use different currencies';
+
   void _notifyRecovery() {
     if (!_voiceRecoveryUpdates.isClosed) _voiceRecoveryUpdates.add(null);
   }
@@ -78,14 +113,11 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     required this.settingsBloc,
     required this.accountBloc,
     required this.categoryBloc,
-    required this.transactionRepository,
-    required this.authRepository,
+    required this.ledgerOwnerId,
   }) : super(TransactionState.initial()) {
-    if (state.transactionsList.isNotEmpty) {
-      categoryBloc.add(
-        CategoryEventRefreshTotals(transactions: state.transactionsList),
-      );
-    }
+    categoryBloc.add(
+      CategoryEventRefreshTotals(transactions: state.transactionsList),
+    );
 
     for (final tx in _pendingVoiceTransactions.values) {
       accountBloc.holdPreparedVoiceBalance(tx);
@@ -95,36 +127,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       ...state.transactionsList,
       ..._retainedVoiceTransactions.values,
     ]);
-    on<TransactionEventActivateVoiceOwner>((event, emit) async {
-      await accountBloc.activateVoiceOwner(event.owner);
-      if ((authRepository.currentUser?.uid ?? '') != event.owner) return;
-      final transactions = <String, TransactionModel>{};
-      for (final tx in state.transactionsList) {
-        if (tx.userId == event.owner ||
-            tx.userId.isEmpty && !accountBloc.hasVoiceBalance(tx.id)) {
-          transactions[tx.id] = tx;
-        } else if (accountBloc.hasVoiceBalance(tx.id)) {
-          _retainedVoiceTransactions[tx.id] = tx;
-        }
-      }
-      for (final tx in _retainedVoiceTransactions.values.toList()) {
-        if (tx.userId == event.owner) {
-          transactions.putIfAbsent(tx.id, () => tx);
-          _retainedVoiceTransactions.remove(tx.id);
-        }
-      }
-      final list = transactions.values.toList();
-      _emitUpdatedState(emit, state.copyWith(transactionsList: list));
-      categoryBloc.add(CategoryEventRefreshTotals(transactions: list));
-      _notifyRecovery();
-      _resumeVoiceSaves(event.owner);
-      if (event.owner.isNotEmpty && settingsBloc.state.model.hasLoggedIn) {
-        add(const TransactionEventFetchAll());
-      }
-    });
-    _voiceAuthSubscription = authRepository.authStateChanges.listen((user) {
-      if (!isClosed) add(TransactionEventActivateVoiceOwner(user?.uid ?? ''));
-    });
     on<TransactionEventCreateTransaction>((event, emit) async {
       final completion = event.localCompletion;
       final voice = completion != null;
@@ -147,7 +149,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         return;
       }
       try {
-        final userId = authRepository.currentUser?.uid ?? '';
+        final userId = ledgerOwnerId;
         final existing = voice
             ? state.transactionsList
                   .where((t) => t.id == transactionId)
@@ -211,6 +213,10 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
               userId: userId,
               isSynced: false,
             );
+        if (!voice && hasAccountCurrencyMismatch(newTransaction)) {
+          emit(state.copyWith(errorMessage: _currencyMismatch));
+          return;
+        }
         if (voice) {
           // Keep the prepared transaction outside the visible list until its
           // account delta has been durably recorded.
@@ -290,7 +296,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           final balanceWriteStarted = trace?.elapsedMs;
           record('balance.snapshot_started');
           await accountBloc.confirmLocalBalanceSnapshot();
-          if ((authRepository.currentUser?.uid ?? '') != userId) {
+          if ((ledgerOwnerId) != userId) {
             throw const VoiceRecoveryConflict(
               'authentication_changed',
               temporary: true,
@@ -339,11 +345,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           );
         }
 
-        if (existing == null || voice && !newTransaction.isSynced) {
-          // The local write has acknowledged. Remove the transient hold
-          // immediately before dispatching an independent remote set.
-          if (voice) _voiceSavesInFlight.remove(transactionId);
-          _syncCreatedTransaction(newTransaction, trace: trace);
+        if (existing == null) {
           record('budget.check_requested');
           _checkBudgetLimit(
             transaction: newTransaction,
@@ -401,9 +403,65 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       }
     });
 
-    on<TransactionEventCreateTransfer>((event, emit) async {
+    on<TransactionEventPublishSavingsMovement>((event, emit) async {
       try {
-        final userId = authRepository.currentUser?.uid ?? '';
+        final movement = event.movement;
+        if (!accountBloc.hasAppliedSavingsMovement(movement.id)) {
+          throw StateError('Savings balance movement is not applied.');
+        }
+        final expected = movement.legs;
+        final published = state.transactionsList
+            .where((row) => expected.any((leg) => leg.id == row.id))
+            .toList();
+        if (published.isEmpty) {
+          final transactions = [...expected, ...state.transactionsList];
+          _emitUpdatedState(
+            emit,
+            state.copyWith(transactionsList: transactions, errorMessage: null),
+          );
+          categoryBloc.add(
+            CategoryEventRefreshTotals(transactions: transactions),
+          );
+        } else if (published.length != expected.length ||
+            !expected.every(
+              (leg) => published.any(
+                (row) =>
+                    row.id == leg.id &&
+                    row.accountId == leg.accountId &&
+                    row.toAccountId == leg.toAccountId &&
+                    row.type == leg.type &&
+                    row.transactionAmount == leg.transactionAmount &&
+                    row.transactionCurrency == leg.transactionCurrency &&
+                    row.transferGroupId == leg.transferGroupId &&
+                    row.userId == leg.userId,
+              ),
+            )) {
+          throw StateError(
+            'Savings movement ledger conflicts with its receipt.',
+          );
+        }
+        await HydratedBloc.storage.write(storageToken, toJson(state));
+        event.completed.complete();
+      } catch (error, stack) {
+        event.completed.completeError(error, stack);
+      }
+    });
+
+    on<TransactionEventCreateTransfer>((event, emit) async {
+      if (event.fromCurrency != event.destinationCurrency ||
+          _accountUsesDifferentCurrency(
+            event.fromAccountId,
+            event.fromCurrency,
+          ) ||
+          _accountUsesDifferentCurrency(
+            event.toAccountId,
+            event.destinationCurrency,
+          )) {
+        emit(state.copyWith(errorMessage: _currencyMismatch));
+        return;
+      }
+      try {
+        final userId = ledgerOwnerId;
         final groupId = const Uuid().v4();
         final now = DateTime.now();
         final categoryId =
@@ -465,20 +523,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             amountDelta: event.destinationAmount,
           ),
         );
-
-        if (settingsBloc.state.model.hasLoggedIn &&
-            authRepository.currentUser != null) {
-          for (final tx in newTransactions) {
-            transactionRepository
-                .addTransaction(tx)
-                .then((_) {
-                  add(TransactionEventMarkSynced(transactionId: tx.id));
-                })
-                .catchError((e) {
-                  log('Cloud sync failed: $e');
-                });
-          }
-        }
       } catch (e) {
         emit(
           state.copyWith(
@@ -499,6 +543,19 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         final oldTransaction = state.transactionsList.firstWhere(
           (t) => t.id == updatedTransaction.id,
         );
+
+        if (hasAccountCurrencyMismatch(
+              oldTransaction,
+              includeTransferGroup: true,
+            ) ||
+            hasAccountCurrencyMismatch(updatedTransaction)) {
+          emit(state.copyWith(errorMessage: _currencyMismatch));
+          return;
+        }
+
+        if (oldTransaction.isManagedLedgerRow) {
+          return;
+        }
 
         if (SystemCategoryIds.isBalanceAdjustment(oldTransaction.categoryId) &&
             updatedTransaction.transactionAmount !=
@@ -593,26 +650,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           }
         }
 
-        if (settingsBloc.state.model.hasLoggedIn &&
-            authRepository.currentUser != null) {
-          transactionRepository
-              .addTransaction(updatedTransaction)
-              .then((_) {
-                add(
-                  TransactionEventMarkSynced(
-                    transactionId: updatedTransaction.id,
-                  ),
-                );
-              })
-              .catchError((e) {
-                emit(
-                  state.copyWith(
-                    errorMessage: 'Cloud sync failed: ${e.toString()}',
-                  ),
-                );
-              });
-        }
-
         // Budget Warning Alert logic
         _checkBudgetLimit(
           transaction: updatedTransaction,
@@ -623,90 +660,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       } catch (e) {
         emit(
           state.copyWith(errorMessage: 'Local update failed: ${e.toString()}'),
-        );
-      }
-    });
-
-    on<TransactionEventMarkSynced>((event, emit) async {
-      try {
-        final updatedList = state.transactionsList.map((transaction) {
-          if (transaction.id == event.transactionId &&
-              _canSyncTransaction(transaction) &&
-              (event.expectedUpdatedAt == null ||
-                  transaction.updatedAt == event.expectedUpdatedAt) &&
-              (event.owner == null ||
-                  authRepository.currentUser?.uid == event.owner)) {
-            return transaction.copyWith(
-              isSynced: true,
-              userId: transaction.userId.isEmpty ? event.owner : null,
-            );
-          }
-          return transaction;
-        }).toList();
-        _emitUpdatedState(
-          emit,
-          state.copyWith(transactionsList: updatedList, errorMessage: null),
-        );
-        categoryBloc.add(CategoryEventRefreshTotals(transactions: updatedList));
-      } catch (e) {
-        emit(
-          state.copyWith(
-            errorMessage: 'Marking as synced failed: ${e.toString()}',
-          ),
-        );
-      }
-    });
-
-    on<TransactionEventFetchAll>((event, emit) async {
-      try {
-        final owner = authRepository.currentUser?.uid;
-        final baseline = {for (final tx in state.transactionsList) tx.id: tx};
-        final remoteTransactions = await transactionRepository
-            .fetchAllTransactions();
-        if (authRepository.currentUser?.uid != owner) return;
-
-        final localTransactionsMap = {
-          for (final t in state.transactionsList) t.id: t,
-        };
-
-        final updatedList = <TransactionModel>[];
-
-        for (final remote in remoteTransactions) {
-          final remoteItem = remote.copyWith(isSynced: true);
-          final localItem = localTransactionsMap[remoteItem.id];
-          if (!_canSyncTransaction(remoteItem)) continue;
-
-          if (localItem == null) {
-            if (!baseline.containsKey(remoteItem.id)) {
-              updatedList.add(remoteItem);
-            }
-          } else {
-            if (localItem.isSynced &&
-                identical(baseline[localItem.id], localItem) &&
-                remoteItem.updatedAt.isAfter(localItem.updatedAt)) {
-              updatedList.add(remoteItem);
-            } else {
-              updatedList.add(localItem);
-            }
-            localTransactionsMap.remove(remoteItem.id);
-          }
-        }
-        updatedList.addAll(localTransactionsMap.values);
-
-        updatedList.sort(
-          (a, b) => b.transactionDate.compareTo(a.transactionDate),
-        );
-
-        _emitUpdatedState(
-          emit,
-          state.copyWith(transactionsList: updatedList, errorMessage: null),
-        );
-        categoryBloc.add(CategoryEventRefreshTotals(transactions: updatedList));
-      } catch (e) {
-        emit(
-          state.copyWith(
-            errorMessage: 'Failed to fetch transactions: ${e.toString()}',
-          ),
         );
       }
     });
@@ -722,6 +675,18 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           (t) => t.id == event.transactionId,
         );
 
+        if (hasAccountCurrencyMismatch(
+          transactionToDelete,
+          includeTransferGroup: true,
+        )) {
+          emit(state.copyWith(errorMessage: _currencyMismatch));
+          return;
+        }
+
+        if (transactionToDelete.isManagedLedgerRow) {
+          return;
+        }
+
         final idsToDelete = <String>{event.transactionId};
         if (transactionToDelete.isTransferLeg &&
             transactionToDelete.transferGroupId != null) {
@@ -732,10 +697,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             }
           }
         }
-
-        final removedTransactions = state.transactionsList
-            .where((t) => idsToDelete.contains(t.id))
-            .toList();
 
         final updatedList = state.transactionsList
             .where((t) => !idsToDelete.contains(t.id))
@@ -781,119 +742,8 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             );
           }
         }
-
-        if (settingsBloc.state.model.hasLoggedIn &&
-            authRepository.currentUser != null) {
-          for (final id in idsToDelete) {
-            await transactionRepository.deleteTransaction(id).catchError((e) {
-              final restoredList = [
-                ...removedTransactions,
-                ...state.transactionsList,
-              ];
-              emit(
-                state.copyWith(
-                  transactionsList: restoredList,
-                  errorMessage: 'Cloud delete failed. Will retry on next sync.',
-                ),
-              );
-              categoryBloc.add(
-                CategoryEventRefreshTotals(transactions: restoredList),
-              );
-              log('Failed to delete transaction $id: $e');
-            });
-          }
-        }
       } catch (e) {
         emit(state.copyWith(errorMessage: 'Delete failed: ${e.toString()}'));
-      }
-    });
-
-    on<TransactionEventSyncPendingOnLogin>((event, emit) async {
-      try {
-        final pendingTransactions = state.transactionsList
-            .where(
-              (transaction) =>
-                  transaction.isSynced == false &&
-                  _canSyncTransaction(transaction) &&
-                  (transaction.userId.isEmpty ||
-                      transaction.userId == authRepository.currentUser?.uid) &&
-                  authRepository.currentUser != null,
-            )
-            .toList();
-        if (pendingTransactions.isEmpty) return;
-        final owner = authRepository.currentUser?.uid;
-        for (final transaction in pendingTransactions) {
-          if (owner == null || authRepository.currentUser?.uid != owner) return;
-          if (!_canSyncTransaction(transaction) ||
-              !state.transactionsList.any((tx) => identical(tx, transaction))) {
-            continue;
-          }
-          final transactionWithUserId = transaction.copyWith(userId: owner);
-          await transactionRepository
-              .addTransaction(transactionWithUserId)
-              .then(
-                (_) => add(
-                  TransactionEventMarkSynced(
-                    transactionId: transactionWithUserId.id,
-                    expectedUpdatedAt: transactionWithUserId.updatedAt,
-                    owner: owner,
-                  ),
-                ),
-              )
-              .catchError((e) {
-                log(
-                  'Failed to sync transaction ${transaction.id} on login: $e',
-                );
-              });
-        }
-      } catch (e) {
-        emit(
-          state.copyWith(errorMessage: 'Sync on login failed: ${e.toString()}'),
-        );
-      }
-    });
-
-    on<TransactionEventCheckAndSyncPending>((event, emit) async {
-      _resumeVoiceSaves(authRepository.currentUser?.uid ?? '');
-      try {
-        if (authRepository.currentUser == null) return;
-
-        final pendingTransactions = state.transactionsList
-            .where(
-              (t) =>
-                  t.isSynced == false &&
-                  _canSyncTransaction(t) &&
-                  t.userId == authRepository.currentUser?.uid,
-            )
-            .toList();
-        if (pendingTransactions.isEmpty) return;
-        for (final transaction in pendingTransactions) {
-          if (authRepository.currentUser?.uid != transaction.userId ||
-              !_canSyncTransaction(transaction) ||
-              !state.transactionsList.any((tx) => identical(tx, transaction))) {
-            continue;
-          }
-          await transactionRepository
-              .addTransaction(transaction)
-              .then(
-                (_) => add(
-                  TransactionEventMarkSynced(
-                    transactionId: transaction.id,
-                    expectedUpdatedAt: transaction.updatedAt,
-                    owner: transaction.userId,
-                  ),
-                ),
-              )
-              .catchError((e) {
-                log('Failed to sync transaction ${transaction.id}: $e');
-              });
-        }
-      } catch (e) {
-        emit(
-          state.copyWith(
-            errorMessage: 'Check and sync failed: ${e.toString()}',
-          ),
-        );
       }
     });
 
@@ -920,6 +770,11 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     });
 
     on<TransactionEventConfirmSmsDraft>((event, emit) async {
+      if (hasAccountCurrencyMismatch(event.transaction)) {
+        emit(state.copyWith(errorMessage: _currencyMismatch));
+        return;
+      }
+
       final updatedDrafts = state.pendingSmsTransactions
           .where((draft) => draft.id != event.smsDraftId)
           .toList();
@@ -965,7 +820,7 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
     on<TransactionEventBulkCreate>((event, emit) async {
       try {
-        final userId = authRepository.currentUser?.uid ?? '';
+        final userId = ledgerOwnerId;
         if (event.transactions.isEmpty) {
           event.completer?.complete();
           return;
@@ -973,7 +828,10 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
         final List<TransactionModel> newTransactions = [];
 
-        for (var tx in event.transactions) {
+        for (final tx in event.transactions) {
+          if (hasAccountCurrencyMismatch(tx)) {
+            throw StateError(_currencyMismatch);
+          }
           if (!_canSyncTransaction(tx)) {
             throw StateError(
               'Transaction has an unfinished voice confirmation',
@@ -1013,29 +871,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
             AccountEventUpdateBalance(accountId: accountId, amountDelta: delta),
           );
         });
-
-        if (settingsBloc.state.model.hasLoggedIn &&
-            authRepository.currentUser != null) {
-          final syncedTransactions = newTransactions
-              .map((transaction) => transaction.copyWith(isSynced: true))
-              .toList();
-          await transactionRepository.bulkAddTransactions(syncedTransactions);
-          // Mark all as synced
-          final syncedIds = syncedTransactions.map((t) => t.id).toSet();
-          final listAfterSync = state.transactionsList.map((t) {
-            if (syncedIds.contains(t.id)) {
-              return t.copyWith(isSynced: true);
-            }
-            return t;
-          }).toList();
-          _emitUpdatedState(
-            emit,
-            state.copyWith(transactionsList: listAfterSync),
-          );
-          categoryBloc.add(
-            CategoryEventRefreshTotals(transactions: listAfterSync),
-          );
-        }
 
         event.completer?.complete();
       } catch (e) {
@@ -1085,10 +920,12 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
         emit(state.copyWith(isProcessingBackgroundDrafts: false));
       }
     });
+    scheduleMicrotask(() {
+      if (!isClosed) _resumeVoiceSaves(ledgerOwnerId);
+    });
   }
 
-  void retryVoiceRecovery() =>
-      _resumeVoiceSaves(authRepository.currentUser?.uid ?? '', explicit: true);
+  void retryVoiceRecovery() => _resumeVoiceSaves(ledgerOwnerId, explicit: true);
 
   Future<void> _releasePublishedBalance(
     TransactionModel transaction,
@@ -1146,7 +983,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       final trace = VoiceDiagnostics.session('recovery');
       unawaited(
         _releasePublishedBalance(tx, trace).then((_) {
-          _syncCreatedTransaction(tx, trace: trace);
           _notifyRecovery();
         }),
       );
@@ -1259,12 +1095,32 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
     categoryBloc.add(CategoryEventRefreshTotals(transactions: updatedList));
   }
 
+  Future<void> publishSavingsMovement(SavingsMovement movement) {
+    final completed = Completer<void>();
+    add(TransactionEventPublishSavingsMovement(movement, completed));
+    return completed.future;
+  }
+
   bool hasPendingVoiceTransaction(String id) =>
       _pendingVoiceTransactions.containsKey(id) ||
       state.transactionsList.any((transaction) => transaction.id == id);
 
-  /// Uses the ordinary create event with an acknowledgement from local storage.
+  /// Retrieves the exact draft retained by an interrupted durable create.
+  TransactionModel? pendingDurableTransaction(String id) =>
+      _pendingVoiceTransactions[id];
+
   Future<void> confirmVoiceTransaction(
+    TransactionModel transaction, {
+    required VoidCallback onBudgetExceeded,
+    VoiceTrace? trace,
+  }) => confirmDurableTransaction(
+    transaction,
+    onBudgetExceeded: onBudgetExceeded,
+    trace: trace,
+  );
+
+  /// Uses the ordinary create event with an acknowledgement from local storage.
+  Future<void> confirmDurableTransaction(
     TransactionModel transaction, {
     required VoidCallback onBudgetExceeded,
     VoiceTrace? trace,
@@ -1348,62 +1204,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
       'Persistence',
       'validation.accepted',
       operation: transaction.id,
-    );
-  }
-
-  void _syncCreatedTransaction(
-    TransactionModel transaction, {
-    VoiceTrace? trace,
-  }) {
-    if (!_canSyncTransaction(transaction) ||
-        !settingsBloc.state.model.hasLoggedIn ||
-        authRepository.currentUser?.uid != transaction.userId) {
-      trace?.event(
-        'Persistence',
-        'remote_sync.deferred',
-        operation: transaction.id,
-        reason: !_canSyncTransaction(transaction)
-            ? 'local_recovery_pending'
-            : 'no_current_authenticated_owner',
-      );
-      return;
-    }
-    trace?.event(
-      'Persistence',
-      'remote_sync.pending',
-      operation: transaction.id,
-    );
-    unawaited(
-      transactionRepository
-          .addTransaction(transaction)
-          .then((_) {
-            if (!isClosed &&
-                authRepository.currentUser?.uid == transaction.userId) {
-              add(
-                TransactionEventMarkSynced(
-                  transactionId: transaction.id,
-                  expectedUpdatedAt: transaction.updatedAt,
-                  owner: transaction.userId,
-                ),
-              );
-              trace?.event(
-                'Persistence',
-                'remote_sync.acknowledged',
-                operation: transaction.id,
-              );
-            }
-          })
-          .catchError((Object error, StackTrace stack) {
-            trace?.event(
-              'Persistence',
-              'remote_sync.failed',
-              operation: transaction.id,
-              level: VoiceLogLevel.warning,
-              error: error,
-              stack: stack,
-              reason: 'retry_via_normal_sync',
-            );
-          }),
     );
   }
 
@@ -1497,7 +1297,15 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
           }
         }
       }
-      return parsed;
+      final published = {for (final tx in parsed.transactionsList) tx.id: tx};
+      for (final record in _retainedVoiceTransactions.values.toList()) {
+        if (record.userId == ledgerOwnerId &&
+            !_pendingVoiceTransactions.containsKey(record.id)) {
+          published.putIfAbsent(record.id, () => record);
+          _retainedVoiceTransactions.remove(record.id);
+        }
+      }
+      return parsed.copyWith(transactionsList: published.values.toList());
     } catch (e) {
       log('Error During Deserialization: $e'); // Corrected log message
       return null;
@@ -1526,7 +1334,6 @@ class TransactionBloc extends HydratedBloc<TransactionEvent, TransactionState> {
 
   @override
   Future<void> close() async {
-    await _voiceAuthSubscription.cancel();
     await super.close();
     await _voiceRecoveryUpdates.close();
   }
