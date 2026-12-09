@@ -1173,8 +1173,7 @@ class _VoiceTransactionSheetState extends State<VoiceTransactionSheet>
     final accountBloc = context.read<AccountBloc>();
     final l10n = context.l10n;
     final userId = _sessionUserId;
-    if (userId == null ||
-        (transactionBloc.authRepository.currentUser?.uid ?? '') != userId) {
+    if (userId == null || transactionBloc.ledgerOwnerId != userId) {
       trace?.event(
         'Persistence',
         'confirmation.rejected',
