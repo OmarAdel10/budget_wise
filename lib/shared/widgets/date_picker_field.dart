@@ -30,6 +30,7 @@ class DatePickerField extends StatefulWidget {
   final DateTime? firstDate;
   final DateTime? lastDate;
   final String? label;
+  final ValueChanged<DateTime>? onDateSelected;
 
   const DatePickerField({
     super.key,
@@ -38,6 +39,7 @@ class DatePickerField extends StatefulWidget {
     this.firstDate,
     this.lastDate,
     this.label,
+    this.onDateSelected,
   });
 
   @override
@@ -78,6 +80,7 @@ class _DatePickerFieldState extends State<DatePickerField> {
   }
 
   OverlayEntry _createOverlayEntry({required ValueNotifier<bool> showBelow}) {
+    final now = DateTime.now();
     return OverlayEntry(
       builder: (context) => Stack(
         children: [
@@ -107,12 +110,13 @@ class _DatePickerFieldState extends State<DatePickerField> {
                   color: Colors.transparent,
                   child: _FloatingDatePickerContent(
                     initialDate: widget.selectedDate.value,
-                    firstDate: widget.firstDate ?? DateTime(2020),
-                    lastDate:
-                        widget.lastDate ??
-                        DateTime.now().add(const Duration(days: 365 * 10)),
+                    firstDate:
+                        widget.firstDate ??
+                        DateTime(now.year - 1, now.month, now.day),
+                    lastDate: widget.lastDate ?? now,
                     onDateSelected: (date) {
                       widget.selectedDate.value = date;
+                      widget.onDateSelected?.call(date);
                     },
                   ),
                 ),
@@ -274,28 +278,30 @@ class _FloatingDatePickerContentState extends State<_FloatingDatePickerContent>
   late final FixedExtentScrollController _monthController;
   late final FixedExtentScrollController _yearController;
 
-  final DateTime _today = DateTime.now();
-  late final DateTime _minSelectableDate;
-
-  final List<int> _years = List.generate(
-    81,
-    (index) => 2020 + index,
-  ); // 2020 to 2100
+  late final DateTime _firstDate;
+  late final DateTime _lastDate;
+  late final List<int> _years;
 
   @override
   void initState() {
     super.initState();
-    _minSelectableDate = DateTime(_today.year - 1, _today.month, _today.day);
+    _firstDate = _dateOnly(widget.firstDate);
+    _lastDate = _dateOnly(widget.lastDate);
+    final initialDate = _clamp(widget.initialDate);
+    _years = List.generate(
+      _lastDate.year - _firstDate.year + 1,
+      (index) => _firstDate.year + index,
+    );
 
-    _selectedDay = ValueNotifier<DateTime>(widget.initialDate);
-    _focusedDay = ValueNotifier<DateTime>(widget.initialDate);
+    _selectedDay = ValueNotifier<DateTime>(initialDate);
+    _focusedDay = ValueNotifier<DateTime>(initialDate);
     _isMonthYearView = ValueNotifier<bool>(false);
 
     _monthController = FixedExtentScrollController(
-      initialItem: widget.initialDate.month - 1,
+      initialItem: initialDate.month - 1,
     );
     _yearController = FixedExtentScrollController(
-      initialItem: _years.indexOf(widget.initialDate.year),
+      initialItem: _years.indexOf(initialDate.year),
     );
 
     _animationController = AnimationController(
@@ -328,64 +334,61 @@ class _FloatingDatePickerContentState extends State<_FloatingDatePickerContent>
     _isMonthYearView.value = !_isMonthYearView.value;
   }
 
+  DateTime _dateOnly(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  DateTime _clamp(DateTime date) {
+    final normalized = _dateOnly(date);
+    if (normalized.isBefore(_firstDate)) return _firstDate;
+    if (normalized.isAfter(_lastDate)) return _lastDate;
+    return normalized;
+  }
+
   void _updateFocusedDate({int? month, int? year}) {
     final current = _focusedDay.value;
-    int targetMonth = month ?? current.month;
-    int targetYear = year ?? current.year;
+    var targetMonth = month ?? current.month;
+    var targetYear = year ?? current.year;
 
-    // 1. Check Year Boundaries (Only Current and Past year allowed)
-    if (targetYear > _today.year) {
+    if (targetYear < _firstDate.year) {
+      targetYear = _firstDate.year;
+      targetMonth = _firstDate.month;
+    } else if (targetYear > _lastDate.year) {
+      targetYear = _lastDate.year;
+      targetMonth = _lastDate.month;
+    }
+
+    if (targetYear == _firstDate.year && targetMonth < _firstDate.month) {
+      targetMonth = _firstDate.month;
+    }
+    if (targetYear == _lastDate.year && targetMonth > _lastDate.month) {
+      targetMonth = _lastDate.month;
+    }
+
+    final yearIndex = _years.indexOf(targetYear);
+    if (_yearController.hasClients &&
+        _yearController.selectedItem != yearIndex) {
       _yearController.animateToItem(
-        _years.indexOf(_today.year),
+        yearIndex,
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOut,
       );
-      return;
-    } else if (targetYear < _today.year - 1) {
-      _yearController.animateToItem(
-        _years.indexOf(_today.year - 1),
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOut,
-      );
-      return;
     }
-
-    // 2. Check Month Boundaries for Current Year (can't be future)
-    if (targetYear == _today.year && targetMonth > _today.month) {
+    final monthIndex = targetMonth - 1;
+    if (_monthController.hasClients &&
+        _monthController.selectedItem != monthIndex) {
       _monthController.animateToItem(
-        _today.month - 1,
+        monthIndex,
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeInOut,
       );
-      return;
     }
-
-    // 3. Check Month Boundaries for Past Year (can't be before exactly 1yr limit)
-    if (targetYear == _today.year - 1 && targetMonth < _today.month) {
-      _monthController.animateToItem(
-        _today.month - 1,
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOut,
-      );
-      return;
-    }
-
     _focusedDay.value = DateTime(targetYear, targetMonth);
   }
 
   bool _isDateEnabled(DateTime date) {
-    final normalizedDate = DateTime(date.year, date.month, date.day);
-    final normalizedMin = DateTime(
-      _minSelectableDate.year,
-      _minSelectableDate.month,
-      _minSelectableDate.day,
-    );
-    final normalizedToday = DateTime(_today.year, _today.month, _today.day);
-
-    return normalizedDate.isAfter(
-          normalizedMin.subtract(const Duration(days: 1)),
-        ) &&
-        normalizedDate.isBefore(normalizedToday.add(const Duration(days: 1)));
+    final normalizedDate = _dateOnly(date);
+    return !normalizedDate.isBefore(_firstDate) &&
+        !normalizedDate.isAfter(_lastDate);
   }
 
   @override
@@ -570,8 +573,8 @@ class _FloatingDatePickerContentState extends State<_FloatingDatePickerContent>
           builder: (context, selectedDay, _) {
             return TableCalendar(
               key: const ValueKey('calendar'),
-              firstDay: DateTime(2020),
-              lastDay: DateTime(2100),
+              firstDay: _firstDate,
+              lastDay: _lastDate,
               focusedDay: focusedDay,
               headerVisible: false,
               enabledDayPredicate: _isDateEnabled,
@@ -646,15 +649,14 @@ class _FloatingDatePickerContentState extends State<_FloatingDatePickerContent>
               },
               children: List.generate(12, (index) {
                 final month = index + 1;
-                bool isEnabled = true;
-
-                if (_focusedDay.value.year == _today.year &&
-                    month > _today.month) {
-                  isEnabled = false;
-                } else if (_focusedDay.value.year == _today.year - 1 &&
-                    month < _today.month) {
-                  isEnabled = false;
-                }
+                final focusedYear = _focusedDay.value.year;
+                final isEnabled =
+                    month >=
+                        (focusedYear == _firstDate.year
+                            ? _firstDate.month
+                            : 1) &&
+                    month <=
+                        (focusedYear == _lastDate.year ? _lastDate.month : 12);
 
                 return Center(
                   child: Text(
@@ -679,8 +681,8 @@ class _FloatingDatePickerContentState extends State<_FloatingDatePickerContent>
                 _updateFocusedDate(year: _years[index]);
               },
               children: _years.map((year) {
-                bool isEnabled =
-                    (year == _today.year || year == _today.year - 1);
+                final isEnabled =
+                    year >= _firstDate.year && year <= _lastDate.year;
                 return Center(
                   child: Text(
                     year.toString(),

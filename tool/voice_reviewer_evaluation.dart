@@ -115,7 +115,7 @@ const followupCases = <(String, String, List<String>, String?)>[
   ('R24', 'دفعت متين وخمسين جنيه. كاش.', ['expense:250 EGP'], null),
   ('R25', 'دفعت ألف ومتين وخمسين جنيه. كاش.', ['expense:1250 EGP'], null),
   ('R26', 'دفعت متين و خمسين جنيه', ['expense:250 EGP'], null),
-  ('R27', 'دفعت متين وخمسين', ['expense:?'], 'ambiguousAmount'),
+  ('R27', 'دفعت متين وخمسين', ['expense:250'], null),
   ('R28', 'دفعت متين خمسة وعشرين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
   ('R29', 'دفعت بالسالب متين جنيه', ['expense:? EGP'], 'ambiguousAmount'),
   ('R30', 'دفعت متين جنيه بالسالب', ['expense:? EGP'], 'ambiguousAmount'),

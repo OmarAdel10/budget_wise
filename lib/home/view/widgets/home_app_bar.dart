@@ -108,6 +108,7 @@ class _HomeAppBarState extends State<HomeAppBar>
           return Stack(
             alignment: Alignment.center,
             children: [
+              const SizedBox(width: 20, height: 20),
               // Title text — fades out as search expands
               Opacity(
                 opacity: 1.0 - value,

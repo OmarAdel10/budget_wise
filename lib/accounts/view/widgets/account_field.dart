@@ -17,6 +17,8 @@ class AccountField extends StatefulWidget {
   final ValueNotifier<String> titleNotifier;
   final ValueNotifier<IconData> iconNotifier;
   final ValueNotifier<bool> isSelectedNotifier;
+  final List<AccountModel>? accounts;
+  final ValueChanged<String?>? onAccountSelected;
 
   const AccountField({
     super.key,
@@ -24,6 +26,8 @@ class AccountField extends StatefulWidget {
     required this.titleNotifier,
     required this.iconNotifier,
     required this.isSelectedNotifier,
+    this.accounts,
+    this.onAccountSelected,
   });
 
   @override
@@ -41,6 +45,7 @@ class _AccountFieldState extends State<AccountField> {
     widget.iconNotifier.value = selectedIcon;
     widget.isSelectedNotifier.value = isSelected;
     widget.selectedAccountIdNotifier.value = selectedAccountId;
+    widget.onAccountSelected?.call(selectedAccountId);
   }
 
   @override
@@ -64,6 +69,7 @@ class _AccountFieldState extends State<AccountField> {
                 return AccountSelectionScreen(
                   onAccountSelect: _onAccountChange,
                   scrollController: scrollController,
+                  accounts: widget.accounts,
                 );
               },
             ),
@@ -140,6 +146,7 @@ class _AccountFieldState extends State<AccountField> {
 class AccountSelectionScreen extends StatefulWidget {
   final String? filteredAccountId;
   final ScrollController scrollController;
+  final List<AccountModel>? accounts;
   final Function(
     IconData icon,
     String title,
@@ -153,6 +160,7 @@ class AccountSelectionScreen extends StatefulWidget {
     required this.onAccountSelect,
     required this.scrollController,
     this.filteredAccountId,
+    this.accounts,
   });
 
   @override
@@ -165,10 +173,8 @@ class _AccountSelectionScreenState extends State<AccountSelectionScreen> {
   @override
   void initState() {
     super.initState();
-    List<AccountModel> accounts = context
-        .read<AccountBloc>()
-        .state
-        .accountsList;
+    List<AccountModel> accounts =
+        widget.accounts ?? context.read<AccountBloc>().state.accountsList;
     if (widget.filteredAccountId != null) {
       if (widget.filteredAccountId!.isNotEmpty) {
         accounts = accounts
@@ -185,101 +191,106 @@ class _AccountSelectionScreenState extends State<AccountSelectionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primaryBackground,
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: CustomScrollView(
-          controller: widget.scrollController,
-          slivers: [
-            // Title + Back Button
-            SliverToBoxAdapter(
-              child: BottomSheetService.header(title: context.l10n.account),
-            ),
-            SliverToBoxAdapter(child: const SizedBox(height: AppSpacing.lg)),
-            SliverToBoxAdapter(
-              child: ValueListenableBuilder(
-                valueListenable: isEmpty,
-                builder: (context, empty, child) {
-                  if (empty) {
-                    return EmptyState(
-                      text: 'There is no accounts available for selection',
-                    );
-                  }
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryBackground,
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                      border: Border.all(
-                        color: AppColors.borderColor,
-                        width: 0.4,
-                      ),
-                    ),
-                    child:
-                        BlocSelector<
-                          AccountBloc,
-                          AccountState,
-                          List<AccountModel>
-                        >(
-                          selector: (state) => state.accountsList,
-                          builder: (context, state) {
-                            List<AccountModel> accounts = state;
-                            if (widget.filteredAccountId != null) {
-                              if (widget.filteredAccountId!.isNotEmpty) {
-                                accounts = accounts
-                                    .where(
-                                      (acc) =>
-                                          acc.id != widget.filteredAccountId,
-                                    )
-                                    .toList();
-                              }
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: AppSpacing.sm,
-                              ),
-                              child: Column(
-                                children: [
-                                  ...accounts.asMap().entries.map((entry) {
-                                    final index = entry.key;
-                                    final acc = entry.value;
-                                    final isLastItem =
-                                        index == accounts.length - 1;
-                                    return Column(
-                                      children: [
-                                        GestureDetector(
-                                          onTap: () {
-                                            widget.onAccountSelect(
-                                              acc.accountIcon,
-                                              acc.title,
-                                              true,
-                                              acc.id,
-                                            );
-                                            Navigator.of(context).pop();
-                                          },
-                                          behavior: HitTestBehavior.opaque,
-                                          child: _AccountItem(
-                                            accountName: acc.title,
-                                            icon: acc.accountIcon,
-                                          ),
-                                        ),
-                                        if (!isLastItem) ...[
-                                          const Divider(
-                                            color: AppColors.borderColor,
-                                          ),
-                                        ],
-                                      ],
-                                    );
-                                  }),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                  );
-                },
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: CustomScrollView(
+            controller: widget.scrollController,
+            slivers: [
+              // Title + Back Button
+              SliverToBoxAdapter(
+                child: BottomSheetService.header(title: context.l10n.account),
               ),
-            ),
-            SliverToBoxAdapter(child: const SizedBox(height: AppSpacing.lg)),
-          ],
+              SliverToBoxAdapter(child: const SizedBox(height: AppSpacing.lg)),
+              SliverToBoxAdapter(
+                child: ValueListenableBuilder(
+                  valueListenable: isEmpty,
+                  builder: (context, empty, child) {
+                    if (empty) {
+                      return EmptyState(
+                        text: 'There is no accounts available for selection',
+                      );
+                    }
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: AppColors.secondaryBackground,
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.radiusMd,
+                        ),
+                        border: Border.all(
+                          color: AppColors.borderColor,
+                          width: 0.4,
+                        ),
+                      ),
+                      child:
+                          BlocSelector<
+                            AccountBloc,
+                            AccountState,
+                            List<AccountModel>
+                          >(
+                            selector: (state) => state.accountsList,
+                            builder: (context, state) {
+                              List<AccountModel> accounts =
+                                  widget.accounts ?? state;
+                              if (widget.filteredAccountId != null) {
+                                if (widget.filteredAccountId!.isNotEmpty) {
+                                  accounts = accounts
+                                      .where(
+                                        (acc) =>
+                                            acc.id != widget.filteredAccountId,
+                                      )
+                                      .toList();
+                                }
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: Column(
+                                  children: [
+                                    ...accounts.asMap().entries.map((entry) {
+                                      final index = entry.key;
+                                      final acc = entry.value;
+                                      final isLastItem =
+                                          index == accounts.length - 1;
+                                      return Column(
+                                        children: [
+                                          GestureDetector(
+                                            onTap: () {
+                                              widget.onAccountSelect(
+                                                acc.accountIcon,
+                                                acc.title,
+                                                true,
+                                                acc.id,
+                                              );
+                                              Navigator.of(context).pop();
+                                            },
+                                            behavior: HitTestBehavior.opaque,
+                                            child: _AccountItem(
+                                              accountName: acc.title,
+                                              icon: acc.accountIcon,
+                                            ),
+                                          ),
+                                          if (!isLastItem) ...[
+                                            const Divider(
+                                              color: AppColors.borderColor,
+                                            ),
+                                          ],
+                                        ],
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                    );
+                  },
+                ),
+              ),
+              SliverToBoxAdapter(child: const SizedBox(height: AppSpacing.lg)),
+            ],
+          ),
         ),
       ),
     );

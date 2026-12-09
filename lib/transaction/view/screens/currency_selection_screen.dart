@@ -23,70 +23,77 @@ class CurrencySelectionScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.primaryBackground,
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: CustomScrollView(
-          controller: scrollController,
-          slivers: [
-            // Title + Back Button
-            SliverToBoxAdapter(
-              child: BottomSheetService.header(
-                title: context.l10n.selectCurrency,
-              ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
-            SliverToBoxAdapter(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: AppColors.secondaryBackground,
-                  borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                  border: Border.all(color: AppColors.borderColor, width: 0.4),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: CustomScrollView(
+            controller: scrollController,
+            slivers: [
+              // Title + Back Button
+              SliverToBoxAdapter(
+                child: BottomSheetService.header(
+                  title: context.l10n.selectCurrency,
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Column(
-                    children: [
-                      ...AccountConstants.supportedCurrencies.entries.map((
-                        entry,
-                      ) {
-                        final flag = entry.key;
-                        final currencyMap = entry.value;
-                        final code = currencyMap.keys.first;
-                        final name = currencyMap.values.first;
-                        final isSelected = code == selectedCurrency;
-                        final isLastItem =
-                            entry.key ==
-                            AccountConstants.supportedCurrencies.keys.last;
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+              SliverToBoxAdapter(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.secondaryBackground,
+                    borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                    border: Border.all(
+                      color: AppColors.borderColor,
+                      width: 0.4,
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppSpacing.sm,
+                    ),
+                    child: Column(
+                      children: [
+                        ...AccountConstants.supportedCurrencies.entries.map((
+                          entry,
+                        ) {
+                          final flag = entry.key;
+                          final currencyMap = entry.value;
+                          final code = currencyMap.keys.first;
+                          final name = currencyMap.values.first;
+                          final isSelected = code == selectedCurrency;
+                          final isLastItem =
+                              entry.key ==
+                              AccountConstants.supportedCurrencies.keys.last;
 
-                        return Column(
-                          children: [
-                            GestureDetector(
-                              onTap: () {
-                                onCurrencySelect(code);
-                                Navigator.of(context).pop();
-                              },
-                              behavior: HitTestBehavior.opaque,
-                              child: _CurrencyItem(
-                                flag: flag,
-                                code: code,
-                                name: name,
-                                isSelected: isSelected,
+                          return Column(
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  onCurrencySelect(code);
+                                  Navigator.of(context).pop();
+                                },
+                                behavior: HitTestBehavior.opaque,
+                                child: _CurrencyItem(
+                                  flag: flag,
+                                  code: code,
+                                  name: name,
+                                  isSelected: isSelected,
+                                ),
                               ),
-                            ),
-                            if (!isLastItem)
-                              const Divider(
-                                color: AppColors.borderColor,
-                                indent: AppSpacing.xl * 2,
-                              ),
-                          ],
-                        );
-                      }),
-                    ],
+                              if (!isLastItem)
+                                const Divider(
+                                  color: AppColors.borderColor,
+                                  indent: AppSpacing.xl * 2,
+                                ),
+                            ],
+                          );
+                        }),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

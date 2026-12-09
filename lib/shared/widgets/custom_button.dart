@@ -1,3 +1,4 @@
+import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import '../constants/colors.dart';
 import '../constants/text_styles.dart';
@@ -9,6 +10,7 @@ class CustomButton extends StatelessWidget {
   final VoidCallback onPressed;
   final CustomButtonType type;
   final bool isLoading;
+  final bool enabled;
   final Widget? leftIcon;
   final Widget? rightIcon;
   final Color? color;
@@ -17,6 +19,9 @@ class CustomButton extends StatelessWidget {
   final double? borderRadius;
   final Color? borderColor;
   final double borderWidth;
+  final bool hasWidthInfinity;
+  final Color? textColor;
+  final double scallingFactor;
 
   const CustomButton({
     super.key,
@@ -24,6 +29,7 @@ class CustomButton extends StatelessWidget {
     required this.onPressed,
     this.type = CustomButtonType.primary,
     this.isLoading = false,
+    this.enabled = true,
     this.leftIcon,
     this.rightIcon,
     this.color,
@@ -32,6 +38,9 @@ class CustomButton extends StatelessWidget {
     this.borderRadius,
     this.borderColor,
     this.borderWidth = 1,
+    this.hasWidthInfinity = true,
+    this.textColor,
+    this.scallingFactor = 1.0,
   });
 
   @override
@@ -42,15 +51,15 @@ class CustomButton extends StatelessWidget {
             ? AppColors.primaryAccent
             : AppColors.cardBackground);
 
-    final textColor = type == CustomButtonType.primary
+    final defaultsTextColor = type == CustomButtonType.primary
         ? AppColors.textInverse
         : AppColors.textPrimary;
 
     return SizedBox(
       height: height,
-      width: double.infinity,
+      width: hasWidthInfinity ? double.infinity : null,
       child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
+        onPressed: enabled && !isLoading ? onPressed : null,
         style: ElevatedButton.styleFrom(
           shape: borderRadius != null
               ? RoundedRectangleBorder(
@@ -59,7 +68,7 @@ class CustomButton extends StatelessWidget {
               : null,
           padding: padding,
           backgroundColor: backgroundColor,
-          foregroundColor: textColor,
+          foregroundColor: defaultsTextColor,
           disabledBackgroundColor: backgroundColor.withValues(alpha: 0.5),
           side: borderColor != null
               ? BorderSide(color: borderColor!, width: borderWidth)
@@ -71,7 +80,7 @@ class CustomButton extends StatelessWidget {
                 width: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: textColor,
+                  color: defaultsTextColor,
                 ),
               )
             : Row(
@@ -81,9 +90,15 @@ class CustomButton extends StatelessWidget {
                     leftIcon!,
                     const SizedBox(width: 8),
                   ],
-                  Text(
+                  AutoSizeText(
                     text,
-                    style: AppTextStyles.button.copyWith(color: textColor),
+                    minFontSize: 10,
+                    textScaleFactor: scallingFactor,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.button.copyWith(
+                      color: textColor ?? defaultsTextColor,
+                    ),
                   ),
                   if (rightIcon != null) ...[
                     const SizedBox(width: 8),

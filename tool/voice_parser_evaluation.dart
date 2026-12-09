@@ -11,6 +11,12 @@ final now = DateTime(2026, 12, 2);
 const cases = <Case>[
   (text: 'صرفت مية جنيه أكل', expected: ['expense:100 EGP'], warning: null),
   (text: 'قبضت خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  (text: '22 مواصلات للمنصوره', expected: ['expense:22'], warning: null),
+  (text: 'ميه مواصلات', expected: ['expense:100'], warning: null),
+  (text: 'ميه أكل', expected: ['expense:100'], warning: null),
+  (text: 'أبط خمس تلاف جنية', expected: ['income:5000 EGP'], warning: null),
+  (text: 'قبضنا خمس تلاف', expected: ['income:5000'], warning: null),
+  (text: '22 جنيه', expected: [], warning: VoiceWarning.unsupported),
   (text: 'صرفت مية وخمسين جنيه', expected: ['expense:150 EGP'], warning: null),
   (
     text: 'صرفت مية أكل وخمسين مواصلات',
@@ -28,6 +34,7 @@ const cases = <Case>[
     warning: null,
   ),
   (text: 'دفعت مية لا قصدي ميتين', expected: ['expense:200'], warning: null),
+  (text: 'صرفت متين أكل', expected: ['expense:200'], warning: null),
   (
     text: 'دفعت مية جنيه لا قصدي ميتين',
     expected: ['expense:200 EGP'],
@@ -170,6 +177,64 @@ const cases = <Case>[
     text: 'دفعت 20 دولار وبعدها قبضت 100 ريال',
     expected: ['expense:20 USD', 'income:?'],
     warning: VoiceWarning.ambiguousCurrency,
+  ),
+  // Egyptian Arabic voice parser improvements: income cues and amount scales.
+  (text: 'اخذت خمس تلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  (text: 'مرتب خمس تلاف', expected: ['income:5000'], warning: null),
+  (text: 'مرتب خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  (text: 'اخذت خمسة آلاف جنيه', expected: ['income:5000 EGP'], warning: null),
+  // Income salary cues: incomplete (review drafts) and with amounts.
+  (text: 'اخدت مرتب', expected: ['income:?'], warning: null),
+  (text: 'اخدت المرتب', expected: ['income:?'], warning: null),
+  (text: 'اخذت مرتب', expected: ['income:?'], warning: null),
+  (text: 'اخذت المرتب', expected: ['income:?'], warning: null),
+  (text: 'اخت المرتب', expected: ['income:?'], warning: null),
+  (
+    text: 'اخدت المرتب خمس تلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
+  (
+    text: 'اخذت المرتب خمس تلاف جنيه',
+    expected: ['income:5000 EGP'],
+    warning: null,
+  ),
+  (text: 'ابط مية جنيه', expected: ['income:100 EGP'], warning: null),
+  (text: 'ابط خمسين', expected: ['income:50'], warning: null),
+  // Conflicting salary + explicit expense cue: not silently saved.
+  (text: 'دفعت مرتب خمس تلاف', expected: [], warning: VoiceWarning.unsupported),
+  // Incomplete income / salary cues stay in review (amount unknown).
+  (text: 'مرتب', expected: ['income:?'], warning: null),
+  (text: 'اخذت', expected: ['income:?'], warning: null),
+  (text: 'ابط', expected: ['income:?'], warning: null),
+  // Negative / ambiguous controls.
+  (text: 'مرتب بكرة', expected: [], warning: VoiceWarning.unsupported),
+  (
+    text: 'ما اخدتش خمس تلاف جنيه',
+    expected: [],
+    warning: VoiceWarning.unsupported,
+  ),
+  (text: 'مرتب لو', expected: [], warning: VoiceWarning.unsupported),
+  // An amount with no income or expense cue is not a transaction.
+  (text: 'خمس تلاف', expected: [], warning: VoiceWarning.unsupported),
+  // Standard Arabic number spellings missing from the colloquial map.
+  (text: 'صرفت ربعمائة ألف', expected: ['expense:400000'], warning: null),
+  (text: 'صرفت ثلاثمائة جنيه', expected: ['expense:300 EGP'], warning: null),
+  (text: 'صرفت خمسمائة', expected: ['expense:500'], warning: null),
+  (text: 'صرفت ستمائة جنيه', expected: ['expense:600 EGP'], warning: null),
+  (text: 'صرفت تسعمائة', expected: ['expense:900'], warning: null),
+  // Multi-clause sentence with multiple amounts and categories under one verb.
+  (
+    text:
+        'قبضت خمس تلاف دفعت متين بنزين تلتميه اكل ميه مواصلات 23 مواصلات المنصورة',
+    expected: [
+      'income:5000',
+      'expense:200',
+      'expense:300',
+      'expense:100',
+      'expense:23',
+    ],
+    warning: null,
   ),
 ];
 

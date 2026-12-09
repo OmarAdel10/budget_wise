@@ -7,6 +7,7 @@ import '../diagnostics/voice_diagnostics.dart';
 import '../parser/voice_parser.dart';
 import 'voice_account_match.dart';
 import 'voice_category_match.dart';
+import 'voice_learning_service.dart';
 
 List<AccountModel> voiceAccounts(List<AccountModel> accounts, String userId) =>
     accounts
@@ -29,7 +30,6 @@ List<CategoryModel> voiceCategories(
           category.id.isNotEmpty &&
           (category.userId.isEmpty || category.userId == userId) &&
           category.type == type &&
-          !category.isSystem &&
           !SystemCategoryIds.isSystem(category.id),
     )
     .toList();
@@ -95,14 +95,19 @@ AccountModel? suggestVoiceAccount(
   return report(match.strategy, match.matches, match.account);
 }
 
-CategoryModel? suggestVoiceCategory(
+({CategoryModel? category, String? matchedPhrase}) suggestVoiceCategory(
   VoiceDraft draft,
   List<CategoryModel> categories, {
   VoiceTrace? trace,
   String? operation,
 }) {
   final started = trace?.elapsedMs;
-  CategoryModel? report(String strategy, int matches, CategoryModel? result) {
+  ({CategoryModel? category, String? matchedPhrase}) report(
+    String strategy,
+    int matches,
+    CategoryModel? result,
+    String? matchedPhrase,
+  ) {
     trace?.event(
       'Resolver',
       'category.resolved',
@@ -129,15 +134,27 @@ CategoryModel? suggestVoiceCategory(
         },
       },
     );
-    return result;
+    return (category: result, matchedPhrase: matchedPhrase);
   }
+
+  // Initialize the voice learning service (fire-and-forget; subsequent calls
+  // will see the loaded map once init completes).
+  VoiceLearningService().init();
 
   final match = matchVoiceCategory(
     description: draft.description,
+    source: draft.source,
     candidates: [
       for (final category in categories)
         (category: category, title: category.categoryTitle),
     ],
+    learnedPhrases: VoiceLearningService().learned,
+    categoryById: (id) => categories.where((c) => c.id == id).firstOrNull,
   );
-  return report(match.strategy, match.matches, match.category);
+  return report(
+    match.strategy,
+    match.matches,
+    match.category,
+    match.matchedPhrase,
+  );
 }

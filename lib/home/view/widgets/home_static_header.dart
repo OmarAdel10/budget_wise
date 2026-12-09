@@ -86,107 +86,117 @@ class _AllAccountsCardState extends State<_AllAccountsCard> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AccountBloc, AccountState>(
-      buildWhen: (previous, current) =>
-          previous.accountsList != current.accountsList &&
-          previous.netWorth != current.netWorth,
-      builder: (context, state) {
-        return GestureDetector(
-          onTap: () {
-            showGeneralDialog(
-              context: context,
-              barrierDismissible: true,
-              barrierLabel: 'Dismiss Top Sheet',
-              barrierColor: Colors.black54,
-              transitionDuration: const Duration(milliseconds: 300),
-              pageBuilder: (context, _, _) {
-                return SafeArea(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: HomeTopSheet(ontap: onAccountSelectTap),
-                    ),
-                  ),
-                );
-              },
-              transitionBuilder: (context, anim1, anim2, child) {
-                return SlideTransition(
-                  position: Tween(begin: const Offset(0, -1), end: Offset.zero)
-                      .animate(
-                        CurvedAnimation(
-                          parent: anim1,
-                          curve: Curves.easeOutCubic,
-                        ),
+    return BlocListener<AccountBloc, AccountState>(
+      listenWhen: (previous, current) => previous.netWorth != current.netWorth,
+      listener: (context, state) => amountNotifier.value = state.netWorth,
+      child: BlocBuilder<AccountBloc, AccountState>(
+        buildWhen: (previous, current) =>
+            previous.accountsList != current.accountsList &&
+            previous.netWorth != current.netWorth,
+        builder: (context, state) {
+          return GestureDetector(
+            onTap: () {
+              showGeneralDialog(
+                context: context,
+                barrierDismissible: true,
+                barrierLabel: 'Dismiss Top Sheet',
+                barrierColor: Colors.black54,
+                transitionDuration: const Duration(milliseconds: 300),
+                pageBuilder: (context, _, _) {
+                  return SafeArea(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: HomeTopSheet(ontap: onAccountSelectTap),
                       ),
-                  child: child,
-                );
-              },
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              border: Border.all(color: AppColors.borderColor),
-              boxShadow: [AppBoxShadow()],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                ValueListenableBuilder<IconData>(
-                  valueListenable: iconNotifier,
-                  builder: (context, value, child) {
-                    return GenericIconContainer(
-                      icon: value,
-                      color: AppColors.textSecondary,
-                      backgroundOpacity: 0,
-                    );
-                  },
-                ),
-                const SizedBox(width: AppSpacing.md),
-                ValueListenableBuilder<String>(
-                  valueListenable: titleNotifier,
-                  builder: (context, value, child) {
-                    return Text(value, style: AppTextStyles.bodyLarge);
-                  },
-                ),
-                const Spacer(),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(context.l10n.balance, style: AppTextStyles.bodyMedium),
-                    const SizedBox(height: AppSpacing.xs),
-                    ValueListenableBuilder<double>(
-                      valueListenable: amountNotifier,
-                      builder: (context, value, child) {
-                        return Text(
-                          '${widget.currencySymbol} ${value.toStringAsFixed(0)}',
-                          style: AppTextStyles.heading3.copyWith(
-                            color: state.netWorth.isNegative
-                                ? AppColors.expense
-                                : AppColors.income,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        );
-                      },
                     ),
-                  ],
-                ),
-                const SizedBox(width: AppSpacing.md),
-                const Icon(
-                  PhosphorIconsFill.caretDown,
-                  color: AppColors.textSecondary,
-                  size: 14,
-                ),
-              ],
+                  );
+                },
+                transitionBuilder: (context, anim1, anim2, child) {
+                  return SlideTransition(
+                    position:
+                        Tween(
+                          begin: const Offset(0, -1),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: anim1,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
+                    child: child,
+                  );
+                },
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.cardBackground.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                border: Border.all(color: AppColors.borderColor),
+                boxShadow: [AppBoxShadow()],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  ValueListenableBuilder<IconData>(
+                    valueListenable: iconNotifier,
+                    builder: (context, value, child) {
+                      return GenericIconContainer(
+                        icon: value,
+                        color: AppColors.textSecondary,
+                        backgroundOpacity: 0,
+                      );
+                    },
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  ValueListenableBuilder<String>(
+                    valueListenable: titleNotifier,
+                    builder: (context, value, child) {
+                      return Text(value, style: AppTextStyles.bodyLarge);
+                    },
+                  ),
+                  const Spacer(),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        context.l10n.balance,
+                        style: AppTextStyles.bodyMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      ValueListenableBuilder<double>(
+                        valueListenable: amountNotifier,
+                        builder: (context, value, child) {
+                          return Text(
+                            '${widget.currencySymbol} ${value.toStringAsFixed(0)}',
+                            style: AppTextStyles.heading3.copyWith(
+                              color: state.netWorth.isNegative
+                                  ? AppColors.expense
+                                  : AppColors.income,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  const Icon(
+                    PhosphorIconsFill.caretDown,
+                    color: AppColors.textSecondary,
+                    size: 14,
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

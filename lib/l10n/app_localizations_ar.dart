@@ -1865,19 +1865,29 @@ class AppLocalizationsAr extends AppLocalizations {
   String get voiceRemove => 'احذف المسودة';
 
   @override
+  String get voiceDelete => 'احذف';
+
+  @override
+  String get voiceSavedSuccessfully => 'تم الحفظ بنجاح';
+
+  @override
   String get voiceSaved => 'اتحفظت';
 
   @override
   String get voiceUnconfirmed => 'الحفظ لسه مش مؤكّد';
 
   @override
-  String voiceConfirm(int count) {
-    return 'أكّد واحفظ · $count';
-  }
+  String get voiceConfirm => 'أكّد واحفظ';
+
+  @override
+  String get voiceConfirmAll => 'أكّد الكل واحفظ';
 
   @override
   String get voiceSaveError =>
       'مقدرناش نأكد الحفظ على الجهاز. راجع المسودات وحاول تحفظ الباقي تاني.';
+
+  @override
+  String get voiceUndo => 'تراجع';
 
   @override
   String get voiceSessionChanged =>
