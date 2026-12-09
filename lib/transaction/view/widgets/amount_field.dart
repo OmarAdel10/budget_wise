@@ -16,12 +16,14 @@ class AmountField extends StatefulWidget {
   final ValueNotifier<String?> selectedCurrency;
   final bool enableAutoFocus;
   final bool readOnly;
+  final ValueChanged<String>? onCurrencySelected;
   const AmountField({
     super.key,
     required this.amountController,
     required this.selectedCurrency,
     this.enableAutoFocus = true,
     this.readOnly = false,
+    this.onCurrencySelected,
   });
 
   @override
@@ -58,6 +60,9 @@ class _AmountFieldState extends State<AmountField>
           _isFocusedOnce = true;
         }
       });
+      // Compute font size for any pre-filled text (e.g. voice drafts) so large
+      // amounts don't overflow before the user types anything.
+      if (mounted) _updateFontSize();
     });
   }
 
@@ -88,7 +93,7 @@ class _AmountFieldState extends State<AmountField>
 
     if (textPainter.width > maxAvailableWidth) {
       final scale = maxAvailableWidth / textPainter.width;
-      final targetSize = (44.0 * scale).clamp(30.0, 44.0);
+      final targetSize = (44.0 * scale).clamp(20.0, 44.0);
       _animateFontSize(targetSize);
     } else {
       _animateFontSize(44.0);
@@ -109,6 +114,7 @@ class _AmountFieldState extends State<AmountField>
   }
 
   void _onCurrencyTap() {
+    if (widget.readOnly) return;
     Navigator.of(context).push(
       BottomSheetService.pageRoute(
         child: (context) {
@@ -118,6 +124,7 @@ class _AmountFieldState extends State<AmountField>
             selectedCurrency: widget.selectedCurrency.value ?? '',
             onCurrencySelect: (code) {
               widget.selectedCurrency.value = code;
+              widget.onCurrencySelected?.call(code);
             },
           );
         },

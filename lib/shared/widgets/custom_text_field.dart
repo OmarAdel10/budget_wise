@@ -92,8 +92,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
                   border: Border.all(
                     color: widget.errorText != null
                         ? AppColors.danger
-                        : widget.isValid
-                        ? AppColors.primaryAccent
                         : AppColors.borderColor,
                     width: widget.errorText != null
                         ? 1

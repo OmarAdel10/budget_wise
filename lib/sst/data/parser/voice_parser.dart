@@ -1,4 +1,6 @@
 import '../diagnostics/voice_diagnostics.dart';
+import '../service/stt_constants.dart';
+import '../service/voice_number_match.dart';
 import '../../../shared/utils/sms_text_normalizer.dart';
 import 'voice_amount.dart';
 
@@ -51,11 +53,10 @@ typedef _Amount = ({
   VoiceWarning? warning,
 });
 
-String normalizeVoiceText(String text) =>
-    SmsTextNormalizer.normalizeForSearch(text).replaceAll('ئ', 'ي');
-
 const _income = {
   'قبضت',
+  'ابط',
+  'ابطت',
   'استلمت',
   'كسبت',
   'جالي',
@@ -63,7 +64,10 @@ const _income = {
   'وصلني',
   'استلمنا',
   'قبضنا',
+  'اخذت',
+  'اخدت',
 };
+const _salary = {'مرتب', 'المرتب', 'راتب', 'الراتب', 'راتبي'};
 const _expense = {
   'صرفت',
   'دفعت',
@@ -117,6 +121,26 @@ const _implicitItems = {
   'الفطار',
   'البنزين',
   'المواصلات',
+};
+
+const _expenseItems = <String>{
+  'اكل',
+  'أكل',
+  'الغدا',
+  'العشا',
+  'الفطار',
+  'البنزين',
+  'بنزين',
+  'المواصلات',
+  'مواصلات',
+  'فاتورة',
+  'فواتير',
+  'الكهربا',
+  'الكهرباء',
+  'الغاز',
+  'الإيجار',
+  'ايجار',
+  'الايجار',
 };
 const _punctuation = {'.', '!', '؛', '،', ',', ';', '?', '؟'};
 const voiceCashCues = {'كاش', 'نقدي', 'نقدا'};
@@ -228,19 +252,40 @@ VoiceParseResult parseVoiceTransactions(
     final implicitCost =
         action == 1 && const {'كلفني', 'كلفتني'}.contains(words[action]);
     final salary = words.indexOf('نزل');
+    final standaloneSalaryIndex = words.indexWhere(
+      (word) => _salary.contains(word),
+    );
+    final standaloneSalary = standaloneSalaryIndex >= 0;
     final income = action >= 0
         ? _income.contains(words[action])
-        : salary >= 0 &&
-              words
-                  .skip(salary + 1)
-                  .any({'المرتب', 'راتبي', 'الراتب'}.contains);
+        : salary >= 0
+        ? words.skip(salary + 1).any({'المرتب', 'راتبي', 'الراتب'}.contains)
+        : standaloneSalary;
+    // An explicit expense action alongside a salary cue is conflicting intent:
+    // do not silently save either side; leave it for review.
+    final conflictingSalary = action >= 0 && !income && standaloneSalary;
+    // A bare amount followed by a known expense item is a common shorthand
+    // ("22 مواصلات للمنصوره"). Only accept it when the amount leads the clause
+    // and the item is known, so "22 جنيه" stays unsupported.
+    final implicitExpense =
+        action < 0 &&
+        !income &&
+        !standaloneSalary &&
+        words.isNotEmpty &&
+        isVoiceNumber(words.first) &&
+        words.skip(1).any(_expenseItems.contains);
+    if (implicitExpense) action = 0;
     final hasAction =
         (action >= 0 &&
             (!const {'كلفني', 'كلفتني'}.contains(words[action]) ||
                 implicitCost)) ||
         income;
     final dates = _dates(words, today);
-    final cueIndex = action >= 0 ? action : salary;
+    final cueIndex = action >= 0
+        ? action
+        : salary >= 0
+        ? salary
+        : standaloneSalaryIndex;
     final date = dates.firstOrNull?.value ?? sharedDate;
     if (dates.length == 1 &&
         dates.single.value != null &&
@@ -318,7 +363,7 @@ VoiceParseResult parseVoiceTransactions(
         fields: () => {'clause': clause},
       );
       warnings.add(VoiceWarning.unsupportedAccountMovement);
-    } else if (rejected || !hasAction) {
+    } else if (rejected || !hasAction || conflictingSalary) {
       if (words.any((word) => !_punctuation.contains(word))) {
         rejectedCount++;
         trace?.event(
@@ -333,6 +378,8 @@ VoiceParseResult parseVoiceTransactions(
               ? 'negated'
               : hypothetical
               ? 'hypothetical'
+              : conflictingSalary
+              ? 'conflicting_cues'
               : 'no_transaction_cue',
           fields: () => {'clause': clause},
         );
@@ -343,7 +390,11 @@ VoiceParseResult parseVoiceTransactions(
         for (final date in dates)
           for (var index = date.start; index < date.end; index++) index,
       };
-      final found = _findAmounts(part, cueIndex + 1, dateIndices);
+      final found = _findAmounts(
+        part,
+        implicitExpense ? 0 : cueIndex + 1,
+        dateIndices,
+      );
       var frontedAmbiguous = false;
       if (_frontedCues.contains(words[cueIndex]) && cueIndex > 0) {
         final leadingStart = dates.firstOrNull?.start == 0
@@ -474,15 +525,47 @@ VoiceParseResult parseVoiceTransactions(
       for (var i = 1; i < amounts.length; i++) {
         final previous = amounts[i - 1];
         final next = amounts[i];
-        if (part[next.start].joined &&
-            part
-                .sublist(previous.end, next.start)
-                .any(
-                  (t) =>
-                      !_punctuation.contains(t.word) &&
-                      !_dateWords.contains(t.word) &&
-                      !const {'و', 'من', 'في', 'على', 'مع'}.contains(t.word),
-                )) {
+        final between = part.sublist(previous.end, next.start);
+        // Split when a category word sits between amounts (e.g. "200 بنزين 300 مواصلات")
+        // so each amount gets its own draft with its own category.
+        final hasCategoryBetween = between.any(
+          (t) =>
+              _expenseItems.contains(t.word) || _implicitItems.contains(t.word),
+        );
+        final alreadyJoined =
+            part[next.start].joined &&
+            between.any(
+              (t) =>
+                  !_punctuation.contains(t.word) &&
+                  !_dateWords.contains(t.word) &&
+                  !const {'و', 'من', 'في', 'على', 'مع'}.contains(t.word),
+            );
+        if (hasCategoryBetween || alreadyJoined) {
+          splits.add(next.start);
+        }
+        // Split when a splits-word (e.g. 'و', 'ثم', 'بعدها', 'كمان') sits
+        // between amounts so each amount gets its own draft. But don't split
+        // when the only word between amounts is 'و' (conjunction connecting
+        // two amounts directly - that should remain ambiguous).
+        final nonConnectorBetween = between.where(
+          (t) =>
+              !_punctuation.contains(t.word) &&
+              !_dateWords.contains(t.word) &&
+              !const {
+                'و',
+                'من',
+                'في',
+                'على',
+                'مع',
+                'كمان',
+                'ثم',
+                'بعدها',
+              }.contains(t.word),
+        );
+        final hasMeaningfulSplit =
+            between.any((t) => SttConstants.splitsWords.contains(t.word)) &&
+            nonConnectorBetween.isNotEmpty;
+        if (hasMeaningfulSplit && !splits.contains(next.start)) {
           splits.add(next.start);
         }
       }
@@ -702,7 +785,9 @@ List<_Token> _tokenize(String transcript) {
           _conditional.contains(rest) ||
           _isNegatedAction(rest) ||
           _dateWords.contains(rest) ||
-          rest == 'نزل') {
+          rest == 'نزل' ||
+          _expenseItems.contains(rest) ||
+          _implicitItems.contains(rest)) {
         word = rest;
         joined = true;
       }
@@ -724,24 +809,62 @@ List<_Token> _tokenize(String transcript) {
   }
   // متين can also mean sturdy. Only normalize it in a number phrase ending
   // with a pound unit. Keep the original source span and conjunction.
-  int? poundIndex;
   for (var i = tokens.length - 1; i >= 0; i--) {
     final token = tokens[i];
     if (voiceCurrencies[token.word] == 'EGP') {
-      poundIndex = i;
-    } else if (poundIndex != null &&
-        _contextualTwoHundred.contains(token.word) &&
-        (i + 1 == poundIndex ||
-            tokens[i + 1].joined ||
-            tokens[i + 1].word == 'و' && i + 2 < poundIndex)) {
-      tokens[i] = (
-        word: 'ميتين',
-        start: token.start,
-        end: token.end,
-        joined: token.joined || token.word == 'ومتين',
-      );
-    } else if (!isVoiceNumber(token.word) && token.word != 'و') {
-      poundIndex = null;
+    } else if (_contextualTwoHundred.contains(token.word)) {
+      // Convert "متين" to "ميتين" (200) when used as a number word.
+      // Convert when preceded by an action verb or number word ("ألف ومتين" =
+      // 1200), or when followed by currency/category/"و"+number. Don't convert
+      // when preceded by a non-verb/noun word (e.g. "كرسي متين" = sturdy chair,
+      // not 200 riyals).
+      // Look back through "و" tokens to find the real preceding word
+      // (e.g. "ألف ومتين" → preceded by "ألف").
+      int prevIdx = i - 1;
+      while (prevIdx >= 0 && tokens[prevIdx].word == 'و') {
+        prevIdx--;
+      }
+      final bool precededByNumber =
+          prevIdx >= 0 && isVoiceNumber(tokens[prevIdx].word);
+      final bool precededByAction =
+          prevIdx >= 0 &&
+          (_expense.contains(tokens[prevIdx].word) ||
+              _income.contains(tokens[prevIdx].word) ||
+              _movements.contains(tokens[prevIdx].word) ||
+              tokens[prevIdx].word == 'سالب' ||
+              tokens[prevIdx].word == 'بالسالب' ||
+              tokens[prevIdx].word == '-' ||
+              tokens[prevIdx].word == '−');
+      final bool followedByCurrency =
+          i + 1 < tokens.length &&
+          voiceCurrencies.containsKey(tokens[i + 1].word);
+      // Convert "متين" when followed by:
+      // - "و" + number ("متين وخمسين" = 200 and 50, two separate amounts)
+      // - category word ("متين بنزين" = 200 fuel)
+      // - currency word ("متين جنيه" = 200 EGP)
+      // but NOT when followed directly by a number word without "و"
+      // ("متين خمسة" = ambiguous compound amount).
+      final bool followedByWaAndNumber =
+          (i + 2 < tokens.length &&
+              tokens[i + 1].word == 'و' &&
+              isVoiceNumber(tokens[i + 2].word)) ||
+          (i + 1 < tokens.length &&
+              tokens[i + 1].joined &&
+              isVoiceNumber(tokens[i + 1].word));
+
+      final bool followedByCategory =
+          i + 1 < tokens.length &&
+          (_expenseItems.contains(tokens[i + 1].word) ||
+              _implicitItems.contains(tokens[i + 1].word));
+      if ((precededByAction || precededByNumber) &&
+          (followedByCurrency || followedByWaAndNumber || followedByCategory)) {
+        tokens[i] = (
+          word: 'ميتين',
+          start: token.start,
+          end: token.end,
+          joined: token.joined || token.word == 'ومتين',
+        );
+      }
     }
   }
   return tokens;
@@ -913,9 +1036,25 @@ List<_Amount> _findAmounts(List<_Token> tokens, int start, Set<int> dates) {
   final results = <_Amount>[];
   var i = start;
   while (i < tokens.length) {
-    if (dates.contains(i) || !isVoiceNumber(tokens[i].word)) {
+    if (dates.contains(i)) {
       i++;
       continue;
+    }
+    if (!isVoiceNumber(tokens[i].word)) {
+      // Conservative fuzzy fallback for transcription variants of number
+      // words (e.g. "ربعمائة" when only colloquial spellings are in the map).
+      final fuzzy = fuzzyVoiceNumber(tokens[i].word);
+      if (fuzzy != null) {
+        tokens[i] = (
+          word: fuzzy,
+          start: tokens[i].start,
+          end: tokens[i].end,
+          joined: tokens[i].joined,
+        );
+      } else {
+        i++;
+        continue;
+      }
     }
     // تمن can mean either eight or the price of an item.
     if (tokens[i].word == 'تمن') {
@@ -1162,6 +1301,9 @@ _Amount _readAmount(List<_Token> tokens, int start, Set<int> dates) {
 
 bool _canAdd(int previous, int next, bool joined) {
   if (previous >= 100 && next < 100) return joined || previous % 100 == 0;
+  if (previous >= 1000 && next >= 200 && next <= 900 && next % 100 == 0) {
+    return joined;
+  }
   if (!joined && previous < 10 && next == 10) return true;
   if (!joined) return false;
   return previous < 10 && next >= 20 && next % 10 == 0 && next < 100 ||

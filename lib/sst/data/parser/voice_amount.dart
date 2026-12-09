@@ -4,6 +4,11 @@ import '../../../shared/utils/sms_text_normalizer.dart';
 /// transaction boundary. Currency-specific precision is checked during review.
 typedef VoiceAmount = ({int coefficient, int decimals});
 
+/// Normalize a voice transcript token for comparison: Arabic-Indic digits are
+/// converted to ASCII, diacritics stripped, and yeh-with-hamza normalized.
+String normalizeVoiceText(String text) =>
+    SmsTextNormalizer.normalizeForSearch(text).replaceAll('ئ', 'ي');
+
 VoiceAmount? readVoiceDecimal(String input) {
   var text = SmsTextNormalizer.normalizeDigits(
     input.trim(),
@@ -93,30 +98,41 @@ const voiceNumberWords = <String, int>{
   'تسعين': 90,
   'تسعون': 90,
   'ميه': 100,
+  'ميا': 100,
   'مايه': 100,
+  'مائة': 100,
   'ميتين': 200,
   'مايتين': 200,
   'مايتان': 200,
   'ميتان': 200,
+  'مئتين': 200,
+  'مائتان': 200,
   'تلتميه': 300,
   'تلاتميه': 300,
   'ثلاثميه': 300,
   'ثلاثمايه': 300,
+  'ثلاثمائة': 300,
   'ربعميه': 400,
   'اربعميه': 400,
   'اربعمايه': 400,
+  'ربعمائة': 400,
   'خمسميه': 500,
   'خمسمايه': 500,
+  'خمسمائة': 500,
   'ستميه': 600,
   'ستمايه': 600,
+  'ستمائة': 600,
   'سبعميه': 700,
   'سبعمايه': 700,
+  'سبعمائة': 700,
   'تمنميه': 800,
   'تمانميه': 800,
   'ثمانميه': 800,
   'ثمانمايه': 800,
+  'ثمانمائة': 800,
   'تسعميه': 900,
   'تسعمايه': 900,
+  'تسعمائة': 900,
   'تلتلاف': 3000,
   'تلاتلاف': 3000,
   'اربعتلاف': 4000,
@@ -151,6 +167,7 @@ const voiceFractions = <String, int>{
 
 const voiceCurrencies = <String, String>{
   'جنيه': 'EGP',
+  'جنية': 'EGP',
   'جنيها': 'EGP',
   'جنيهات': 'EGP',
   'egp': 'EGP',

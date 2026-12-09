@@ -1890,19 +1890,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceRemove => 'Remove draft';
 
   @override
+  String get voiceDelete => 'Delete';
+
+  @override
+  String get voiceSavedSuccessfully => 'Saved successfully';
+
+  @override
   String get voiceSaved => 'Saved';
 
   @override
   String get voiceUnconfirmed => 'Save unconfirmed';
 
   @override
-  String voiceConfirm(int count) {
-    return 'Confirm and save · $count';
-  }
+  String get voiceConfirm => 'Confirm and save';
+
+  @override
+  String get voiceConfirmAll => 'Confirm All and save';
 
   @override
   String get voiceSaveError =>
       'Could not confirm the local save. Check the drafts and retry the remaining ones.';
+
+  @override
+  String get voiceUndo => 'Undo';
 
   @override
   String get voiceSessionChanged =>
