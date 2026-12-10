@@ -55,6 +55,5 @@ android/app/build/
 # Gemini related
 .gemini/
 GEMINI.md
-docs/
 **/.omo/**
 **/QA_REPORT_*.md

@@ -1,0 +1,348 @@
+\documentclass[conference]{IEEEtran}
+% !TeX program = xelatex
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\setsansfont{TeX Gyre Heros}
+\setmonofont{TeX Gyre Cursor}
+\usepackage{amsmath}
+\usepackage{booktabs,tabularx,array}
+\usepackage[hidelinks,pdftitle={Offline Egyptian Arabic Voice Entry for Personal Finance},pdfauthor={Youssef Abd-ElAziz Ezat; Youssef Mahmoud Samy Gado; Youssef Kamal Abd-ElAziz; Mohamed Mohamed Salama; Eyad Ayman Saeed}]{hyperref}
+\raggedbottom
+\emergencystretch=1.3em
+\TeXXeTstate=1
+\newfontfamily\bwArabic[Script=Arabic]{PakType Naskh Basic}
+\newcommand{\ar}[1]{\mbox{\beginR\bwArabic #1\endR}}
+\newcommand{\ttt}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+\title{Offline Egyptian Arabic Voice Entry for Personal Finance\\
+{\large Model Integration, Dataset Provenance, and Financial Validation in BudgetWise}}
+\author{\IEEEauthorblockN{Youssef Abd-ElAziz Ezat \quad Youssef Mahmoud Samy Gado \\
+Youssef Kamal Abd-ElAziz \quad Mohamed Mohamed Salama \\
+Eyad Ayman Saeed}
+\IEEEauthorblockA{22310399 \quad 22310409 \\
+22310401 \quad 22310315 \\
+22310109}}
+\maketitle
+
+\begin{abstract}
+An offline voice entry system for personal finance must transcribe dialect speech and preserve the meaning of amounts, currencies, and account references. BudgetWise embeds the published, quantized Moonshine Tiny Streaming Arabic model in an Android application and invokes batch recognition after recording stops. A deterministic Egyptian Arabic parser constructs editable income and expense drafts. Account and category resolvers use local application data. A confirmation and recovery protocol protects balance updates from retries and partial persistence. An x86-64 Linux smoke evaluation on 32 FLEURS \ttt{ar\_eg} test clips produced 15.41\% normalized word error rate and 5.73\% normalized character error rate, with 368~ms median and 801~ms 95th-percentile inference. The final developer evaluators passed 46 baseline parser, 63 review parser, 13 account, and 19 transcript-to-suggestion scenarios. These results describe read-speech inference and deterministic behavior on authored text. They leave colloquial financial speech, physical-device latency, and interrupted-save behavior as separate acceptance questions. This report traces the acquired corpora and financial dialogue pilot, explains their licensing and review gates, and distinguishes them from the data used to evaluate the unchanged publisher model.
+\end{abstract}
+
+\begin{IEEEkeywords}
+automatic speech recognition, Egyptian Arabic, edge inference, financial transactions, Android, corpus provenance
+\end{IEEEkeywords}
+
+\section{Introduction}
+A manual transaction form expects a type, amount, currency, account, category, and date. A spoken expense can express these in one short phrase, often with colloquial number words, abbreviations, or a payment method spoken after a pause. Egyptian Arabic adds lexical and orthographic variability. A recognizer can preserve the overall sentence while substituting the one word that changes the amount. In a personal ledger, the resulting error may affect an account balance, a budget calculation, and a category total on the same operation.
+
+BudgetWise is a Flutter personal-finance application. The work in this report concerns its Android voice capture, recognition, parsing, and local confirmation path at source snapshot \ttt{b79b147} \cite{source}. The recorder and model operate on the phone. After recording, the user receives an editable draft and makes the save decision. The scope includes local persistence for a usable application session at that snapshot. Sign-in, first-run provisioning, and remote integration in other application flows must be evaluated separately from the inference result.
+
+The engineering objectives were to avoid network inference, bound audio resource usage on mobile hardware, make common Egyptian Arabic utterances useful with minimal editing, and protect actual ledger state when the text is incomplete or uncertain. The dataset work also sought to assemble evidence for future Egyptian Arabic adaptation. The two tracks have different artifacts. A usable prototype can integrate an existing recognizer before a domain-specific corpus clears licensing, quality, and held-out evaluation gates.
+
+Three levels of verification answer different questions. The recognition level measures how much of the audio transcript is correct. The interpreter level checks that given text maps to the expected financial fields or abstention. The application level tests that confirmation persists the intended ledger change, where app state and lifecycle matter. Results at one level carry no automatic guarantee at another.
+
+\section{Requirements and Model Selection}
+\subsection{Deployment and language requirements}
+The implementation requires Android 8.0/API~26 or later because of the native recognition SDK. It handles explicit, user-initiated capture and a single bounded voice session. Voice recording and manual entry coexist on Home, with a preference choosing which action appears on the main button. The app presents Arabic and English interfaces and allows the user to correct the draft with the same eligible accounts and categories used for ledger entry.
+
+The target language is Egyptian Arabic financial speech. In practice this includes Arabic, Arabic-Indic, or Eastern Arabic-Indic digit strings in transcribed output, common Egyptian forms of hundreds and thousands, fractional pound and piastre expressions, bank and wallet references, and occasional English terms such as \emph{cash}. The interpreter needs stronger evidence for amounts and currency than for a category suggestion. It must distinguish an explicit unknown account from silence about the account. An ambiguous amount or inconsistent funding reference requires review. The implementation targets completed income and expense entries. An internal transfer belongs to a different ledger operation.
+
+\subsection{Recognition options and tradeoffs}
+The original Moonshine work presents a small encoder--decoder recognizer for live transcription and voice commands \cite{moonshine1}. A later monolingual study describes publisher-trained 27-million-parameter models, including a legacy Arabic model \cite{flavors}. The project reviewed both the legacy Arabic export and the official Tiny Streaming Arabic package. BudgetWise selected the latter because the versioned Android SDK catalog exposes it directly and the publisher's official quantized package includes the runtime files needed by the application \cite{catalog,modelcard}. The Tiny Streaming Arabic release has a publisher-reported size of approximately 34 million model parameters \cite{models}. Parameter count and packaged file bytes describe different properties.
+
+Moonshine's streaming family uses bounded context in the encoder for latency-sensitive applications \cite{moonshine2}. BudgetWise uses the package with a stop-to-transcribe interaction. This uses the SDK's \ttt{transcribeWithoutStreaming} method on the completed audio buffer. The model supports streaming, while the BudgetWise interaction displays the final result after stop. No time-to-first-token or partial-transcript result was measured in this product path.
+
+Multilingual Whisper served as an offline alternative with wider language coverage \cite{whisper}. The original Moonshine paper's English comparison and the publisher's multilingual or Arabic benchmarks offer model-selection context. A direct comparison in this application would require common Egyptian recordings, the same phone and thermal states, comparable decoding and normalization, and pinned exports. This report therefore gives no locally measured Whisper ranking. Large-vocabulary offline ASR alone also does not resolve user-defined account names, financial safety, or ambiguity in the transcript.
+
+\subsection{Pinned package and configuration}
+The application packages Moonshine Voice SDK \ttt{0.1.6}, the official \ttt{quantized\_26\_08\_24} ORT export, and its tokenizer and configuration \cite{catalog,source}. The catalog and SHA-256 manifest are the reproducibility anchors. The publisher's dated Transformers card refers to checkpoint \ttt{ar12k\_tiny\_stageC\_best.safetensors} \cite{modelcard}. That card describes an associated representation. The shipped Android artifact instead consumes the verified ORT files. The selected export has publisher quantization, with no claim that every tensor or operator uses INT8. The shipped model includes the publisher's MIT attribution. The older Arabic export has an independent license and does not define the licensing of the shipped package.
+
+\begin{table}[t]
+\centering
+\caption{BudgetWise model payload at the evaluated snapshot}
+\label{tab:model}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Runtime file & Bytes\\
+\midrule
+\ttt{adapter.ort} & 1,318,472\\
+\ttt{cross\_kv.ort} & 1,288,120\\
+\ttt{decoder\_kv.ort} & 19,717,336\\
+\ttt{encoder.ort} & 7,772,792\\
+\ttt{frontend.model.ort} & 23,176\\
+\ttt{frontend.weights.ort} & 2,093,280\\
+\ttt{streaming\_config.json} & 509\\
+\ttt{tokenizer.bin} & 135,726\\
+\midrule
+Total & 32,349,411\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The checked-in configuration sets a model dimension of 320 for the encoder and decoder, depth 6, eight attention heads with dimension 40, and a vocabulary size of 12,288. It declares a frame-length field of 80 and total-lookahead field of 16, in the units expected by the upstream runtime. The values are configuration parameters and do not identify an end-to-end delay in milliseconds. Table~\ref{tab:model} reports model assets alone. Flutter, application resources, and the requested native architectures account for additional APK bytes.
+
+\section{Dataset Research and Provenance}
+\subsection{Three data lineages}
+The evidence separates three lineages throughout the study. The publisher trained the distributed ASR parameters. The project gathered speech and text corpora and built a financial-dialogue pilot for later experimentation. The current recognizer was evaluated on a read-speech subset and the application interpreter on authored fixtures. The implementation embeds the unmodified package. Neither the versioned export nor the project artifacts inspected for this report provide evidence of a BudgetWise training job, fine-tuning checkpoint, adapted weights, or a financial-audio benchmark score.
+
+The \emph{Draft Dataset Search Prompt} project discussion records the implementation, debug instrumentation, and independent review findings. This report treats the checked dataset manifest, versioned corpus card, and measured evaluation files as stronger evidence for what actually occurred. The development corpus also contains financial service questions with answers, a broader scope than one-shot expense and income entry. A dialogue intended as language understanding data needs aligned speech recordings, speaker information, and permission checks before it can serve as an ASR adaptation dataset.
+
+\subsection{Acquisition and preservation}
+The project discovery log identified 24 candidates, including 21 newly discovered candidates in the recorded search. Eight received high-priority speech review. Searches for Egyptian Arabic financial conversation found nearby resources such as commercial corpora, Modern Standard Arabic banking and finance material, and educational data. The recorded discovery run did not identify a freely usable Egyptian Arabic financial dialogue corpus that satisfied the project's intended coverage. This is a documented search result with a bounded time and candidate list \cite{datasets}.
+
+The acquired datasets include two speech collections and four text or parallel-text resources, summarized in Table~\ref{tab:datasets}. The licensing column reproduces the inventory disposition at acquisition. For external redistribution or training, the original dataset license, source recordings, speaker terms, and downstream obligations require separate confirmation. A manifest's file count and declared license do not on their own establish those rights. The local integrity audit verified 89 files by SHA-256 across the six datasets. Data Version Control pointers and a local content store support reproducible restoration. The audit includes a documented reconciliation for one preservation status and a checked restoration example.
+
+\begin{table}[t]
+\centering
+\caption{Acquired corpora in the project inventory \cite{datasets}}
+\label{tab:datasets}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yrl@{}}
+\toprule
+Source and modality & Files & Inventory license\\
+\midrule
+MAdel121, Arabic-EGY cleaned, speech & 38 & Unknown\\
+ismaeeelxd, Egyptian Arabic Lectures, speech & 35 & MIT\\
+kokojake, Egyptian OASST2 conversations, text & 3 & Apache-2.0\\
+fr3on, Egyptian dialogue, parallel text & 5 & CC BY 4.0\\
+Amr-khaled, Egyptian Arabic-English V1, text & 6 & Apache-2.0\\
+tareknaous, Arabic dialect dialogue, text & 2 & MIT\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The acquisition notes describe approximately 30 hours of Egyptian lectures, including some English code-switching. The separately collected cleaned Egyptian corpus is described as approximately 72 hours and remains on hold for unknown licensing. Lecture speech differs from short, mobile finance commands in speaking rate, vocabulary, pauses, and background conditions. The text corpora can guide Arabic language variation and prompt design. Their sentences do not provide the acoustic evidence needed to evaluate microphone recognition.
+
+\subsection{Financial-dialogue corpus}
+Financial-dialogue pilot v0.1 preserved 72 examples, comprising 48 harvested-and-adapted and 24 authored records. It had 54 development and 18 evaluation examples. A later v0.2 package merged the preserved baseline with expansion material. The final consolidated set in the corpus card contains 273 dialogues across 15 domains and 63 intents \cite{pilot}. The recorded distribution is 210 development and 63 evaluation examples. The larger pilot includes message-level provenance and conversation-level grouping metadata, financial claim and fact-card references, review flags, and a license disposition.
+
+The leakage-aware process groups related conversations and templates and applies audited near-duplicate links before splitting. By assigning whole connected groups to one partition, it prevents a superficially different template variant from appearing on both sides. The split audit reports 255 groups and no cross-split exact duplicates or overlapping template/conversation lineages among the checked records. Reproducibility reruns matched under the recorded inputs and grouping rules. Group-aware text splitting does not prove speaker independence because the released pilot is text. Fact-card overlap is tracked independently from conversational phrasing to make shared source facts visible.
+
+The corpus workflow distinguishes automated structural and linguistic checks from human review. The source audit found unresolved permissions around authority-based material and project-authored or mixed-provenance inputs. The financial and linguistic human-review gates remained pending, licensing gate C11 failed, and training-readiness gate C6 remained blocked \cite{pilot}. The reported corpus checks establish a candidate research artifact with a traceable split. The paper publishes aggregate counts, release references, and design facts. This avoids reproducing dialogue text under unresolved permissions.
+
+\subsection{Evaluation data used by BudgetWise}
+The Linux recognition run used 32 distinct clips from \ttt{google/fleurs}, configuration \ttt{ar\_eg}, test split, revision \href{https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd}{\ttt{70bb2e84b976}}. FLEURS is a multilingual read-speech resource based on the FLoRes-101 parallel text benchmark \cite{fleurs,fleurscard}. Its CC BY 4.0 listing and the pinned local manifest support repeatable evaluation. The source waveforms were converted to 16~kHz mono signed little-endian PCM and paired with reference text in the benchmark input manifest. These recordings were used for inference and scoring only.
+
+The application interpreter was evaluated with standalone deterministic fixtures and incident replays in Dart \cite{source}. A fixture supplies transcript text and expected draft fields or warnings. Account tests supply explicit local candidates and check the selected account or the absence of a selection. These inputs include common financial utterances, unsupported constructions, and constrained synthetic conflicts. They complement a read-speech benchmark because its transcript references contain no ground-truth transaction annotations.
+
+\section{Implementation}
+\subsection{Audio capture and inference}
+Figure~\ref{fig:path} shows the ownership boundaries. Flutter controls session state, display, interpretation, selection, and confirmation. A Kotlin bridge owns the microphone, recognizer lifecycle, and asynchronous native work. The Android runtime requests microphone permission on the first recording attempt and can guide the user to Settings when the permission is unavailable. The application can continue to offer manual entry if capture is denied or interrupted.
+
+The capture worker reads 16,000 mono samples per second into a bounded signed PCM16 array. It reads up to 640 samples per chunk, equivalent to 40~ms at this sample rate. The accepted duration is 0.5--30~s, or 8,000--480,000 samples. The maximum raw PCM payload is 960,000 bytes. That value excludes the recorder's internal buffer, the converted float array, staging, runtime state, and process overhead. The waveform is a level visualization of captured audio. It neither represents recognizer confidence nor indicates that text has been decoded.
+
+\begin{figure}[t]
+\centering
+\setlength{\fboxsep}{5pt}
+\begin{tabular}{c}
+\fbox{\parbox{.84\columnwidth}{\centering
+\textbf{Flutter recording UI}\\
+Permission, timer, waveform, stop, and cancellation}}\\[-1pt]
+$\downarrow$\\[-1pt]
+\fbox{\parbox{.84\columnwidth}{\centering
+\textbf{Android capture and inference}\\
+PCM16 worker $\rightarrow$ verified ORT recognizer $\rightarrow$ text}}\\[-1pt]
+$\downarrow$\\[-1pt]
+\fbox{\parbox{.84\columnwidth}{\centering
+\textbf{Dart interpreter and review}\\
+Amounts and intent $\rightarrow$ local account/category candidates}}\\[-1pt]
+$\downarrow$\\[-1pt]
+\fbox{\parbox{.84\columnwidth}{\centering
+\textbf{Explicit confirmation and local recovery}\\
+Prepared draft $\rightarrow$ durable balance $\rightarrow$ visible entry}}
+\end{tabular}
+\caption{Voice data and confirmation boundaries in BudgetWise.}
+\label{fig:path}
+\end{figure}
+
+A serialized inference worker provisions the bundled files in app-private, no-backup storage when staging is needed, verifies the expected model assets, and initializes one recognizer. Samples are divided by 32,768 before the SDK consumes the float input. The user sees results after stop and after the review transition. A lifecycle pause or screen-off event stops capture. Cancellation clears the pending session and suppresses delivery of stale recognition results. Native inference that has already started can occupy the worker until its call returns. The public SDK path does not expose its effective internal thread count or token-level confidence. This separates responsiveness of the Flutter UI from the total engine work.
+
+The path stores transient production audio in memory and omits routine recording file output. The diagnostic benchmark exercises prepared PCM in private storage because it needs reproducible inputs. This benchmark should use eligible, disposable recordings. Its local JSON output is an explicitly requested artifact, separate from production behavior.
+
+\subsection{Normalization and financial interpretation}
+The text interpreter preserves original transcript and draft spans for review while using normalized tokens for matching. Arabic orthographic variants, diacritics and digit sets require controlled canonicalization. Decimal separators form part of amount interpretation. For example, a normalized token boundary must preserve 1.50 as one financial amount. Exact representation uses a coefficient and decimal scale. For coefficient \(c\) and scale \(s\), the represented amount is
+\begin{equation}
+v=c\,10^{-s}.
+\label{eq:value}
+\end{equation}
+A value of 100 pounds and 50 piastres can be represented with \(c=10050\), \(s=2\). The exact representation precedes the application's numeric persistence boundary. Currency and representability are checked before conversion at that boundary.
+
+The parser detects transaction cues and supported clause boundaries, then searches for amount candidates, type, currency and date evidence. It recognizes common past-tense expense and income forms and rejects supported interrogative, conditional, speculative, future, negative, and account-transfer patterns. Relative dates use the reference calendar date supplied to the interpreter. The parser can create more than one draft when the text supports independent completed clauses. If the evidence suggests an uncertain amount, signed value, conflicting currency or ambiguous date, the corresponding review field requires attention.
+
+The incident follow-up demonstrates context-sensitive use of \ar{متين}. In a pound-denominated numeric phrase it can represent 200. In \ar{كرسي متين} it can describe a sturdy chair. The parser considers the local monetary phrase and handles joined constructions such as \ar{ألف ومتين جنيه}. Signed or uncertain compounds abstain rather than selecting the numeric suffix alone. The tests preserve original lexical spans and check both accepted and abstained outputs.
+
+After the parser identifies a single completed amount, a bounded isolated payment token such as \ar{كاش} can supply funding evidence even if the recognizer punctuated it as a short following sentence. The attachment is represented separately from category and amount text. An immediate contradictory payment method or uncertainty prevents a cash prefill. This preserves the distinction between evidence for the transaction and evidence for how it was funded.
+
+\begin{table}[t]
+\centering
+\caption{Representative authored interpreter cases}
+\label{tab:fixtures}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}YY@{}}
+\toprule
+Input meaning or surface form & Expected interpretation\\
+\midrule
+Paid a hundred pounds and fifty piastres & Expense of 100.50 EGP\\
+Paid one hundred pounds, correction: two hundred pounds & One corrected expense of 200 EGP\\
+Paid one thousand and \ar{متين} pounds in cash & 1200 EGP and separate funding evidence\\
+Bought a sturdy chair without an amount & Amount empty, requiring review\\
+Paid in cash with a contradictory card follow-up & Account unselected\\
+Moved money between a bank and wallet & No income or expense draft\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Resolution and explicit review}
+Resolution uses the current local account and category catalogues. Explicit eligible account or provider identity takes priority over type aliases. A unique compatible account can be suggested when the evidence supports it. Multiple eligible cash accounts, an explicitly unknown provider, a contradictory payment method, and a currency mismatch keep the field unresolved. A fallback account can be proposed when no explicit funding evidence was supplied and the account policy identifies an eligible choice. Category resolution uses exact normalized names before bounded language aliases, preserves type compatibility, excludes internal system categories, and leaves multiple matches for the user. The interpreter does not train a classifier on the user's transactions.
+
+The review exposes the transcript, inferred fields, and pending corrections. The draft can be edited or removed. A user-written description is separate from the transcript. This prevents automatic insertion of the amount or account phrase into a stored description. The utterance meaning \emph{I spent 200 pounds on food, cash} may yield 200 EGP, select the sole compatible cash account, and suggest the sole matching food category. If the catalogue has two equally viable cash accounts, the correct outcome is to request a selection.
+
+\subsection{Confirmation and idempotent local recovery}
+Confirmation applies ownership, account, currency, category, and transaction-type checks against current state. A prepared transaction carries a stable identifier. A pending snapshot stores the intended payload outside the visible list. The account snapshot then persists the balance mutation with an applied-operation marker. Once the balance is durable, the app can publish the corresponding visible transaction and acknowledge the local save. A repeated operation can recognize the applied identifier and finish without changing the balance again. A new attempt after interruption revalidates state and uses the recovery path for the pending operation.
+
+The protocol coordinates separate application snapshots. Observers can see intermediate state during recovery. The implementation issues confirmations sequentially and stops on a failed item, leaving later drafts available. Category refresh and downstream synchronization at the recorded snapshot are distinct from a durable local acknowledgement. In particular, the earlier branch's remote synchronization path lies outside the offline ASR evaluation.
+
+\subsection{Debug diagnostics and privacy controls}
+Recording sessions and persistence operations have stable correlation IDs for observing capture, provisioning, recognition, interpretation, resolution, and save checkpoints. Debug instrumentation can report durations and aggregate PCM properties such as saturation and silence, as well as structured failure reasons. The normal configuration disables diagnostics. Text and financial fields require independent development flags in addition to debug mode. Redaction suppresses likely credentials, long numbers and identifiers, unknown free text, and raw exception messages. These controls restrict release builds and ordinary developer logs. Opt-in benchmark artifacts still require restricted handling.
+
+The diagnostic build matrix checked comparable parser outcomes with and without diagnostic flags. Simulated product and profile configurations emitted no events when supplied the flags. The redacted and full diagnostic APKs were built separately with both ARM64 and x86-64 runtimes and verified model hashes. The full mode is intended for disposable recordings only. The report summarizes measurements and case outcomes without including logs or personal transcripts.
+
+\section{Evaluation}
+\subsection{Metrics and protocol}
+Let \(S\), \(I\), and \(D\) be substitution, insertion, and deletion counts under edit distance, and let \(N\) be the reference-unit count. The aggregated error rate is
+\begin{equation}
+\operatorname{ER}
+  =\frac{\sum_j (S_j+I_j+D_j)}{\sum_j N_j}.
+\label{eq:er}
+\end{equation}
+Word error rate (WER) uses word units. Character error rate (CER) uses Unicode character units, excluding whitespace in the recorded scoring pipeline. Both raw and normalized measurements are useful. Normalization folds Arabic orthographic or digit variants and reduces punctuation and spacing variation while preserving financial numbers and unit tokens. This can change the denominator, so the normalized error rate should be read with the published counts.
+
+The Linux run processed the fixed FLEURS sample set with the pinned model and release-matched Moonshine~0.1.6 Linux x86-64 wrapper. Each clip was scored against its reference text. The duration range was 6.0--23.76~s, with 10.3~s median. Results include recorded initialization, median inference, and the runner's reported p95. Inference duration excludes capture, Flutter transitions, and a person reviewing the result. The separate loopback-only namespace run established offline recognition for one clip. It used a different execution context, so those timing figures are retained as separate observations.
+
+\subsection{Recognition and package results}
+\begin{table}[t]
+\centering
+\caption{Linux x86-64 read-speech results, 32 FLEURS clips}
+\label{tab:recognition}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Metric & \(S\) & \(I\) & \(D\) & \(N\) & \%\\
+\midrule
+Raw WER & 132 & 15 & 5 & 594 & 25.59\\
+Normalized WER & 73 & 13 & 6 & 597 & 15.41\\
+Raw CER & 71 & 50 & 122 & 2958 & 8.22\\
+Normalized CER & 51 & 55 & 58 & 2860 & 5.73\\
+\bottomrule
+\end{tabular}
+\end{table}
+All 32 recordings yielded nonempty transcripts. Table~\ref{tab:recognition} reports both scoring conventions. The 92 normalized word edits consisted of 73 substitutions, 13 insertions, and 6 deletions. Substitutions dominated the remaining errors. The presence of Arabic text alone therefore understates the risk of transcribing a pivotal number incorrectly. The recorded initialization was 6001.49~ms, and the inference median and p95 were 367.915 and 801.07~ms. The separate offline namespace run initialized in 1253~ms and recognized its clip in 466~ms with only loopback configured. The local comparison supports offline ASR on the tested Linux runtime. It gives no physical Android inference or startup timing.
+
+The app and isolated Android benchmark debug APKs were built for \ttt{arm64-v8a} and \ttt{x86\_64}. Package inspection confirmed the two native architectures and all eight model asset checksums \cite{source}. In historical validation, a Realme handset disconnected before the complete microphone protocol, and emulator attempts could not complete the entire acceptance run. The report does not attribute an acoustic or financial result to those attempts. Later UI and transcript observations informed the parser incident replays. Representative outputs in Table~\ref{tab:fixtures} therefore describe the interpreter.
+
+\subsection{Deterministic interpreter results}
+At the voice snapshot, all 46 baseline parser fixtures, all 63 expanded parser fixtures, all 13 account matching cases, and all 19 transcript-to-suggestion incident replays passed \cite{source}. Each suite counts conformance to its own explicit expectations, including appropriate abstention. The groups can overlap in language patterns and should not be pooled as an independent estimate of user accuracy. Static analysis also passed at the documented snapshot. A separate warmed local parser-only run recorded approximately 82~\(\mu\)s median and 189~\(\mu\)s p95 for 2,300 fixture evaluations. The recorded parser work was small compared with Linux inference on these inputs. A mobile profile still needs to measure actual parse, resolution, and UI overhead.
+
+The incident replay is valuable because it isolates text interpretation from upstream recognition. The source utterance's two-hundred form and punctuation-separated cash fragment are preserved as text inputs. Regression cases demonstrate the controlled change: 200 EGP emerges from a monetary use of the Egyptian word, a compatible account can be suggested for a detached cash cue, and the adjective or conflicting funding case remains unresolved. A recognizer substitution that omits the amount is outside the deterministic fix and still requires review.
+
+\section{Limitations and Next Evaluation}
+The sample is small and selected for repeatable engineering smoke testing. FLEURS read speech has a different domain from Egyptian mobile finance commands, and its word or character error rate does not measure whether the number, currency, and account survive recognition. Training overlap with the publisher is unverified. This leaves the independence of the FLEURS sample from publisher training unresolved. The fixtures use no production speech or real account data. The authored dialogue pilot cannot replace natural speech across speakers and devices.
+
+A field-level evaluation should pair consented, license-cleared Egyptian Arabic recordings with independent annotations. It should separate speakers, repeated prompts, and phrase templates across development and evaluation. A representative set needs multiple recording environments and devices, standalone and compound numbers, pounds and piastres, dates, account names, payment ambiguity, colloquial negatives, unsupported transfers, and explicit corrections. Regional variety and Arabic--English code-switching should be labeled. The intended amount can be annotated as exact coefficient and scale, with explicit expected decisions for currency, date, category, and funding. Where multiple resolutions are safe, the expected behavior should allow abstention.
+
+To locate errors, run the parser on the reference transcript and on the recognized transcript under matching account state. Score both against independently reviewed draft labels. The first isolates interpretation and the second measures combined speech and interpretation. Track exact amount and currency accuracy, whole-draft match, false acceptance, useful abstention, account error severity, and correction rates. Word and character error metrics remain complementary acoustic signals. For example, a single number substitution in a long recognized sentence can contribute one word edit and still make the transaction unsafe.
+
+Physical Android validation should record cold initialization separately from warmed inference and from stop-to-review time. A stable protocol records device, OS/API, ABI, power and thermal conditions, clip duration, execution mode, dropped reads, memory footprint and sample count. Test no-network operation after startup, microphone denial and recovery, the 30~s cap, backgrounding, cancellation during inference, Arabic right-to-left review, manual entry, and offline persistence after relaunch. For recovery, interrupt after preparation, after the account snapshot, and after publishing, then verify one transaction and exactly one balance delta. This protocol would measure the branch on its intended hardware without extrapolating a desktop percentile.
+
+A contextual slot tagger remains an option if the deterministic parser repeatedly misreads information already present in recognized transcripts. A small offline sequence model can label contextual number and currency phrases, account references and corrections, similar to intent and slot-filling research \cite{slots}. Dialect-aware Arabic encoders such as ARBERT and MARBERT provide research baselines \cite{marbert}. A tagger would need permission-cleared and consistently annotated Egyptian Arabic financial examples, speaker- or lineage-aware evaluation, and a comparison against the corrected rules. Accuracy priorities, model size and device latency should be evaluated together. Candidate spans would still pass through exact arithmetic, account eligibility and explicit confirmation.
+
+\section{Conclusion}
+BudgetWise demonstrates local Egyptian Arabic voice entry by integrating a pinned Moonshine package, bounded Android capture, an exact-amount interpreter and editable financial review. The Linux evaluation establishes offline recognition of read speech with measured error rates and latency. The authored regression scenarios establish specific financial parsing and resolution behaviors, including abstention. The collected speech and dialogue corpora provide a traceable research basis for future adaptation, while their actual use and permissions remain separate from the released model. The next evidence needed is device-based, independently annotated Egyptian financial speech and end-to-end confirmation and recovery tests.
+
+\appendices
+\section{Reproducibility and Source Map}
+Table~\ref{tab:artifacts} points to the inputs and outputs behind the result. The left column describes the responsibility and the right column gives the artifact names. The operational evidence remains in the project checkout and the local dataset workspace. These sources preserve model identity, evaluation configuration and units, and the content evidence for claims about corpus readiness. Aggregates and hashes can be compared without placing audio or private data in the paper.
+
+\begin{table}[h]
+\centering
+\caption{Artifacts underlying the study}
+\label{tab:artifacts}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{.29\columnwidth}Y@{}}
+\toprule
+Evidence & Artifact\\
+\midrule
+Model verification & \ttt{moonshine-ar-v1/SHA256SUMS} in Android assets\\
+Export topology & \ttt{streaming\_config.json}, SDK catalog at tag v0.1.6\\
+Application design and releases & \ttt{OFFLINE\_VOICE.md} and \ttt{OFFLINE\_VOICE\_PROGRESS.md} at \ttt{b79b147}\\
+Parser and resolver fixtures & \nolinkurl{tool/voice_parser_evaluation.dart}; \nolinkurl{tool/voice_reviewer_evaluation.dart}\\
+Linux ASR results & \ttt{desktop-smoke-summary.json}; \ttt{desktop-offline-smoke.json} in the FLEURS run directory\\
+Corpus identity & Acquisition run \ttt{20261026T040000Z}, manifest and integrity audit\\
+Research pilot restrictions & Phase 5 \ttt{dataset\_card\_v0.2.md} and licensing/readiness evidence\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For a clean reproduction, verify the eight assets against the committed manifest first. Load the same ORT directory and pinned runtime into the benchmark and record the runtime identifier and ABI. Validate the PCM input shape, sample rate, durations, and associated reference units. Score normalized and raw text over the same sample set. Keep failed or empty results in the denominator when the metric is defined for them, and record the scorer's behavior if a row is excluded. Report separate initialization, inference, and stop-to-review distributions where the implementation exposes them. The parser fixture evaluation is then run independently of the recognizer on the corresponding snapshot.
+
+The paired release identifiers and checksums distinguish an application change from a model change. The original integration commits introduced the pinned SDK and files, the exact amount and resolver behavior, and local recoverable confirmation. The remediation at \ttt{4c6e5da} and its verification record at \ttt{3247113} extend evidence for durability checkpoints and privacy-safe diagnostics. The final interpretation snapshot at \ttt{b79b147} adds contextual treatment of Egyptian number forms and detached account cues. Comparing these checkpoints does not attribute improvements in authored text interpretation to the model itself.
+
+In a subsequent application integration at \ttt{489683e}, BudgetWise removed its Firebase runtime and live exchange-rate fetching. The merged Android release manifest retained microphone permission and omitted Internet permission. An x86-64 emulator upgrade with Wi-Fi and cellular data disabled preserved a disposable account balance, and a locally edited profile survived a cold restart. All eight bundled model assets still matched the pinned hashes. This verifies offline application startup and local data access in that emulator environment. The speech metrics in this report continue to describe the original measured runs.
+
+\section{Published Legacy Arabic Training Sources}
+The appendix of the publisher's \emph{Flavors of Moonshine} paper lists the following public Arabic training sources for its 27-million-parameter legacy model family \cite{flavors}. These records are included to document research on the upstream alternatives and establish provenance boundaries. The reported hours come from that paper and are not local acquisition or usage estimates for BudgetWise.
+
+\begin{table}[h]
+\centering
+\caption{Public Arabic training sources listed by the legacy-model study}
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}Yr@{}}
+\toprule
+Dataset repository & Reported hours\\
+\midrule
+\nolinkurl{NeoBoy/arabic-tts-wav-24k} & 12\\
+\nolinkurl{nadsoft/arabic-98} & 163\\
+\nolinkurl{MAdel121/arabic-egy-cleaned} & 72\\
+\nolinkurl{Sabri12blm/Arabic-Quran-ASR-dataset} & 360\\
+\nolinkurl{MohamedRashad/SADA22} & 647\\
+\nolinkurl{NightPrince/MasriSpeech-Full} & 3100\\
+\nolinkurl{xmodar/commonvoice-12.0-arabic-voice-converted} & 148\\
+\nolinkurl{google/fleurs} & 116\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The legacy study also describes a broader method involving human-labeled, pseudo-labeled, and synthetic audio. Its public-source table does not by itself enumerate every clip or pretraining source. The selected Tiny Streaming Arabic ORT export is a later, separately pinned artifact. The consulted streaming paper and public release record do not establish the exact training membership of the 32 local FLEURS clips for this particular checkpoint. This is why the evaluation is described as a project smoke test and why the locally acquired MAdel121 archive is listed separately under its unresolved local-use license.
+
+\begin{thebibliography}{00}
+\bibitem{source}
+O. Adel, \emph{BudgetWise Offline Voice Transactions and Implementation Progress}, source and verification notes, snapshot \ttt{b79b147}, Dec. 2026. \url{https://github.com/OmarAdel10/budget_wise/tree/b79b147}.
+\bibitem{moonshine1}
+N. Jeffries, E. King, M. Kudlur, G. Nicholson, J. Wang, and P. Warden, \emph{Moonshine: Speech Recognition for Live Transcription and Voice Commands}, arXiv:2410.15608, 2024. \url{https://arxiv.org/abs/2410.15608}.
+\bibitem{flavors}
+E. King, A. Sabra, M. Kudlur, J. Wang, and P. Warden, \emph{Flavors of Moonshine: Tiny Specialized ASR Models for Edge Devices}, arXiv:2509.02523, 2025. \url{https://arxiv.org/abs/2509.02523}.
+\bibitem{catalog}
+Moonshine AI, \emph{Moonshine Native Model Catalog}, SDK tag v0.1.6, source code. \url{https://github.com/moonshine-ai/moonshine/blob/v0.1.6/core/moonshine-model-catalog.cpp}.
+\bibitem{modelcard}
+Moonshine AI, \emph{Moonshine Streaming Tiny Arabic}, publisher model card, rev. \ttt{2d3a9863065}. \url{https://huggingface.co/moonshine-ai/moonshine-streaming-tiny-ar}.
+\bibitem{models}
+Moonshine AI, \emph{Available Models}, publisher model documentation. \url{https://github.com/moonshine-ai/moonshine/blob/main/docs/models/available-models.md}.
+\bibitem{moonshine2}
+M. Kudlur, E. King, J. Wang, and P. Warden, \emph{Moonshine v2: Ergodic Streaming Encoder ASR for Latency-Critical Speech Applications}, Moonshine AI research paper. \url{https://download.moonshine.ai/docs/moonshine_streaming_paper.pdf}.
+\bibitem{whisper}
+A. Radford \emph{et al.}, Robust speech recognition via large-scale weak supervision, in \emph{Proc. ICML}, 2023. \url{https://proceedings.mlr.press/v202/radford23a.html}.
+\bibitem{datasets}
+BudgetWise dataset project, \emph{Acquisition Manifest and Corpus Integrity Audit}, run \ttt{20261026T040000Z}, and \emph{Corpus Audit M5}, Oct. 2026, local artifacts.
+\bibitem{pilot}
+BudgetWise dataset project, \emph{Egyptian Arabic Financial Dialogue Corpus, Pilot v0.2}, dataset card, licensing report, and leakage-aware split evidence, run \ttt{20261119T000000Z\_phase5}, Nov. 2026, local artifacts.
+\bibitem{fleurs}
+A. Conneau \emph{et al.}, FLEURS: Few-shot learning evaluation of universal representations of speech, in \emph{Proc. IEEE Spoken Language Technology Workshop}, 2023, doi: 10.1109/SLT54892.2023.10023141.
+\bibitem{fleurscard}
+Google, \emph{FLEURS}, dataset card and CC BY 4.0 attribution. \url{https://huggingface.co/datasets/google/fleurs}.
+\bibitem{slots}
+Q. Chen, Z. Zhuo, and W. Wang, \emph{BERT for Joint Intent Classification and Slot Filling}, arXiv:1902.10909, 2019. \url{https://arxiv.org/abs/1902.10909}.
+\bibitem{marbert}
+M. Abdul-Mageed, A. Elmadany, and E. M. B. Nagoudi, ARBERT \& MARBERT: Deep bidirectional transformers for Arabic, in \emph{Proc. ACL-IJCNLP}, 2021. \url{https://aclanthology.org/2021.acl-long.551/}.
+\end{thebibliography}
+\end{document}
