@@ -17,6 +17,10 @@ This README describes the offline-ledger branch. Android is the build and verifi
 
 See the [app specification](APP_SPEC.md) for feature rules and limits and the [feature flows](FEATURE_FLOWS.md) for flowcharts, UML models, and sequences.
 
+## Project documentation
+
+The full documentation set is indexed in [docs/OVERVIEW_AND_INDEX.md](docs/OVERVIEW_AND_INDEX.md), which links the specification, diagrams, setup instructions, offline voice docs, release progress, and the IEEE voice report. All diagrams (use case, activity, class, sequence, architecture, state machine) and implementation documentation are consolidated in [docs/BUDGETWISE_DIAGRAMS_AND_IMPLEMENTATION.md](docs/BUDGETWISE_DIAGRAMS_AND_IMPLEMENTATION.md).
+
 ## Run on Android
 
 You need Flutter **3.47.9**, which CI pins, a configured Android SDK, a JDK supported by the Gradle toolchain, and an emulator or device on **Android 8.0, API 26** or newer. CI uses Java 17. Run commands from the repository root unless the snippet changes directories.
